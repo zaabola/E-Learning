@@ -1,0 +1,77 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+**/.venv/
+backend/.venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+backend/.pytest_cache/
+
+# Virtual environments & secrets
+.env
+.env.local
+.env.*.local
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/tsconfig.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Database & Vector stores
+*.db
+*.sqlite
+*.sqlite3
+data/chroma/
+data/chroma_db/
+backend/data/chroma/
+backend/data/chroma_db/
+
+# Uploads and generated audio files (keep directories via .gitkeep)
+data/audio/*
+!data/audio/.gitkeep
+data/uploads/*
+!data/uploads/.gitkeep
+backend/data/audio/*
+backend/data/uploads/*
+*.wav
+*.mp3
+*.webm
+*.ogg
+
+# IDEs & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

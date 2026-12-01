@@ -1267,6 +1267,71 @@ const AITutor = (() => {
     }
   }
 
+  // ----- Oral Explanation Verifier (`Models/OralVerifier` — Gemma 4 E4B) -----
+  async function oralVerifierStatus() {
+    try {
+      const res = await apiFetch('/api/oral_verifier/status', { method: 'GET' }, 4500);
+      online = true;
+      return res;
+    } catch (e) {
+      return { offline: true, gemma4_supported: false, mode_label: 'Offline Fallback', error: String((e && e.message) || e) };
+    }
+  }
+
+  async function oralVerifierRun(payload = {}, onProgress = null) {
+    let startData = null;
+    try {
+      startData = await apiFetch('/api/oral_verifier/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          pdf_b64: payload.pdf_b64 || null,
+          pdf_name: payload.pdf_name || 'course.pdf',
+          page_selection: payload.page_selection || null,
+          audio_b64: payload.audio_b64 || null,
+          audio_filename: payload.audio_filename || 'recording.wav',
+          pcm16_b64: payload.pcm16_b64 || null,
+          sample_rate: payload.sample_rate || 16000,
+          transcript_hint: payload.transcript_hint || '',
+          language: payload.language || 'fr',
+        }),
+      }, 30000);
+    } catch (e) {
+      return { offline: true, error: String((e && e.message) || e) };
+    }
+
+    if (!startData || !startData.job_id) {
+      return { offline: true, error: 'Server returned invalid verifier job.' };
+    }
+    if (startData.job_status === 'done' && startData.result) {
+      return startData.result;
+    }
+
+    const tStart = performance.now();
+    if (onProgress) onProgress(startData.progress || 5, startData.step || 'Starting verification...');
+    let errs = 0;
+    for (let i = 0; i < 250; i++) {
+      await new Promise(r => setTimeout(r, 1200));
+      let poll = null;
+      try {
+        poll = await apiFetch(`/api/oral_verifier/job?job_id=${encodeURIComponent(startData.job_id)}`, { method: 'GET' }, 10000);
+        errs = 0;
+      } catch (e) {
+        errs++;
+        if (errs >= 8) return { offline: true, error: `Lost connection while polling verifier (${e.message || e})` };
+        continue;
+      }
+      const elapsedSec = Math.round((performance.now() - tStart) / 1000);
+      if (onProgress) onProgress(poll.progress || 10, `[${elapsedSec}s] ${poll.step || 'Analyzing...'}`);
+      if (poll.job_status === 'done' && poll.result) {
+        return poll.result;
+      }
+      if (poll.job_status === 'error') {
+        return { error: poll.error || poll.step || 'Verification failed.' };
+      }
+    }
+    return { error: 'Verification timed out.' };
+  }
+
   return {
     init,
     syncFromPlayerSave,
@@ -1287,6 +1352,8 @@ const AITutor = (() => {
     oralCoachMute,
     oralCoachStop,
     oralCoachLaunchDesktop,
+    oralVerifierStatus,
+    oralVerifierRun,
     playPodcast,
     stopPodcast,
     isOnline: () => online,

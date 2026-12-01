@@ -77,8 +77,10 @@ def _start_cloudflare_tunnel(port: int = 8000):
                 print("    3. Select any .pdf, .pptx, or .docx file from your computer.")
                 print("    4. Click INGEST DOCUMENT — Kaggle's Qwen3-VL-8B + LLMDet-Large")
                 print("       will extract the photos & concepts and launch the Lab Monitor!")
-                print("    5. Walk up to the PC desk in YOUR ROOM (top-left) and press Z")
-                print("       to launch the live GPU Oral Presentation Coach in your browser!")
+                print("    5. Walk up to the PC desk in YOUR ROOM (top-left) and press Z to choose")
+                print("       [1] Presentation Training OR [2] Oral Verifier (Gemma 4 E4B)!")
+                print("    6. In ADA'S LAB, talk to Prof. ADA or press Z on the Lab PC (tile 3,1)")
+                print("       to launch Gemma 4 E4B Oral Explanation Verification directly!")
                 print("=" * 88 + "\n", flush=True)
 
     t = threading.Thread(target=_reader, daemon=True)
@@ -132,6 +134,12 @@ def main():
             print(f"             Run: {oc.get('kaggle_install_cmd')}")
         elif not oc.get("face_model_ready"):
             print("             Tip: Cache models first -> !python Models/OralCoach/setup_models.py --whisper-model base")
+    if getattr(state, "oral_verifier", None) is not None:
+        ov = state.oral_verifier.get_status()
+        ov_stat = ov.get("mode_label", "Fallback")
+        print(f"  [Model #9] {'Oral Explanation Verifier':<26} | {ov_stat} (lazy load) | transformers={ov.get('transformers_version')}")
+        if not ov.get("gemma4_supported"):
+            print("             Notice: Upgrade transformers>=5.24.0 on Kaggle for native Gemma 4 E4B audio+PDF inference.")
     print("-" * 88)
     print("  Tip: Train custom RPG QLoRA adapter -> !python -u Models/LLM/scripts/train_persona_qlora.py")
     print("  Tip: Run Stage 4 LLM benchmark      -> !python -u Models/LLM/scripts/evaluate_stage4_llms.py")

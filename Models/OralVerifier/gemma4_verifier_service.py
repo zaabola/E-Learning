@@ -1,0 +1,1193 @@
+"""Gemma 4 E4B Oral Explanation Verifier Service (`Models/OralVerifier/gemma4_verifier_service.py`).
+
+Ports teammate EyaJALLOULI's single-pass multimodal `Gemma 4 E4B.ipynb` pipeline
+(`google/gemma-4-E4B-it`) into an async-job backend service for Ada's Research Lab
+and the Bedroom PC's 2-mode Oral Coach terminal:
+  - Accepts PDF slides + student spoken audio (.wav/.mp3/PCM)
+  - Segments audio into <= 30s normalized 16 kHz mono chunks (Gemma 4 hardware limit)
+  - Renders selected PDF pages to Gemma 4's native visual token grid + extracted text
+  - Runs single-pass multimodal reasoning (4-bit NF4 on shared Kaggle 2x T4 VRAM,
+    bfloat16 when headroom >= 18 GiB, auto-retry at 140 visual tokens/page on OOM)
+  - Parses claims, page citations, verdicts (CORRECT / INCORRECT / NON VERIFIABLE),
+    inverted-definition diagnostics, corrections, and course quotes
+  - Gracefully degrades on local PCs lacking `Gemma4ForConditionalGeneration` / CUDA
+"""
+
+from __future__ import annotations
+
+import base64
+from collections import Counter
+import contextlib
+import gc
+import io
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unicodedata
+import uuid
+import wave
+
+import numpy as np
+
+VERIFIER_ROOT = os.path.dirname(os.path.abspath(__file__))
+MODELS_DIR = os.path.dirname(VERIFIER_ROOT)
+REPO_ROOT = os.path.dirname(MODELS_DIR)
+RUNS_DIR = os.path.join(VERIFIER_ROOT, "runs")
+
+DEFAULT_GEMMA4_MODEL_ID = "google/gemma-4-E4B-it"
+AUDIO_SAMPLE_RATE = 16000
+MAX_AUDIO_SEGMENT_S = 30.0
+PATCH_SIZE_PX = 16
+POOL_KERNEL = 3
+TOKEN_UNIT_PX = PATCH_SIZE_PX * POOL_KERNEL  # 48 x 48 px per visual token
+VISUAL_BUDGETS = (70, 140, 280, 560, 1120)
+
+VERDICTS_VALIDES = ("CORRECT", "INCORRECT", "NON VÉRIFIABLE")
+
+_RE_STEP2 = re.compile(
+    r"^[ \t]*(?:#{1,4}|\*\*)[^\n]*(?:[ÉEé]tape[ \t]*2|Step[ \t]*2|v[ée]rification|verification)",
+    re.I | re.M,
+)
+_RE_CLAIM = re.compile(
+    r"^[ \t]*(?:[-*•][ \t]*)?\**[ \t]*A[ \t]?(\d+)[ \t]*\**[ \t]*[:：.)\-–—][ \t]*\**[ \t]*(.+?)[ \t]*$",
+    re.M,
+)
+_RE_BLOCK = re.compile(
+    r"^[ \t]*#{2,5}[ \t]*\**[ \t]*A[ \t]?(\d+)\b[ \t]*\**[ \t]*[:：.\-–—]?[ \t]*(.*?)[ \t]*$",
+    re.M,
+)
+_RE_FIELD = re.compile(
+    r"^\s*(?:[-*•]\s*)?\**\s*([^:：*\n]{2,45}?)\s*\**\s*[:：]\s*\**\s*(.*?)\s*$"
+)
+
+
+def _strip_accents(text: str) -> str:
+    return "".join(
+        c for c in unicodedata.normalize("NFKD", text or "") if not unicodedata.combining(c)
+    )
+
+
+def _clean_val(val: str | None) -> str:
+    v = (val or "").strip().strip("*").strip()
+    v = v.strip("«»\"“”").strip()
+    if v.lower() in ("", "-", "—", "–", "…", "...", "n/a", "aucun", "aucune", "néant", "none"):
+        return ""
+    return v
+
+
+def _clean_raw_response(text: str) -> str:
+    text = re.sub(r"^```(?:markdown|md)?\s*\n", "", (text or "").strip())
+    return re.sub(r"\n```\s*$", "", text).replace("\r\n", "\n").strip()
+
+
+def _field_kind(label: str) -> str | None:
+    e = _strip_accents(label).lower().strip()
+    if e.startswith("page"):
+        return "page"
+    if "verdict" in e:
+        return "verdict"
+    if e.startswith("correction"):
+        return "correction"
+    if "cours" in e or "course" in e or "slide" in e:
+        return "cours"
+    if e.startswith(("pourquoi", "explication", "raison", "justification", "why", "reason")):
+        return "pourquoi"
+    if e.startswith(("affirmation", "ce que", "etudiant", "l'etudiant", "claim", "student")):
+        return "affirmation"
+    return None
+
+
+def _classify_verdict(verdict: str | None) -> str:
+    t = _strip_accents(verdict or "").upper()
+    if re.search(r"\bCORRECTE?\W+(?:OU\W+)?INCORRECTE?\b", t):
+        return "INCONNU"
+    patterns = [
+        (
+            "INCORRECT",
+            r"\bINCORRECTE?\b|\bFAUSSE?\b|\bFAUX\b|\bERRONEE?\b|\bINEXACTE?\b|PARTIELLEMENT"
+            r"|\b(?:NON|PAS)[ \-](?:CONFORME|CORRECTE?|EXACTE?|JUSTE)\b|\bWRONG\b|\bFALSE\b",
+        ),
+        (
+            "NON VÉRIFIABLE",
+            r"NON[ \-]VERIFIABLE|\bUNVERIFIABLE\b|\bINVERIFIABLE\b|\bINAUDIBLE\b"
+            r"|PAS DANS LE COURS|HORS (?:DU )?COURS|NOT IN (?:THE )?COURSE",
+        ),
+        ("CORRECT", r"\bCORRECTE?\b|\bEXACTE?\b|\bCONFORME\b|\bJUSTE\b|\bACCURATE\b|\bTRUE\b"),
+    ]
+    hits = []
+    for label, pat in patterns:
+        m = re.search(pat, t)
+        if m:
+            hits.append((m.start(), label))
+    return min(hits)[1] if hits else "INCONNU"
+
+
+def _copied_instructions(claim: dict) -> bool:
+    txt = _strip_accents(
+        " ".join(str(claim.get(k) or "") for k in ("page", "cours", "pourquoi", "correction"))
+    ).lower()
+    return any(
+        m in txt
+        for m in (
+            "recopie la phrase",
+            "numero de la page",
+            "un seul des trois",
+            "correct, incorrect ou",
+        )
+    )
+
+
+def parse_gemma4_response(raw_text: str, language: str = "fr") -> dict:
+    """Parses Gemma 4 E4B two-step verification Markdown into structured claim verdicts."""
+    cleaned = _clean_raw_response(raw_text)
+    m2 = _RE_STEP2.search(cleaned)
+    part1 = cleaned[: m2.start()] if m2 else cleaned
+    part2 = cleaned[m2.end() :] if m2 else cleaned
+
+    claims_heard: dict[int, str] = {}
+    for m in _RE_CLAIM.finditer(part1):
+        claims_heard.setdefault(int(m.group(1)), _clean_val(m.group(2)))
+    if not claims_heard:
+        for m in re.finditer(r"^[ \t]*(\d+)[ \t]*[.)][ \t]+(.+?)[ \t]*$", part1, re.M):
+            claims_heard.setdefault(int(m.group(1)), _clean_val(m.group(2)))
+
+    blocks: dict[int, dict] = {}
+    headers = list(_RE_BLOCK.finditer(part2))
+    for k, m in enumerate(headers):
+        end = headers[k + 1].start() if k + 1 < len(headers) else len(part2)
+        fields: dict[str, str] = {"titre": m.group(2)}
+        last_key = None
+        for line in part2[m.end() : end].splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            mc = _RE_FIELD.match(line)
+            key = _field_kind(mc.group(1)) if mc else None
+            if key:
+                fields[key], last_key = mc.group(2), key
+            elif last_key:
+                fields[last_key] += " " + line.strip().lstrip("-*• ").strip()
+        blocks.setdefault(int(m.group(1)), fields)
+
+    claims = []
+    for n in sorted(set(claims_heard) | set(blocks)):
+        b = blocks.get(n, {})
+        verdict = _classify_verdict(b.get("verdict")) if n in blocks else "NON TRAITÉE"
+        item = {
+            "id": f"A{n}",
+            "affirmation": claims_heard.get(n)
+            or _clean_val(b.get("affirmation"))
+            or _clean_val(b.get("titre")),
+            "page": re.sub(r"(?i)^pages?\s*", "", _clean_val(b.get("page"))),
+            "cours": _clean_val(b.get("cours")),
+            "verdict": verdict,
+            "pourquoi": _clean_val(b.get("pourquoi")),
+            "correction": _clean_val(b.get("correction")),
+            "probleme": "",
+        }
+        if not item["affirmation"]:
+            item["verdict"] = "INCONNU"
+            item["probleme"] = "affirmation vide"
+        elif _copied_instructions(item):
+            item["verdict"] = "INCONNU"
+            item["probleme"] = "recopie de consigne"
+        elif item["verdict"] == "NON TRAITÉE":
+            item["probleme"] = "entendue mais non vérifiée (réponse tronquée ?)"
+        elif item["verdict"] == "INCONNU":
+            item["probleme"] = "verdict absent ou ambigu"
+        claims.append(item)
+
+    errors = [c for c in claims if c["verdict"] == "INCORRECT"]
+    counts = dict(Counter(c["verdict"] for c in claims))
+    no_verdict = [c for c in claims if c["verdict"] not in VERDICTS_VALIDES]
+    complete = bool(claims) and not no_verdict
+
+    alerts = []
+    if not claims:
+        alerts.append("Aucune affirmation structurée extraite de la réponse.")
+    if no_verdict:
+        alerts.append(
+            f"{len(no_verdict)} affirmation(s) sans verdict exploitable: "
+            + ", ".join(c["id"] for c in no_verdict)
+        )
+    if claims and all(c["verdict"] == "NON VÉRIFIABLE" for c in claims):
+        alerts.append("Aucune affirmation rattachée aux pages sélectionnées.")
+    if any("inaudible" in (c["affirmation"] or "").lower() for c in claims):
+        alerts.append("Passage(s) inaudible(s) détecté(s) : parlez plus près du micro.")
+
+    md_lines = ["## Erreurs et corrections", ""]
+    if not claims:
+        md_lines += ["Analyse impossible — réponse brute :", "", cleaned or "(vide)"]
+    elif not errors and complete:
+        md_lines += [f"Aucune erreur détectée ({len(claims)} affirmation(s) vérifiée(s)).", ""]
+    else:
+        for idx, err in enumerate(errors, start=1):
+            md_lines += [
+                f"### Erreur {idx}" + (f" — page {err['page']}" if err["page"] else ""),
+                f"- **Ce que tu as dit :** « {err['affirmation'] or '?'} »",
+                f"- **Pourquoi :** {err['pourquoi'] or '—'}",
+                f"- **Correction :** {err['correction'] or err['cours'] or '—'}",
+                "",
+            ]
+
+    return {
+        "claims": claims,
+        "errors": errors,
+        "counts": {
+            "total": len(claims),
+            "correct": counts.get("CORRECT", 0),
+            "incorrect": counts.get("INCORRECT", 0),
+            "unverifiable": counts.get("NON VÉRIFIABLE", 0),
+            "unknown": len(no_verdict),
+        },
+        "complete": complete,
+        "alerts": alerts,
+        "markdown_report": "\n".join(md_lines),
+        "raw_response": cleaned,
+    }
+
+
+def parse_page_selection(selection: str | None, n_total: int, max_pages: int = 12) -> list[int]:
+    """Parses PDF page selections like `'14-20'` or `'1-3, 7'`, capping cleanly for VRAM."""
+    if n_total <= 0:
+        return []
+    if selection is None or not str(selection).strip():
+        return list(range(1, min(n_total, 7, max_pages) + 1))
+
+    nums = set()
+    for part in str(selection).replace(" ", "").split(","):
+        if not part:
+            continue
+        start_s, _, end_s = part.partition("-")
+        try:
+            a = int(start_s)
+            b = int(end_s or start_s)
+        except ValueError as exc:
+            raise ValueError(f"Sélection de pages invalide : '{selection}'") from exc
+        lo, hi = min(a, b), max(a, b)
+        nums.update(range(lo, hi + 1))
+
+    out_of_range = sorted(n for n in nums if not 1 <= n <= n_total)
+    if out_of_range or not nums:
+        raise ValueError(
+            f"Pages hors limites ({out_of_range}) pour un PDF de {n_total} page(s)."
+        )
+    ordered = sorted(nums)
+    return ordered[:max_pages]
+
+
+def _fit_gemma_image_size(orig_w: int, orig_h: int, token_budget: int) -> tuple[int, int]:
+    """Aligns dimensions to 48px Gemma 4 patch-pool grid within `token_budget` visual tokens."""
+    if orig_w <= 0 or orig_h <= 0:
+        return TOKEN_UNIT_PX, TOKEN_UNIT_PX
+    try:
+        from transformers.models.gemma4.image_processing_gemma4 import (
+            get_aspect_ratio_preserving_size,
+        )
+
+        h, w = get_aspect_ratio_preserving_size(
+            height=orig_h,
+            width=orig_w,
+            patch_size=PATCH_SIZE_PX,
+            max_patches=token_budget * (POOL_KERNEL ** 2),
+            pooling_kernel_size=POOL_KERNEL,
+        )
+        return int(w), int(h)
+    except Exception:
+        pass
+
+    scale = math.sqrt((token_budget * TOKEN_UNIT_PX * TOKEN_UNIT_PX) / float(orig_w * orig_h))
+    w = max(TOKEN_UNIT_PX, int(round((orig_w * scale) / TOKEN_UNIT_PX)) * TOKEN_UNIT_PX)
+    h = max(TOKEN_UNIT_PX, int(round((orig_h * scale) / TOKEN_UNIT_PX)) * TOKEN_UNIT_PX)
+    while (w // TOKEN_UNIT_PX) * (h // TOKEN_UNIT_PX) > token_budget:
+        if w >= h and w > TOKEN_UNIT_PX:
+            w -= TOKEN_UNIT_PX
+        elif h > TOKEN_UNIT_PX:
+            h -= TOKEN_UNIT_PX
+        else:
+            break
+    return w, h
+
+
+def _extract_clean_page_text(page, max_chars: int = 3000) -> str:
+    try:
+        raw = page.get_text("text", sort=True)
+    except Exception:
+        return ""
+    raw = unicodedata.normalize("NFC", raw)
+    lines = []
+    for ln in raw.splitlines():
+        ln = "".join(c if unicodedata.category(c)[0] != "C" else " " for c in ln)
+        ln = re.sub(r"\s+", " ", ln).strip()
+        if ln:
+            lines.append(ln)
+    return "\n".join(lines)[:max_chars]
+
+
+def render_pdf_pages(
+    pdf_path: str,
+    page_selection: str | None = None,
+    token_budget: int = 280,
+    max_pages: int = 12,
+    max_text_chars: int = 3000,
+) -> tuple[list[dict], int]:
+    """Renders selected PDF pages as RGB PIL images aligned to Gemma 4 visual tokens."""
+    try:
+        import pymupdf
+    except ImportError:
+        import fitz as pymupdf
+    from PIL import Image
+
+    doc = pymupdf.open(pdf_path)
+    try:
+        if doc.needs_pass and not doc.authenticate(""):
+            raise ValueError("Ce PDF est protégé par mot de passe.")
+        n_total = doc.page_count
+        if n_total <= 0:
+            raise ValueError("Le PDF ne contient aucune page.")
+        page_nums = parse_page_selection(page_selection, n_total, max_pages=max_pages)
+        pages = []
+        for num in page_nums:
+            page = doc[num - 1]
+            w, h = _fit_gemma_image_size(round(page.rect.width), round(page.rect.height), token_budget)
+            zoom = min(max(1.0, 1.2 * max(w / max(1.0, page.rect.width), h / max(1.0, page.rect.height))), 300.0 / 72.0)
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
+            im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+            for _ in range(3):
+                tw, th = _fit_gemma_image_size(im.width, im.height, token_budget)
+                if (tw, th) == im.size:
+                    break
+                im = im.resize((tw, th), Image.LANCZOS)
+            pages.append({
+                "numero": num,
+                "image": im,
+                "largeur": im.width,
+                "hauteur": im.height,
+                "tokens": (im.width // TOKEN_UNIT_PX) * (im.height // TOKEN_UNIT_PX),
+                "texte": _extract_clean_page_text(page, max_chars=max_text_chars),
+            })
+        return pages, n_total
+    finally:
+        doc.close()
+
+
+def _decode_b64(raw_b64: str) -> bytes:
+    if not raw_b64:
+        return b""
+    if "," in raw_b64 and raw_b64.lstrip().startswith("data:"):
+        raw_b64 = raw_b64.split(",", 1)[1]
+    return base64.b64decode(raw_b64)
+
+
+def _resample_linear(mono: np.ndarray, in_sr: int, out_sr: int = AUDIO_SAMPLE_RATE) -> np.ndarray:
+    if in_sr == out_sr or in_sr <= 0 or mono.size <= 1:
+        return mono.astype(np.float32, copy=False)
+    try:
+        import librosa
+
+        return librosa.resample(mono, orig_sr=in_sr, target_sr=out_sr).astype(np.float32)
+    except Exception:
+        out_len = max(1, int(round(mono.size * (out_sr / float(in_sr)))))
+        xp = np.linspace(0.0, mono.size - 1.0, mono.size, dtype=np.float32)
+        x_new = np.linspace(0.0, mono.size - 1.0, out_len, dtype=np.float32)
+        return np.interp(x_new, xp, mono).astype(np.float32)
+
+
+def _read_wav_stdlib(audio_bytes: bytes) -> tuple[np.ndarray, int]:
+    with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+        ch = wf.getnchannels()
+        sw = wf.getsampwidth()
+        sr = wf.getframerate()
+        raw = wf.readframes(wf.getnframes())
+    if sw == 2:
+        arr = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+    elif sw == 1:
+        arr = (np.frombuffer(raw, dtype=np.uint8).astype(np.float32) - 128.0) / 128.0
+    elif sw == 4:
+        arr = np.frombuffer(raw, dtype="<i4").astype(np.float32) / 2147483648.0
+    else:
+        raise ValueError(f"Unsupported WAV sample width: {sw * 8} bits")
+    if ch > 1:
+        arr = arr.reshape(-1, ch).mean(axis=1)
+    return arr.astype(np.float32), int(sr)
+
+
+def load_and_segment_audio(
+    audio_bytes: bytes | None = None,
+    audio_path: str | None = None,
+    audio_filename: str = "recording.wav",
+    pcm16_b64: str | None = None,
+    sample_rate: int = AUDIO_SAMPLE_RATE,
+    normalize: bool = True,
+    max_segment_s: float = MAX_AUDIO_SEGMENT_S,
+) -> dict:
+    """Decodes student audio into mono 16 kHz float32 chunks of `<= 30s`."""
+    mono = None
+    in_sr = int(sample_rate or AUDIO_SAMPLE_RATE)
+    decoder = "pcm16"
+
+    if pcm16_b64:
+        raw = _decode_b64(pcm16_b64)
+        mono = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+    elif audio_path or audio_bytes:
+        raw_bytes = audio_bytes
+        if raw_bytes is None and audio_path:
+            with open(audio_path, "rb") as f:
+                raw_bytes = f.read()
+        ext = os.path.splitext(audio_filename or audio_path or ".wav")[1].lower() or ".wav"
+        try:
+            import soundfile as sf
+
+            sig, in_sr = sf.read(io.BytesIO(raw_bytes), dtype="float32", always_2d=True)
+            mono = sig.mean(axis=1).astype(np.float32)
+            decoder = "soundfile"
+        except Exception:
+            if ext == ".wav":
+                try:
+                    mono, in_sr = _read_wav_stdlib(raw_bytes)
+                    decoder = "wave-stdlib"
+                except Exception:
+                    mono = None
+            if mono is None:
+                # Fallback via librosa/audioread on temp file
+                fd, tmp_p = tempfile.mkstemp(suffix=ext)
+                os.close(fd)
+                try:
+                    with open(tmp_p, "wb") as tf:
+                        tf.write(raw_bytes)
+                    import librosa
+
+                    y, in_sr = librosa.load(tmp_p, sr=None, mono=True)
+                    mono = np.asarray(y, dtype=np.float32)
+                    decoder = "librosa"
+                finally:
+                    if os.path.exists(tmp_p):
+                        os.remove(tmp_p)
+    else:
+        raise ValueError("Aucun enregistrement audio fourni.")
+
+    if mono is None or mono.size == 0:
+        raise ValueError("L'audio fourni est vide.")
+
+    mono_16k = np.ascontiguousarray(_resample_linear(mono, in_sr, AUDIO_SAMPLE_RATE), dtype=np.float32)
+    duration_s = float(mono_16k.size) / float(AUDIO_SAMPLE_RATE)
+    peak_before = float(np.max(np.abs(mono_16k)))
+    if normalize and 1e-4 < peak_before < 0.99:
+        mono_16k = np.ascontiguousarray(mono_16k * (0.9 / peak_before), dtype=np.float32)
+
+    seg_len = int(round(max_segment_s * AUDIO_SAMPLE_RATE))
+    segments = [
+        np.ascontiguousarray(mono_16k[i : i + seg_len], dtype=np.float32)
+        for i in range(0, mono_16k.size, seg_len)
+    ]
+    return {
+        "segments": segments,
+        "duration_s": round(duration_s, 2),
+        "peak_before": round(peak_before, 4),
+        "decoder": decoder,
+    }
+
+
+def build_gemma4_prompt(
+    n_pages: int,
+    n_audio_parts: int = 1,
+    include_pdf_text: bool = True,
+    language: str = "fr",
+) -> tuple[str, str, str]:
+    """Returns `(system_prompt, user_instruction, response_prefix)`."""
+    if str(language).lower().startswith("en"):
+        sys_prompt = "You are a rigorous expert teacher. Always respond in English."
+        parts_txt = "" if n_audio_parts == 1 else f" (in {n_audio_parts} consecutive parts)"
+        text_aid = (
+            " Below each slide image, the extracted PDF text is also provided: use it to quote the course accurately."
+            if include_pdf_text
+            else ""
+        )
+        inst = f"""You are an expert rigorous teacher. Verify a student's spoken explanation against their course slides and identify factual errors.
+
+PROVIDED DATA:
+- The {n_pages} images above are pages of the course in order ("Page X").{text_aid}
+- The audio recording below{parts_txt} is the student's spoken explanation in their own words.
+
+WORK IN TWO STEPS AND WRITE BOTH STEPS:
+
+STEP 1 — LISTEN. Write each claim made by the student in order (A1, A2, A3...), staying faithful to their words.
+
+STEP 2 — VERIFICATION. For EACH claim from Step 1:
+1. Find the course page covering that concept;
+2. Quote what the course states;
+3. Compare word-for-word against the course (watch carefully for swapped definitions between two concepts);
+4. Give one verdict:
+   - CORRECT: matches the course;
+   - INCORRECT: contradicts the course, swaps definitions, or gets facts/formulas wrong;
+   - NON VÉRIFIABLE: not covered in the slides or inaudible;
+5. If INCORRECT, explain Why and give the Correction. Do not invent omissions.
+
+RESPONSE FORMAT:
+
+## Step 1 — Student Claims
+A1: "..."
+
+## Step 2 — Verification
+
+### A1
+- **Page:** ...
+- **Course says:** "..."
+- **Verdict:** CORRECT, INCORRECT or NON VÉRIFIABLE
+- **Why:** ...
+- **Correction:** ..."""
+        prefix = '## Step 1 — Student Claims\nA1: "'
+        return sys_prompt, inst, prefix
+
+    sys_prompt = "Tu es un enseignant expert et rigoureux. Tu réponds toujours en français."
+    parties = "" if n_audio_parts == 1 else f" (en {n_audio_parts} parties consécutives)"
+    aide_texte = (
+        " Sous chaque image, le texte de la page extrait du PDF est aussi fourni : "
+        "sers-t'en pour recopier exactement ce que dit le cours."
+        if include_pdf_text
+        else ""
+    )
+    inst = f"""Tu es un enseignant expert et rigoureux. Ta tâche : vérifier l'explication orale d'un étudiant en la comparant à son support de cours, puis repérer ses erreurs.
+
+DONNÉES FOURNIES DANS CE MESSAGE :
+- Les {n_pages} images ci-dessus sont des pages du cours, dans l'ordre ; le numéro de chaque page (« Page X ») est indiqué juste avant son image.{aide_texte}
+- L'enregistrement audio placé juste après cette consigne{parties} est l'explication orale de l'étudiant, avec ses propres mots.
+
+TRAVAILLE EN DEUX ÉTAPES ET ÉCRIS LES DEUX ÉTAPES DANS TA RÉPONSE.
+
+ÉTAPE 1 — ÉCOUTE. Écoute l'audio en entier et écris, dans l'ordre, chaque affirmation de l'étudiant (une idée par ligne, numérotée A1, A2, A3…), en reprenant ses mots le plus fidèlement possible. N'ajoute rien qu'il n'a pas dit. Si un passage est inaudible, écris « [inaudible] ».
+
+ÉTAPE 2 — VÉRIFICATION. Pour CHAQUE affirmation de l'étape 1, sans en sauter aucune :
+1. trouve la page du cours qui traite de cette notion ;
+2. recopie ce que dit le cours sur cette notion ;
+3. compare mot à mot l'affirmation et le cours. Ne suppose pas que l'étudiant a raison : vérifie les définitions, les exemples, les chiffres et surtout les inversions entre deux notions (attribuer à une notion ce que le cours dit d'une autre), qui sont les erreurs les plus fréquentes ;
+4. donne un verdict :
+   - CORRECT : l'affirmation est conforme au cours ;
+   - INCORRECT : elle contredit le cours ou elle est fausse (définition incorrecte, notions inversées, exemple mal attribué, chiffre ou formule faux, raisonnement incohérent). Si deux notions sont inversées, chaque affirmation concernée est INCORRECT ;
+   - NON VÉRIFIABLE : le cours n'en parle pas, ou le passage est inaudible ;
+5. si le verdict est INCORRECT, explique pourquoi et donne la correction selon le cours.
+Une notion que l'étudiant n'a pas mentionnée n'est jamais une erreur : ne signale aucun oubli. N'invente aucun contenu.
+
+FORMAT DE LA RÉPONSE (Markdown, en français, exactement cette structure) :
+
+## Étape 1 — Affirmations de l'étudiant
+A1 : « … »
+A2 : « … »
+
+## Étape 2 — Vérification
+
+### A1
+- **Page :** …
+- **Le cours dit :** « … »
+- **Verdict :** CORRECT, INCORRECT ou NON VÉRIFIABLE
+- **Pourquoi :** …
+- **Correction :** …
+
+### A2
+(même structure, et ainsi de suite pour chaque affirmation ; si le verdict n'est pas INCORRECT, écris « — » pour Pourquoi et Correction)"""
+    prefix = "## Étape 1 — Affirmations de l'étudiant\nA1 : «"
+    return sys_prompt, inst, prefix
+
+
+def has_gemma4_support() -> tuple[bool, str]:
+    try:
+        import transformers
+
+        ver = getattr(transformers, "__version__", "unknown")
+        ok = hasattr(transformers, "Gemma4ForConditionalGeneration")
+        if not ok:
+            try:
+                from transformers import Gemma4ForConditionalGeneration  # noqa: F401
+
+                ok = True
+            except Exception:
+                ok = False
+        return ok, ver
+    except Exception:
+        return False, "not-installed"
+
+
+def _free_cuda_gib_per_gpu() -> list[tuple[int, float]]:
+    out = []
+    try:
+        import torch
+
+        if not torch.cuda.is_available():
+            return out
+        for i in range(torch.cuda.device_count()):
+            try:
+                free_b, _ = torch.cuda.mem_get_info(i)
+                out.append((i, free_b / (1024.0 ** 3)))
+            except Exception:
+                out.append((i, 0.0))
+    except Exception:
+        pass
+    return out
+
+
+class OralExplanationVerifierService:
+    """Async job manager executing Gemma 4 E4B oral verification (with safe local fallback)."""
+
+    def __init__(self, llm_orchestrator=None, oral_coach_service=None, engine=None):
+        self.llm_orchestrator = llm_orchestrator
+        self.oral_coach_service = oral_coach_service
+        self.engine = engine
+        self._lock = threading.Lock()
+        self.jobs: dict[str, dict] = {}
+
+    def get_status(self, active_course_meta: dict | None = None) -> dict:
+        gemma_ok, tf_ver = has_gemma4_support()
+        gpu_free = _free_cuda_gib_per_gpu()
+        total_free_gib = round(sum(g[1] for g in gpu_free), 2)
+        has_pdf_lib = False
+        try:
+            import pymupdf  # noqa: F401
+
+            has_pdf_lib = True
+        except Exception:
+            try:
+                import fitz  # noqa: F401
+
+                has_pdf_lib = True
+            except Exception:
+                has_pdf_lib = False
+
+        meta = active_course_meta or {}
+        pdf_rel = meta.get("source_pdf_path")
+        has_active_pdf = bool(pdf_rel and os.path.isfile(os.path.join(REPO_ROOT, pdf_rel)))
+        return {
+            "model_id": DEFAULT_GEMMA4_MODEL_ID,
+            "gemma4_supported": gemma_ok,
+            "transformers_version": tf_ver,
+            "cuda_available": bool(gpu_free),
+            "total_free_vram_gib": total_free_gib,
+            "pymupdf_available": has_pdf_lib,
+            "active_course_title": meta.get("course_title", ""),
+            "active_pdf_path": pdf_rel if has_active_pdf else None,
+            "active_source_file": meta.get("source_file", ""),
+            "active_total_pages": int(meta.get("source_total_pages") or 0),
+            "mode_label": (
+                f"Gemma 4 E4B ({'4-bit NF4' if total_free_gib < 18.0 else 'bfloat16'})"
+                if (gemma_ok and gpu_free)
+                else "Local Text Verifier Fallback"
+            ),
+        }
+
+    def get_job(self, job_id: str) -> dict | None:
+        with self._lock:
+            job = self.jobs.get(job_id)
+            return dict(job) if job is not None else None
+
+    def _update_job(self, job_id: str, **kwargs) -> None:
+        with self._lock:
+            if job_id in self.jobs:
+                self.jobs[job_id].update(kwargs)
+
+    def start_verify_job(
+        self,
+        pdf_path: str | None = None,
+        pdf_b64: str | None = None,
+        pdf_name: str = "course.pdf",
+        page_selection: str | None = None,
+        audio_b64: str | None = None,
+        audio_filename: str = "recording.wav",
+        pcm16_b64: str | None = None,
+        sample_rate: int = AUDIO_SAMPLE_RATE,
+        transcript_hint: str = "",
+        language: str = "fr",
+        course_title: str = "",
+        course_concepts: list | None = None,
+        save_artifacts: bool = True,
+    ) -> dict:
+        job_id = uuid.uuid4().hex[:12]
+        init_state = {
+            "job_id": job_id,
+            "job_status": "running",
+            "progress": 5,
+            "step": "Preparing PDF slides & spoken audio...",
+            "result": None,
+            "error": None,
+        }
+        with self._lock:
+            self.jobs[job_id] = init_state
+
+        kwargs = dict(
+            job_id=job_id,
+            pdf_path=pdf_path,
+            pdf_b64=pdf_b64,
+            pdf_name=pdf_name,
+            page_selection=page_selection,
+            audio_b64=audio_b64,
+            audio_filename=audio_filename,
+            pcm16_b64=pcm16_b64,
+            sample_rate=sample_rate,
+            transcript_hint=transcript_hint,
+            language=language,
+            course_title=course_title,
+            course_concepts=course_concepts or [],
+            save_artifacts=save_artifacts,
+        )
+        threading.Thread(
+            target=self._run_job_worker, kwargs=kwargs, daemon=True, name=f"gemma4-verify-{job_id}"
+        ).start()
+        return dict(init_state)
+
+    def _run_gemma4_live(
+        self,
+        job_id: str,
+        resolved_pdf_path: str,
+        page_selection: str | None,
+        segments: list[np.ndarray],
+        duration_s: float,
+        language: str,
+    ) -> dict:
+        import torch
+        from transformers import AutoProcessor, Gemma4ForConditionalGeneration
+
+        # Stop active webcam/mic trainer & pause Stage-4 prefetching cleanly
+        if self.oral_coach_service is not None:
+            try:
+                self.oral_coach_service.stop_session()
+            except Exception:
+                pass
+        if self.llm_orchestrator is not None and hasattr(self.llm_orchestrator, "set_vlm_busy"):
+            try:
+                self.llm_orchestrator.set_vlm_busy(True)
+            except Exception:
+                pass
+
+        gpu_lock = getattr(self.llm_orchestrator, "_gpu_lock", None) if self.llm_orchestrator else None
+        lock_cm = gpu_lock if gpu_lock is not None else contextlib.nullcontext()
+
+        model = None
+        processor = None
+        t0 = time.perf_counter()
+
+        try:
+            with lock_cm:
+                self._update_job(job_id, progress=28, step="Rendering course slides & measuring Kaggle VRAM...")
+                pages, n_total = render_pdf_pages(
+                    resolved_pdf_path, page_selection=page_selection, token_budget=280, max_pages=12
+                )
+
+                gpu_free = _free_cuda_gib_per_gpu()
+                total_free = sum(g[1] for g in gpu_free)
+                use_4bit = total_free < 18.0
+                max_mem = {i: f"{max(0.5, free - 1.4):.2f}GiB" for i, free in gpu_free}
+
+                self._update_job(
+                    job_id,
+                    progress=42,
+                    step=f"Loading Gemma 4 E4B ({'4-bit NF4' if use_4bit else 'bfloat16'}, {total_free:.1f} GiB free)...",
+                )
+                processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
+                load_kwargs = {
+                    "device_map": "auto",
+                    "max_memory": max_mem,
+                    "attn_implementation": {
+                        "text_config": "sdpa",
+                        "vision_config": "sdpa",
+                        "audio_config": "eager",
+                    },
+                }
+                if use_4bit:
+                    try:
+                        from transformers import BitsAndBytesConfig
+
+                        load_kwargs["quantization_config"] = BitsAndBytesConfig(
+                            load_in_4bit=True,
+                            bnb_4bit_quant_type="nf4",
+                            bnb_4bit_use_double_quant=True,
+                            bnb_4bit_compute_dtype=torch.float16,
+                            llm_int8_skip_modules=[
+                                "vision_tower",
+                                "audio_tower",
+                                "embed_vision",
+                                "embed_audio",
+                                "lm_head",
+                            ],
+                        )
+                        load_kwargs["dtype"] = torch.float16
+                        model = Gemma4ForConditionalGeneration.from_pretrained(
+                            DEFAULT_GEMMA4_MODEL_ID, **load_kwargs
+                        )
+                    except Exception:
+                        load_kwargs.pop("quantization_config", None)
+                        load_kwargs["dtype"] = torch.bfloat16
+                        model = Gemma4ForConditionalGeneration.from_pretrained(
+                            DEFAULT_GEMMA4_MODEL_ID, **load_kwargs
+                        )
+                        use_4bit = False
+                else:
+                    load_kwargs["dtype"] = torch.bfloat16
+                    model = Gemma4ForConditionalGeneration.from_pretrained(
+                        DEFAULT_GEMMA4_MODEL_ID, **load_kwargs
+                    )
+                model.eval()
+
+                sys_prompt, inst, resp_prefix = build_gemma4_prompt(
+                    len(pages), n_audio_parts=len(segments), include_pdf_text=True, language=language
+                )
+
+                def _run_generate(cur_pages: list[dict], budget: int) -> str:
+                    content = [
+                        {
+                            "type": "text",
+                            "text": f"Voici le support de cours de l'étudiant ({len(cur_pages)} page(s)) :\n",
+                        }
+                    ]
+                    for p in cur_pages:
+                        content.append({"type": "text", "text": f"\n--- Page {p['numero']}/{n_total} ---\n"})
+                        content.append({"type": "image", "image": p["image"]})
+                        if p.get("texte"):
+                            content.append(
+                                {
+                                    "type": "text",
+                                    "text": f"\nTexte de la page {p['numero']} (extrait du PDF) :\n{p['texte']}\n",
+                                }
+                            )
+                    content.append({"type": "text", "text": "\n\n" + inst})
+                    content.append(
+                        {
+                            "type": "text",
+                            "text": f"\n\nVoici l'enregistrement audio original ({duration_s:.1f} s) :\n",
+                        }
+                    )
+                    for seg_idx, seg in enumerate(segments, start=1):
+                        if len(segments) > 1:
+                            content.append(
+                                {"type": "text", "text": f"\n[Partie {seg_idx}/{len(segments)}]\n"}
+                            )
+                        content.append({"type": "audio", "audio": seg})
+
+                    convo = [
+                        {"role": "system", "content": [{"type": "text", "text": sys_prompt}]},
+                        {"role": "user", "content": content},
+                    ]
+                    prompt_txt = (
+                        processor.apply_chat_template(
+                            convo, add_generation_prompt=True, tokenize=False, enable_thinking=False
+                        )
+                        + resp_prefix
+                    )
+                    inputs = processor(
+                        text=prompt_txt,
+                        images=[p["image"] for p in cur_pages],
+                        audio=segments,
+                        return_tensors="pt",
+                        text_kwargs={"add_special_tokens": False},
+                        images_kwargs={"max_soft_tokens": budget},
+                    )
+                    first_dev = next(model.parameters()).device
+                    inputs = {
+                        k: (v.to(first_dev) if isinstance(v, torch.Tensor) else v)
+                        for k, v in inputs.items()
+                    }
+                    with torch.no_grad():
+                        out_ids = model.generate(
+                            **inputs,
+                            max_new_tokens=1536,
+                            do_sample=False,
+                        )
+                    gen_ids = out_ids[0][inputs["input_ids"].shape[1] :]
+                    decoded = processor.tokenizer.decode(gen_ids, skip_special_tokens=True)
+                    return resp_prefix + decoded
+
+                self._update_job(
+                    job_id,
+                    progress=68,
+                    step=f"Gemma 4 E4B analyzing {len(pages)} PDF page(s) + {duration_s:.1f}s audio...",
+                )
+                try:
+                    raw_out = _run_generate(pages, 280)
+                except Exception as exc:
+                    if "out of memory" in str(exc).lower() or isinstance(exc, torch.cuda.OutOfMemoryError):
+                        self._update_job(
+                            job_id,
+                            progress=74,
+                            step="Retrying Gemma 4 E4B at 140 visual tokens/page for tight VRAM...",
+                        )
+                        gc.collect()
+                        torch.cuda.empty_cache()
+                        pages, n_total = render_pdf_pages(
+                            resolved_pdf_path, page_selection=page_selection, token_budget=140, max_pages=10
+                        )
+                        raw_out = _run_generate(pages, 140)
+                    else:
+                        raise
+
+                parsed = parse_gemma4_response(raw_out, language=language)
+                parsed.update({
+                    "mode": "gemma4_live",
+                    "model_id": DEFAULT_GEMMA4_MODEL_ID,
+                    "precision": "4-bit NF4" if use_4bit else "bfloat16",
+                    "pages_analyzed": [p["numero"] for p in pages],
+                    "total_pages": n_total,
+                    "audio_duration_s": duration_s,
+                    "audio_segments": len(segments),
+                    "latency_s": round(time.perf_counter() - t0, 2),
+                })
+                return parsed
+        finally:
+            model = None
+            processor = None
+            gc.collect()
+            try:
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+            except Exception:
+                pass
+            if self.llm_orchestrator is not None and hasattr(self.llm_orchestrator, "set_vlm_busy"):
+                try:
+                    self.llm_orchestrator.set_vlm_busy(False)
+                except Exception:
+                    pass
+
+    def _run_fallback_verifier(
+        self,
+        resolved_pdf_path: str | None,
+        page_selection: str | None,
+        segments: list[np.ndarray],
+        duration_s: float,
+        transcript_hint: str,
+        language: str,
+        course_title: str,
+        course_concepts: list,
+    ) -> dict:
+        t0 = time.perf_counter()
+        transcript = str(transcript_hint or "").strip()
+
+        # If faster-whisper is installed locally, transcribe segments cleanly
+        if not transcript:
+            try:
+                from faster_whisper import WhisperModel
+
+                wm = WhisperModel("base", device="cpu", compute_type="int8")
+                parts = []
+                for seg in segments:
+                    segs, _ = wm.transcribe(seg, language=("fr" if language.startswith("fr") else "en"), beam_size=1)
+                    parts.append(" ".join(s.text.strip() for s in segs if s.text))
+                transcript = " ".join(parts).strip()
+            except Exception:
+                transcript = ""
+
+        # Gather reference text passages by page/concept
+        ref_passages = []
+        n_total = 0
+        pages_used = []
+        if resolved_pdf_path and os.path.isfile(resolved_pdf_path):
+            try:
+                pages, n_total = render_pdf_pages(
+                    resolved_pdf_path, page_selection=page_selection, token_budget=140, max_pages=10
+                )
+                pages_used = [p["numero"] for p in pages]
+                for p in pages:
+                    if p.get("texte"):
+                        ref_passages.append((str(p["numero"]), p["texte"]))
+            except Exception:
+                pass
+        if not ref_passages and course_concepts:
+            for idx, c in enumerate(course_concepts, start=1):
+                bullets = "; ".join(str(b) for b in (c.get("summary_bullets") or []))
+                txt = f"{c.get('title', '')}: {bullets}".strip()
+                if txt:
+                    ref_passages.append((str(idx), txt))
+            n_total = len(ref_passages)
+            pages_used = list(range(1, n_total + 1))
+
+        if not transcript:
+            msg = (
+                "Mode local sans Gemma 4 : aucune transcription détectée "
+                "(activez la dictée vocale du navigateur, fournissez une note, ou lancez sur Kaggle GPU avec Gemma 4 E4B)."
+            )
+            return {
+                "mode": "fallback_text_verifier",
+                "model_id": "Local Text Verifier (Gemma 4 Fallback)",
+                "precision": "cpu-fallback",
+                "pages_analyzed": pages_used,
+                "total_pages": n_total,
+                "audio_duration_s": duration_s,
+                "audio_segments": len(segments),
+                "latency_s": round(time.perf_counter() - t0, 2),
+                "claims": [],
+                "errors": [],
+                "counts": {"total": 0, "correct": 0, "incorrect": 0, "unverifiable": 0, "unknown": 0},
+                "complete": False,
+                "alerts": [msg],
+                "markdown_report": msg,
+                "raw_response": msg,
+            }
+
+        # Split transcript into sentence-level claims and check against reference passages
+        raw_claims = [s.strip() for s in re.split(r"[.!?\n]+", transcript) if len(s.strip().split()) >= 3]
+        if not raw_claims:
+            raw_claims = [transcript]
+
+        claims = []
+        for idx, cl_txt in enumerate(raw_claims[:8], start=1):
+            c_tokens = {w.lower() for w in re.findall(r"[a-zà-ÿ0-9]{4,}", cl_txt)}
+            best_page, best_snippet, best_score = "", "", 0.0
+            for pg, ref_txt in ref_passages:
+                r_tokens = {w.lower() for w in re.findall(r"[a-zà-ÿ0-9]{4,}", ref_txt)}
+                overlap = len(c_tokens & r_tokens) / float(max(1, len(c_tokens)))
+                if overlap > best_score:
+                    best_score = overlap
+                    best_page = pg
+                    best_snippet = ref_txt[:220]
+            if best_score >= 0.45:
+                verdict = "CORRECT"
+                why = f"Correspondance lexicale ({round(best_score * 100)}%) avec le support."
+                corr = ""
+            elif best_score >= 0.18:
+                verdict = "INCORRECT"
+                why = "Formulation imprécise ou divergence avec les termes du cours (audit Gemma 4 complet recommandé sur Kaggle GPU)."
+                corr = best_snippet
+            else:
+                verdict = "NON VÉRIFIABLE"
+                why = "Peu de termes communs trouvés dans les pages sélectionnées."
+                corr = ""
+            claims.append({
+                "id": f"A{idx}",
+                "affirmation": cl_txt,
+                "page": f"{best_page}/{n_total}" if (best_page and n_total) else best_page,
+                "cours": best_snippet,
+                "verdict": verdict,
+                "pourquoi": why,
+                "correction": corr,
+                "probleme": "",
+            })
+
+        errors = [c for c in claims if c["verdict"] == "INCORRECT"]
+        c_cnt = Counter(c["verdict"] for c in claims)
+        return {
+            "mode": "fallback_text_verifier",
+            "model_id": "Local Text Verifier (Gemma 4 Fallback)",
+            "precision": "cpu-fallback",
+            "pages_analyzed": pages_used,
+            "total_pages": n_total,
+            "audio_duration_s": duration_s,
+            "audio_segments": len(segments),
+            "latency_s": round(time.perf_counter() - t0, 2),
+            "claims": claims,
+            "errors": errors,
+            "counts": {
+                "total": len(claims),
+                "correct": c_cnt.get("CORRECT", 0),
+                "incorrect": c_cnt.get("INCORRECT", 0),
+                "unverifiable": c_cnt.get("NON VÉRIFIABLE", 0),
+                "unknown": 0,
+            },
+            "complete": True,
+            "alerts": ["Exécuté sans Gemma 4 E4B (mode repli local). Lancez sur Kaggle avec transformers>=5.24.0 pour la vérification audio+PDF native."],
+            "markdown_report": "\n".join(f"- **{c['id']} [{c['verdict']}]**: {c['affirmation']}" for c in claims),
+            "raw_response": transcript,
+        }
+
+    def _run_job_worker(
+        self,
+        job_id: str,
+        pdf_path: str | None,
+        pdf_b64: str | None,
+        pdf_name: str,
+        page_selection: str | None,
+        audio_b64: str | None,
+        audio_filename: str,
+        pcm16_b64: str | None,
+        sample_rate: int,
+        transcript_hint: str,
+        language: str,
+        course_title: str,
+        course_concepts: list,
+        save_artifacts: bool,
+    ) -> None:
+        tmp_pdf = None
+        try:
+            self._update_job(job_id, progress=12, step="Decoding & normalizing 16 kHz audio stream...")
+            raw_audio = _decode_b64(audio_b64) if audio_b64 else None
+            aud_res = load_and_segment_audio(
+                audio_bytes=raw_audio,
+                audio_filename=audio_filename or "recording.wav",
+                pcm16_b64=pcm16_b64,
+                sample_rate=sample_rate,
+                normalize=True,
+            )
+            segments = aud_res["segments"]
+            duration_s = aud_res["duration_s"]
+
+            resolved_pdf = None
+            if pdf_b64:
+                raw_pdf = _decode_b64(pdf_b64)
+                fd, tmp_pdf = tempfile.mkstemp(suffix=".pdf")
+                os.close(fd)
+                with open(tmp_pdf, "wb") as pf:
+                    pf.write(raw_pdf)
+                resolved_pdf = tmp_pdf
+            elif pdf_path:
+                cand = pdf_path if os.path.isabs(pdf_path) else os.path.join(REPO_ROOT, pdf_path)
+                if os.path.isfile(cand):
+                    resolved_pdf = cand
+
+            gemma_ok, _ = has_gemma4_support()
+            gpu_free = _free_cuda_gib_per_gpu()
+
+            if gemma_ok and gpu_free and resolved_pdf:
+                result = self._run_gemma4_live(
+                    job_id=job_id,
+                    resolved_pdf_path=resolved_pdf,
+                    page_selection=page_selection,
+                    segments=segments,
+                    duration_s=duration_s,
+                    language=language,
+                )
+            else:
+                self._update_job(
+                    job_id,
+                    progress=55,
+                    step="Running local explanation verification fallback (Gemma 4 E4B requires GPU + transformers 5.24)...",
+                )
+                result = self._run_fallback_verifier(
+                    resolved_pdf_path=resolved_pdf,
+                    page_selection=page_selection,
+                    segments=segments,
+                    duration_s=duration_s,
+                    transcript_hint=transcript_hint,
+                    language=language,
+                    course_title=course_title,
+                    course_concepts=course_concepts,
+                )
+
+            if save_artifacts:
+                out_dir = os.path.join(RUNS_DIR, job_id)
+                os.makedirs(out_dir, exist_ok=True)
+                with open(os.path.join(out_dir, "analyse.json"), "w", encoding="utf-8") as jf:
+                    json.dump(result, jf, ensure_ascii=False, indent=2)
+                with open(os.path.join(out_dir, "rapport_analyse.md"), "w", encoding="utf-8") as mf:
+                    mf.write(result.get("markdown_report", ""))
+
+            self._update_job(
+                job_id,
+                job_status="done",
+                progress=100,
+                step=f"Done! Analyzed {result['counts']['total']} claim(s) ({result['counts']['incorrect']} error(s)).",
+                result=result,
+            )
+        except Exception as exc:
+            self._update_job(
+                job_id,
+                job_status="error",
+                progress=0,
+                step=f"Verification failed: {exc}",
+                error=str(exc),
+            )
+        finally:
+            if tmp_pdf and os.path.isfile(tmp_pdf):
+                try:
+                    os.remove(tmp_pdf)
+                except Exception:
+                    pass

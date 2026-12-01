@@ -191,22 +191,15 @@ const Overworld = (() => {
       return;
     }
     if (Game.player.map === 'bedroom' && ch === 'k' && ty === 1 && (tx === 1 || tx === 2)) {
-      Sfx.select();
-      await UI.say("PLAYER'S PC: Booting ORAL PRESENTATION COACH...");
-      const summary = (UI.oralCoachScreen) ? await UI.oralCoachScreen() : null;
-      if (summary && Number(summary.duration_s || 0) >= 3) {
-        Game.player.flags.oral_sessions = (Game.player.flags.oral_sessions || 0) + 1;
-        Game.player.flags.oral_xp = (Game.player.flags.oral_xp || 0) + Number(summary.xp_earned || 0);
-        await UI.say(
-          `ORAL COACH SESSION COMPLETE!\n` +
-          `Time: ${Number(summary.duration_s || 0).toFixed(0)}s | Coach Lv ${summary.level || 1} | ` +
-          `+${summary.xp_earned || 0} Oral XP | Tips Worked: ${summary.tips_worked || 0}`
-        );
-      }
+      await openOralStudio('coach', "PLAYER'S PC: Booting ORAL STUDIO (Presentation Coach & Gemma 4 Verifier)...");
+      return;
+    }
+    if (Game.player.map === 'lab' && ch === 'k' && ty === 1 && (tx === 3 || tx === 4)) {
+      await openOralStudio('verify', "ADA'S ORAL VERIFICATION TERMINAL: Booting Gemma 4 E4B Multimodal Explanation Verifier...");
       return;
     }
     if (Game.player.map === 'bedroom' && ch === 'k' && ty === 4 && (tx === 6 || tx === 7)) {
-      await UI.say("RETRO CONSOLE: Ready for study breaks! Use the PC desk in the top-left corner of your room (Z) to practice with the Oral Presentation Coach.");
+      await UI.say("RETRO CONSOLE: Ready for study breaks! Use the PC desk in the top-left corner of your room (Z) to open the Oral Studio (Coach + Gemma 4 Verifier).");
       return;
     }
     if (ch === 'k' && Game.player.map === 'lab') {
@@ -349,6 +342,34 @@ const Overworld = (() => {
     await UI.say('CLERK: Safe roads out there. Mind the tall grass!');
   }
 
+  async function openOralStudio(initialMode = 'coach', introText = '') {
+    Sfx.select();
+    if (introText) await UI.say(introText);
+    const summary = (UI.oralCoachScreen) ? await UI.oralCoachScreen(initialMode) : null;
+    if (!summary) return;
+    const f = Game.player.flags;
+    const dur = Number(summary.duration_s || 0);
+    const vRuns = Number(summary.verify_runs || 0);
+    if (dur >= 3 || vRuns > 0) {
+      if (dur >= 3) {
+        f.oral_sessions = (f.oral_sessions || 0) + 1;
+        f.oral_xp = (f.oral_xp || 0) + Number(summary.xp_earned || 0);
+      }
+      if (vRuns > 0) {
+        f.oral_verifications = (f.oral_verifications || 0) + vRuns;
+        f.oral_xp = (f.oral_xp || 0) + Number(summary.verify_xp || 0);
+      }
+      const parts = [];
+      if (dur >= 3) {
+        parts.push(`Coach: ${dur.toFixed(0)}s | Lv ${summary.level || 1} | +${summary.xp_earned || 0} XP`);
+      }
+      if (vRuns > 0) {
+        parts.push(`Verifier: ${summary.correct_claims || 0}/${summary.verified_claims || 0} claims OK (+${summary.verify_xp || 0} XP)`);
+      }
+      await UI.say(`ORAL STUDIO SESSION COMPLETE!\n${parts.join('\n')}`);
+    }
+  }
+
   async function profFlow() {
     const f = Game.player.flags;
     const adaGreet = getStoryGreeting('prof_ada', 'ADA: Ah, welcome! I am Professor ADA of the Willowbrook Research Lab.');
@@ -358,13 +379,15 @@ const Overworld = (() => {
         'ADA: Pick your research partner from those three consoles: BULBASAUR, CHARMANDER, or SQUIRTLE!',
       ]);
       if (UI.npcChatModal) {
-        const askNow = await askNpcChoice('ADA: Ready to pick a starter, or want to ask about the course?', ['PICK STARTER', 'ASK ADA']);
+        const askNow = await askNpcChoice('ADA: Ready to pick a starter, or want to test/ask about the course?', ['PICK STARTER', 'ASK ADA', 'ORAL VERIFIER']);
         if (askNow === 1) {
           await UI.npcChatModal({
             npcKey: 'prof_ada',
             speaker: 'PROF. ADA',
             greeting: adaGreet,
           });
+        } else if (askNow === 2) {
+          await openOralStudio('verify', "ADA: Let's verify your spoken explanation against the slides with Gemma 4 E4B!");
         }
       }
     } else {
@@ -382,7 +405,7 @@ const Overworld = (() => {
         await UI.say(getStoryGreeting('prof_ada', `ADA: How is ${partnerName}? Looking sharp! Ask me anything about this course!`));
       }
       if (UI.npcChatModal) {
-        const pick = await askNpcChoice('ADA: How can I help with your research?', ['ASK ADA', 'LAB MONITOR', 'BYE']);
+        const pick = await askNpcChoice('ADA: How can I help with your research?', ['ASK ADA', 'LAB MONITOR', 'ORAL VERIFIER', 'BYE']);
         if (pick === 0) {
           await UI.npcChatModal({
             npcKey: 'prof_ada',
@@ -391,6 +414,8 @@ const Overworld = (() => {
           });
         } else if (pick === 1 && UI.dinoDiagramScreen) {
           await UI.dinoDiagramScreen();
+        } else if (pick === 2) {
+          await openOralStudio('verify', "ADA: Explain any slides aloud — Gemma 4 E4B will verify your claims page by page!");
         }
       }
     }
@@ -683,6 +708,14 @@ const Overworld = (() => {
             ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(bx) + 7, Math.round(by) + 7, 2, 2);
           }
         }
+        // Subtle animated violet/cyan power glint on Ada's Lab Oral Verifier PC at tile (3, 1)
+        const labPulse = Math.floor(performance.now() / 420) % 2 === 0;
+        const lgx = Math.round((3 * TILE + 2 - camX) * 2) / 2;
+        const lgy = Math.round((1 * TILE + 4 - camY) * 2) / 2;
+        ctx.fillStyle = labPulse ? '#c894ff' : '#58d8ff';
+        ctx.fillRect(lgx, lgy, 4, 2);
+        ctx.fillStyle = labPulse ? '#f0dcff' : '#c0f4ff';
+        ctx.fillRect(lgx + 1, lgy, 2, 1);
       }
       if (mapId === 'bedroom') {
         // Subtle animated power glint on the bedroom PC monitor at tile (1, 1)

@@ -595,6 +595,7 @@ def ingest_custom_course_package(
 
     upload_b64 = file_base64 or image_base64
     upload_name = file_name or ("uploaded_slide.png" if image_base64 else "")
+    saved_pdf_rel = None
     doc_info = {
         "ext": "",
         "total_pages": 0,
@@ -607,6 +608,11 @@ def ingest_custom_course_package(
         b64_payload = upload_b64.split(",", 1)[1] if "," in upload_b64 else upload_b64
         try:
             raw_bytes = base64.b64decode(b64_payload)
+            if os.path.splitext(upload_name)[1].lower() == ".pdf" and raw_bytes:
+                pdf_dst = os.path.join(course_dir, "source.pdf")
+                with open(pdf_dst, "wb") as pf:
+                    pf.write(raw_bytes)
+                saved_pdf_rel = os.path.join("course_material", course_id, "source.pdf").replace("\\", "/")
             doc_info = extract_document_text_and_photos(
                 file_name=upload_name,
                 file_bytes=raw_bytes,
@@ -1049,6 +1055,8 @@ def ingest_custom_course_package(
         "num_photos_extracted": len(candidates),
         "total_unique_found": doc_info["total_unique_found"],
         "source_file": upload_name,
+        "source_pdf_path": saved_pdf_rel,
+        "source_total_pages": int(doc_info.get("total_pages", 0)),
         "concepts": concepts_list,
         "puzzles": new_dino_puzzles,
         "vlm_diagrams": new_vlm_diagrams,

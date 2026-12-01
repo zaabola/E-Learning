@@ -2160,8 +2160,8 @@ const UI = (() => {
     });
   }
 
-  // ----- Oral Presentation Coach Modal (`Models/OralCoach`) -----
-  function oralCoachScreen() {
+  // ----- Oral Presentation Coach & Gemma 4 Oral Verifier Modal (`Models/OralCoach` + `Models/OralVerifier`) -----
+  function oralCoachScreen(initialMode = 'coach') {
     return new Promise((resolve) => {
       const st = (typeof AITutor !== 'undefined' && AITutor.getStatus) ? AITutor.getStatus() : {};
       const courseTitle = st.course_title || 'General Presentation';
@@ -2203,7 +2203,7 @@ const UI = (() => {
         <div class="oral-top-bar">
           <div style="display:flex;align-items:center;gap:6px">
             <span class="ai-dot" id="oc-net-dot"></span>
-            <span class="ai-badge-rl">ORAL COACH PC</span>
+            <span class="ai-badge-rl">ORAL STUDIO PC</span>
             <span class="oral-lv-badge" id="oc-lv-badge">LV 1</span>
             <div class="oral-xp-track"><div class="oral-xp-fill" id="oc-xp-fill" style="width:0%"></div></div>
             <span style="font-family:var(--px-font);font-size:7px;color:#b8d0e8" id="oc-xp-txt">0 XP</span>
@@ -2215,11 +2215,17 @@ const UI = (() => {
             <button type="button" class="ai-btn-mini" id="oc-close-btn">CLOSE [ESC]</button>
           </div>
         </div>
+        <div class="oral-mode-tabs">
+          <button type="button" class="oral-mode-btn ${initialMode === 'verify' ? '' : 'active'}" id="oc-tab-coach">[1] PRESENTATION TRAINING</button>
+          <button type="button" class="oral-mode-btn verify ${initialMode === 'verify' ? 'active' : ''}" id="oc-tab-verify">[2] ORAL VERIFIER (GEMMA 4)</button>
+        </div>
         <div class="oral-topic-strip">
-          <span><b>COURSE:</b> ${escHtml(courseTitle.slice(0, 32))} &mdash; <b>EXPLAIN:</b> ${escHtml(practiceTopic.slice(0, 34))}</span>
+          <span><b>COURSE:</b> ${escHtml(courseTitle.slice(0, 30))} &mdash; <b>TOPIC:</b> ${escHtml(practiceTopic.slice(0, 32))}</span>
           <span style="font-family:var(--px-font);font-size:7px;color:#8cc8f8" id="oc-backend-txt">checking...</span>
         </div>
-        <div class="oral-layout">
+
+        <!-- MODE 1: Live Presentation Training (Iyed) -->
+        <div class="oral-layout" id="oc-coach-pane" style="${initialMode === 'verify' ? 'display:none' : ''}">
           <div class="oral-left">
             <div class="oral-cam-wrap">
               <canvas class="oral-cam-canvas" id="oc-cam-canvas" width="320" height="196"></canvas>
@@ -2258,7 +2264,67 @@ const UI = (() => {
             <div class="oral-warn-box" id="oc-warn-box" style="display:none"></div>
           </div>
         </div>
+
+        <!-- MODE 2: Oral Explanation Verifier (Eya — Gemma 4 E4B) -->
+        <div class="ov-panel" id="ov-verify-pane" style="${initialMode === 'verify' ? '' : 'display:none'}">
+          <div class="ov-controls-grid">
+            <div class="ov-box">
+              <div class="ov-box-title">
+                <span>COURSE SLIDES (PDF)</span>
+                <label class="ov-file-label">UPLOAD PDF<input type="file" id="ov-pdf-file" accept=".pdf" style="display:none"></label>
+              </div>
+              <div class="ov-status-line" id="ov-pdf-status">Checking active course PDF...</div>
+              <div class="ov-row-inline">
+                <span style="font-family:var(--px-font);font-size:6.5px;color:#9ab6d8">PAGES:</span>
+                <input type="text" id="ov-pages-inp" class="ov-input" style="width:82px" placeholder="e.g. 1-7">
+                <span style="font-family:var(--px-font);font-size:6.5px;color:#9ab6d8">LANG:</span>
+                <select id="ov-lang-sel" class="ov-input">
+                  <option value="fr" ${isFr ? 'selected' : ''}>FR</option>
+                  <option value="en" ${!isFr ? 'selected' : ''}>EN</option>
+                </select>
+              </div>
+            </div>
+            <div class="ov-box">
+              <div class="ov-box-title">
+                <span>SPOKEN EXPLANATION AUDIO</span>
+                <label class="ov-file-label">UPLOAD MP3/WAV<input type="file" id="ov-audio-file" accept=".wav,.mp3,.ogg,.m4a,.webm" style="display:none"></label>
+              </div>
+              <div class="ov-row-inline">
+                <button type="button" class="ov-rec-btn" id="ov-rec-btn">RECORD EXPLANATION</button>
+                <span class="ov-status-line" id="ov-audio-status">Record mic or upload .mp3/.wav</span>
+              </div>
+              <audio id="ov-audio-preview" controls style="height:24px;width:100%;display:none"></audio>
+            </div>
+          </div>
+          <div class="ov-run-row">
+            <button type="button" class="ai-btn-primary" style="padding:5px 10px;font-size:7.5px" id="ov-run-btn" disabled>VERIFY WITH GEMMA 4</button>
+            <div class="ov-prog-track"><div class="ov-prog-fill" id="ov-prog-fill" style="width:0%"></div></div>
+            <span class="ov-status-line" style="max-width:290px" id="ov-prog-step">Record or upload audio to verify against your course slides.</span>
+          </div>
+          <div class="ov-results-scroll" id="ov-results-list">
+            <div style="font-family:var(--dialog-font);font-size:15px;color:#b8d0e8;line-height:1.3">
+              Explain a concept from your PDF slides in your own words. <b>Gemma 4 E4B</b> listens directly to the audio alongside the slides, lists your claims (A1, A2...), detects inverted definitions or factual errors, and cites the exact course page &amp; correction.
+            </div>
+          </div>
+        </div>
       `;
+
+      const tabCoachBtn = card.querySelector('#oc-tab-coach');
+      const tabVerifyBtn = card.querySelector('#oc-tab-verify');
+      const coachPane = card.querySelector('#oc-coach-pane');
+      const verifyPane = card.querySelector('#ov-verify-pane');
+      const ovPdfFile = card.querySelector('#ov-pdf-file');
+      const ovPdfStatus = card.querySelector('#ov-pdf-status');
+      const ovPagesInp = card.querySelector('#ov-pages-inp');
+      const ovLangSel = card.querySelector('#ov-lang-sel');
+      const ovAudioFile = card.querySelector('#ov-audio-file');
+      const ovRecBtn = card.querySelector('#ov-rec-btn');
+      const ovAudioStatus = card.querySelector('#ov-audio-status');
+      const ovAudioPreview = card.querySelector('#ov-audio-preview');
+      const ovRunBtn = card.querySelector('#ov-run-btn');
+      const ovProgFill = card.querySelector('#ov-prog-fill');
+      const ovProgStep = card.querySelector('#ov-prog-step');
+      const ovResultsList = card.querySelector('#ov-results-list');
 
       const camCanvas = card.querySelector('#oc-cam-canvas');
       const camCtx = camCanvas.getContext('2d');
@@ -2297,6 +2363,28 @@ const UI = (() => {
       const capCtx = capCanvas.getContext('2d');
 
       let closed = false;
+      let activeMode = (initialMode === 'verify') ? 'verify' : 'coach';
+      let coachActive = false;
+      let lastCoachSummary = null;
+      const verifyStats = { runs: 0, claims: 0, correct: 0, incorrect: 0, xp: 0 };
+      let ovPdfB64 = null;
+      let ovPdfName = '';
+      let ovAudioB64 = null;
+      let ovAudioName = 'recording.wav';
+      let ovAudioObjUrl = null;
+      let ovRecActive = false;
+      let ovRecStream = null;
+      let ovRecCtx = null;
+      let ovRecNode = null;
+      let ovRecGain = null;
+      let ovRecChunks = [];
+      let ovRecLen = 0;
+      let ovRecTimer = null;
+      let ovRecStartT = 0;
+      let ovSpeechRec = null;
+      let ovTranscriptHint = '';
+      let ovBusy = false;
+
       let stream = null;
       let audioCtx = null;
       let scriptNode = null;
@@ -2740,7 +2828,227 @@ const UI = (() => {
         }
       }
 
-      async function bootSession() {
+      function readFileAsDataUrl(file) {
+        return new Promise((res) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = () => res(null);
+          r.readAsDataURL(file);
+        });
+      }
+
+      function encodeWavBlob(chunks, totalSamples, sampleRate = 16000) {
+        const buffer = new ArrayBuffer(44 + totalSamples * 2);
+        const view = new DataView(buffer);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + totalSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, totalSamples * 2, true);
+        const out = new Int16Array(buffer, 44, totalSamples);
+        let offset = 0;
+        for (const ch of chunks) {
+          out.set(ch, offset);
+          offset += ch.length;
+        }
+        return new Blob([buffer], { type: 'audio/wav' });
+      }
+
+      async function stopVerifyRecording(cancelOnly = false) {
+        if (!ovRecActive && !ovRecStream) return;
+        ovRecActive = false;
+        ovRecBtn.classList.remove('recording');
+        ovRecBtn.textContent = 'RECORD EXPLANATION';
+        if (ovRecTimer) { clearInterval(ovRecTimer); ovRecTimer = null; }
+        if (ovSpeechRec) {
+          const sr = ovSpeechRec;
+          ovSpeechRec = null;
+          try { sr.stop(); } catch (e) { /* ignore */ }
+        }
+        if (ovRecNode) { try { ovRecNode.disconnect(); } catch (e) { /* ignore */ } ovRecNode = null; }
+        if (ovRecGain) { try { ovRecGain.disconnect(); } catch (e) { /* ignore */ } ovRecGain = null; }
+        if (ovRecCtx) { try { await ovRecCtx.close(); } catch (e) { /* ignore */ } ovRecCtx = null; }
+        if (ovRecStream) {
+          ovRecStream.getTracks().forEach(t => t.stop());
+          ovRecStream = null;
+        }
+        if (!cancelOnly && ovRecLen > 0) {
+          const wavBlob = encodeWavBlob(ovRecChunks, ovRecLen, 16000);
+          ovAudioName = 'mic_explanation.wav';
+          if (ovAudioObjUrl) { try { URL.revokeObjectURL(ovAudioObjUrl); } catch (e) { /* ignore */ } }
+          ovAudioObjUrl = URL.createObjectURL(wavBlob);
+          ovAudioPreview.src = ovAudioObjUrl;
+          ovAudioPreview.style.display = 'block';
+          ovAudioB64 = await readFileAsDataUrl(wavBlob);
+          const sec = (ovRecLen / 16000).toFixed(1);
+          ovAudioStatus.textContent = `Recorded ${sec}s WAV (ready to verify)`;
+          ovRunBtn.disabled = false;
+        }
+        ovRecChunks = [];
+        ovRecLen = 0;
+      }
+
+      async function startVerifyRecording() {
+        if (ovBusy) return;
+        await stopCoachCapture();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          ovAudioStatus.textContent = 'Mic recording requires localhost or HTTPS.';
+          return;
+        }
+        try {
+          ovRecChunks = [];
+          ovRecLen = 0;
+          ovTranscriptHint = '';
+          ovRecStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true },
+          });
+          const AC = window.AudioContext || window.webkitAudioContext;
+          ovRecCtx = new AC();
+          const srcNode = ovRecCtx.createMediaStreamSource(ovRecStream);
+          ovRecNode = ovRecCtx.createScriptProcessor(4096, 1, 1);
+          ovRecGain = ovRecCtx.createGain();
+          ovRecGain.gain.value = 0;
+          ovRecNode.onaudioprocess = (ev) => {
+            if (!ovRecActive || closed) return;
+            const inp = ev.inputBuffer.getChannelData(0);
+            const pcm16 = downsampleToInt16(inp, ovRecCtx.sampleRate, 16000);
+            if (ovRecLen < 16000 * 90) {
+              ovRecChunks.push(pcm16);
+              ovRecLen += pcm16.length;
+            }
+          };
+          srcNode.connect(ovRecNode);
+          ovRecNode.connect(ovRecGain);
+          ovRecGain.connect(ovRecCtx.destination);
+          ovRecActive = true;
+          ovRecStartT = performance.now();
+          ovRecBtn.classList.add('recording');
+          ovRecBtn.textContent = 'STOP RECORDING';
+          ovRecTimer = setInterval(() => {
+            const s = Math.floor((performance.now() - ovRecStartT) / 1000);
+            ovAudioStatus.textContent = `Recording ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}...`;
+          }, 250);
+
+          const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (SR) {
+            try {
+              ovSpeechRec = new SR();
+              ovSpeechRec.continuous = true;
+              ovSpeechRec.interimResults = true;
+              ovSpeechRec.lang = ovLangSel.value === 'en' ? 'en-US' : 'fr-FR';
+              ovSpeechRec.onresult = (ev) => {
+                let txt = '';
+                for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript + ' ';
+                ovTranscriptHint = txt.trim();
+              };
+              ovSpeechRec.onerror = () => {};
+              ovSpeechRec.start();
+            } catch (e) { ovSpeechRec = null; }
+          }
+          Sfx.select();
+        } catch (err) {
+          ovAudioStatus.textContent = `Mic denied (${err && err.name ? err.name : 'error'}).`;
+          await stopVerifyRecording(true);
+        }
+      }
+
+      async function refreshVerifierStatus() {
+        const vs = await AITutor.oralVerifierStatus();
+        netDot.classList.toggle('offline', !!(vs && vs.offline));
+        if (vs && vs.mode_label) backendTxt.textContent = vs.mode_label;
+        if (!ovPdfB64) {
+          if (vs && vs.active_pdf_path) {
+            const nm = vs.active_source_file || vs.active_pdf_path.split('/').pop();
+            const pgTxt = vs.active_total_pages ? ` (${vs.active_total_pages} pages)` : '';
+            ovPdfStatus.textContent = `Course PDF: ${nm}${pgTxt}`;
+          } else {
+            ovPdfStatus.textContent = 'No PDF attached — upload .pdf or use course notes';
+          }
+        }
+      }
+
+      function renderVerifierResult(res) {
+        if (!res || res.error || res.offline) {
+          ovResultsList.innerHTML = `<div class="ov-claim-card incorrect">
+            <div class="ov-claim-head"><span>VERIFICATION ERROR</span><span class="ov-badge incorrect">ERROR</span></div>
+            <div>${escHtml((res && res.error) || 'Could not reach Oral Verifier backend.')}</div>
+          </div>`;
+          Sfx.statDown();
+          return;
+        }
+        const cnt = res.counts || { total: 0, correct: 0, incorrect: 0, unverifiable: 0 };
+        const claims = Array.isArray(res.claims) ? res.claims : [];
+        const alerts = Array.isArray(res.alerts) ? res.alerts : [];
+        const earned = Math.max(5, Number(cnt.correct || 0) * 35 + Number(cnt.total || 0) * 10);
+        verifyStats.runs += 1;
+        verifyStats.claims += Number(cnt.total || 0);
+        verifyStats.correct += Number(cnt.correct || 0);
+        verifyStats.incorrect += Number(cnt.incorrect || 0);
+        verifyStats.xp += earned;
+
+        if (cnt.incorrect === 0 && cnt.total > 0) Sfx.heal();
+        else if (cnt.incorrect > 0) Sfx.statDown();
+        else Sfx.select();
+
+        let html = `<div class="ov-summary-strip">
+          <span>CLAIMS: <b>${cnt.total}</b> &bull; CORRECT: <b style="color:#78f098">${cnt.correct}</b> &bull; ERRORS: <b style="color:#ff8890">${cnt.incorrect}</b></span>
+          <span>${escHtml(res.model_id || '')} (${escHtml(res.precision || '')}) &bull; ${Number(res.latency_s || 0).toFixed(1)}s &bull; +${earned} XP</span>
+        </div>`;
+
+        for (const al of alerts) {
+          html += `<div style="font-family:var(--dialog-font);font-size:13.5px;color:#ffd080;padding:2px 4px">&bull; ${escHtml(al)}</div>`;
+        }
+        for (const c of claims) {
+          const v = String(c.verdict || '').toUpperCase();
+          const cls = v === 'CORRECT' ? 'correct' : (v === 'INCORRECT' ? 'incorrect' : 'warn');
+          html += `<div class="ov-claim-card ${cls}">
+            <div class="ov-claim-head">
+              <span>${escHtml(c.id || 'A?')} ${c.page ? '&mdash; Page ' + escHtml(c.page) : ''}</span>
+              <span class="ov-badge ${cls}">${escHtml(v || 'UNKNOWN')}</span>
+            </div>
+            <div><b>Said:</b> &ldquo;${escHtml(c.affirmation || '?')}&rdquo;</div>
+            ${c.pourquoi ? `<div><b>Why:</b> ${escHtml(c.pourquoi)}</div>` : ''}
+            ${c.correction ? `<div style="color:#a8ffc0"><b>Correction:</b> ${escHtml(c.correction)}</div>` : ''}
+            ${c.cours ? `<div style="color:#a6c2e2;font-size:13px"><b>Course:</b> &ldquo;${escHtml(c.cours)}&rdquo;</div>` : ''}
+          </div>`;
+        }
+        ovResultsList.innerHTML = html;
+      }
+
+      async function stopCoachCapture() {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        if (ingestTimer) { clearInterval(ingestTimer); ingestTimer = null; }
+        if (speechRec) {
+          const sr = speechRec;
+          speechRec = null;
+          try { sr.stop(); } catch (e) { /* ignore */ }
+        }
+        if (scriptNode) { try { scriptNode.disconnect(); } catch (e) { /* ignore */ } scriptNode = null; }
+        if (muteGain) { try { muteGain.disconnect(); } catch (e) { /* ignore */ } muteGain = null; }
+        if (audioCtx) { try { await audioCtx.close(); } catch (e) { /* ignore */ } audioCtx = null; }
+        if (stream) {
+          stream.getTracks().forEach(t => t.stop());
+          stream = null;
+        }
+        if (coachActive) {
+          coachActive = false;
+          const stopRes = await AITutor.oralCoachStop();
+          if (stopRes && stopRes.summary) lastCoachSummary = stopRes.summary;
+        }
+      }
+
+      async function startCoachMode() {
+        if (coachActive || closed) return;
+        coachActive = true;
         updateSoundVoiceBtns();
         const capState = await AITutor.oralCoachStatus(0);
         const caps = (capState && capState.capabilities) || {};
@@ -2753,22 +3061,51 @@ const UI = (() => {
             : (caps.install_cmd || 'pip install -r Models/OralCoach/requirements.txt && python Models/OralCoach/setup_models.py');
         }
         await initCameraAndMic();
+        if (activeMode !== 'coach' || closed) return;
         const started = await AITutor.oralCoachStart({
           language: isFr ? 'fr' : 'en',
           course_title: `${courseTitle}: ${practiceTopic}`,
         });
-        if (!closed && started && !started.offline) {
+        if (!closed && activeMode === 'coach' && started && !started.offline) {
           updateHud(started);
           const sc = started.capabilities || caps;
           if (!sc.available_modules || !sc.available_modules.faster_whisper) {
             startBrowserSpeechFallback();
           }
-        } else if (!closed) {
+        } else if (!closed && activeMode === 'coach') {
           startBrowserSpeechFallback();
           updateHud({ offline: true, warnings: ['Server offline — previewing camera/mic locally.'] });
         }
-        ingestTimer = setInterval(pumpIngest, 260);
-        rafId = requestAnimationFrame(renderLoop);
+        if (!closed && activeMode === 'coach') {
+          ingestTimer = setInterval(pumpIngest, 260);
+          rafId = requestAnimationFrame(renderLoop);
+        }
+      }
+
+      async function switchMode(newMode) {
+        if (newMode === activeMode || closed) return;
+        Sfx.cursor();
+        if (ovRecActive) await stopVerifyRecording();
+        activeMode = newMode;
+        tabCoachBtn.classList.toggle('active', newMode === 'coach');
+        tabVerifyBtn.classList.toggle('active', newMode === 'verify');
+        coachPane.style.display = newMode === 'coach' ? '' : 'none';
+        verifyPane.style.display = newMode === 'verify' ? '' : 'none';
+        if (newMode === 'verify') {
+          await stopCoachCapture();
+          await refreshVerifierStatus();
+        } else {
+          await startCoachMode();
+        }
+      }
+
+      async function bootSession() {
+        updateSoundVoiceBtns();
+        if (activeMode === 'verify') {
+          await refreshVerifierStatus();
+        } else {
+          await startCoachMode();
+        }
       }
 
       let unsubTouch = null;
@@ -2777,36 +3114,39 @@ const UI = (() => {
         if (closed) return;
         closed = true;
         if (unsubTouch) { unsubTouch(); unsubTouch = null; }
-        if (rafId) cancelAnimationFrame(rafId);
-        if (ingestTimer) clearInterval(ingestTimer);
         window.removeEventListener('keydown', onKey, true);
-        if (speechRec) {
-          const sr = speechRec;
-          speechRec = null;
-          try { sr.stop(); } catch (e) { /* ignore */ }
-        }
         if (typeof window !== 'undefined' && window.speechSynthesis) {
           try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
         }
-        if (scriptNode) { try { scriptNode.disconnect(); } catch (e) { /* ignore */ } }
-        if (muteGain) { try { muteGain.disconnect(); } catch (e) { /* ignore */ } }
-        if (audioCtx) { try { await audioCtx.close(); } catch (e) { /* ignore */ } }
-        if (stream) {
-          stream.getTracks().forEach(t => t.stop());
-          stream = null;
-        }
-        const stopRes = await AITutor.oralCoachStop();
+        await stopVerifyRecording(true);
+        if (ovAudioObjUrl) { try { URL.revokeObjectURL(ovAudioObjUrl); } catch (e) { /* ignore */ } ovAudioObjUrl = null; }
+        await stopCoachCapture();
         backdrop.remove();
         Input.clearPressed();
-        resolve((stopRes && stopRes.summary) || null);
+        const baseSum = lastCoachSummary || {};
+        resolve({
+          ...baseSum,
+          mode: activeMode,
+          verified_claims: verifyStats.claims,
+          correct_claims: verifyStats.correct,
+          incorrect_claims: verifyStats.incorrect,
+          verify_runs: verifyStats.runs,
+          verify_xp: verifyStats.xp,
+        });
       }
 
       function onKey(e) {
-        if (e.key === 'Escape' || e.key === 'q' || e.key === 'Q') {
+        const tag = e.target && e.target.tagName;
+        const inInput = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
+        if (e.key === 'Escape' || (!inInput && (e.key === 'q' || e.key === 'Q'))) {
           e.preventDefault();
           e.stopPropagation();
           Sfx.cancel();
           closeModal();
+          return;
+        }
+        if (inInput) {
+          e.stopPropagation();
           return;
         }
         if (e.key === 's' || e.key === 'S') {
@@ -2829,6 +3169,63 @@ const UI = (() => {
         }
         e.stopPropagation();
       }
+
+      tabCoachBtn.onclick = () => switchMode('coach');
+      tabVerifyBtn.onclick = () => switchMode('verify');
+      ovPdfFile.onchange = async () => {
+        const f = ovPdfFile.files && ovPdfFile.files[0];
+        if (!f) return;
+        ovPdfName = f.name;
+        ovPdfB64 = await readFileAsDataUrl(f);
+        ovPdfStatus.textContent = `Selected PDF: ${ovPdfName}`;
+        Sfx.cursor();
+      };
+      ovAudioFile.onchange = async () => {
+        const f = ovAudioFile.files && ovAudioFile.files[0];
+        if (!f) return;
+        if (ovRecActive) await stopVerifyRecording(true);
+        ovAudioName = f.name;
+        if (ovAudioObjUrl) { try { URL.revokeObjectURL(ovAudioObjUrl); } catch (e) { /* ignore */ } }
+        ovAudioObjUrl = URL.createObjectURL(f);
+        ovAudioPreview.src = ovAudioObjUrl;
+        ovAudioPreview.style.display = 'block';
+        ovAudioB64 = await readFileAsDataUrl(f);
+        ovAudioStatus.textContent = `Loaded audio: ${ovAudioName}`;
+        ovRunBtn.disabled = !ovAudioB64;
+        Sfx.cursor();
+      };
+      ovRecBtn.onclick = async () => {
+        if (ovRecActive) await stopVerifyRecording(false);
+        else await startVerifyRecording();
+      };
+      ovRunBtn.onclick = async () => {
+        if (ovBusy || !ovAudioB64) return;
+        ovBusy = true;
+        ovRunBtn.disabled = true;
+        ovProgFill.style.width = '8%';
+        ovProgStep.textContent = 'Submitting PDF + spoken audio to Gemma 4 E4B...';
+        Sfx.select();
+        const res = await AITutor.oralVerifierRun(
+          {
+            pdf_b64: ovPdfB64 || null,
+            pdf_name: ovPdfName || 'course.pdf',
+            page_selection: ovPagesInp.value.trim() || null,
+            audio_b64: ovAudioB64,
+            audio_filename: ovAudioName || 'recording.wav',
+            transcript_hint: ovTranscriptHint,
+            language: ovLangSel.value || (isFr ? 'fr' : 'en'),
+          },
+          (pct, stepMsg) => {
+            ovProgFill.style.width = `${Math.max(8, Math.min(100, Number(pct) || 10))}%`;
+            ovProgStep.textContent = stepMsg || 'Analyzing...';
+          }
+        );
+        ovBusy = false;
+        ovRunBtn.disabled = !ovAudioB64;
+        ovProgFill.style.width = (res && !res.error && !res.offline) ? '100%' : '0%';
+        if (res && !res.error && !res.offline) ovProgStep.textContent = 'Verification complete!';
+        renderVerifierResult(res);
+      };
 
       soundBtn.onclick = () => { Sfx.toggle(); updateSoundVoiceBtns(); };
       voiceBtn.onclick = () => {

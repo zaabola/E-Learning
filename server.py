@@ -41,6 +41,11 @@ try:
 except Exception as _oc_imp_err:
     print(f"  [OralCoach Warning] Bridge unavailable: {_oc_imp_err}", flush=True)
     OralCoachService = None
+try:
+    from OralVerifier.gemma4_verifier_service import OralExplanationVerifierService
+except Exception as _ov_imp_err:
+    print(f"  [OralVerifier Warning] Bridge unavailable: {_ov_imp_err}", flush=True)
+    OralExplanationVerifierService = None
 
 mimetypes.add_type('audio/wav', '.wav')
 mimetypes.add_type('font/ttf', '.ttf')
@@ -71,6 +76,15 @@ class GameServerState:
         self.oral_coach = (
             OralCoachService(llm_orchestrator=self.engine.llm_orchestrator)
             if OralCoachService is not None
+            else None
+        )
+        self.oral_verifier = (
+            OralExplanationVerifierService(
+                llm_orchestrator=self.engine.llm_orchestrator,
+                oral_coach_service=self.oral_coach,
+                engine=self.engine,
+            )
+            if OralExplanationVerifierService is not None
             else None
         )
 
@@ -190,6 +204,33 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
                 is_tunneled = bool(self.headers.get('CF-Connecting-IP') or self.headers.get('X-Forwarded-For'))
                 out['capabilities']['is_local_client'] = bool(is_loopback and not is_tunneled)
             self._send_json(out)
+            return
+        if route == '/api/oral_verifier/status':
+            st = self.server_state
+            if st.oral_verifier is None:
+                self._send_json({'gemma4_supported': False, 'error': 'OralExplanationVerifierService unavailable'}, status=503)
+                return
+            with st.lock:
+                meta = {
+                    'course_title': getattr(st.session, 'course_title', ''),
+                    'source_file': getattr(st.session, 'source_file', ''),
+                    'source_pdf_path': getattr(st.session, 'source_pdf_path', None),
+                    'source_total_pages': getattr(st.session, 'source_total_pages', 0),
+                }
+            self._send_json(st.oral_verifier.get_status(active_course_meta=meta))
+            return
+        if route == '/api/oral_verifier/job':
+            st = self.server_state
+            if st.oral_verifier is None:
+                self._send_json({'error': 'OralExplanationVerifierService unavailable'}, status=503)
+                return
+            qs = parse_qs(parsed.query)
+            job_id = (qs.get('job_id') or [''])[0]
+            job = st.oral_verifier.get_job(job_id)
+            if not job:
+                self._send_json({'error': f'Unknown verifier job_id: {job_id}'}, status=404)
+                return
+            self._send_json(job)
             return
         super().do_GET()
 
@@ -483,6 +524,36 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
                 )
                 self._send_json(out)
                 return
+
+        if route == '/api/oral_verifier/verify':
+            if st.oral_verifier is None:
+                self._send_json({'error': 'OralExplanationVerifierService unavailable'}, status=503)
+                return
+            with st.lock:
+                active_pdf_path = getattr(st.session, 'source_pdf_path', None)
+                active_title = getattr(st.session, 'course_title', '')
+                active_concepts = list(getattr(st.session, 'curriculum', []) or [])
+            job = st.oral_verifier.start_verify_job(
+                pdf_path=active_pdf_path if not body.get('pdf_b64') else None,
+                pdf_b64=body.get('pdf_b64') or None,
+                pdf_name=str(body.get('pdf_name') or 'course.pdf'),
+                page_selection=body.get('page_selection') or None,
+                audio_b64=body.get('audio_b64') or None,
+                audio_filename=str(body.get('audio_filename') or 'recording.wav'),
+                pcm16_b64=body.get('pcm16_b64') or None,
+                sample_rate=int(body.get('sample_rate') or 16000),
+                transcript_hint=str(body.get('transcript_hint') or ''),
+                language=str(body.get('language') or 'fr'),
+                course_title=active_title,
+                course_concepts=active_concepts,
+            )
+            print(
+                f"  [ORAL VERIFIER] Started job={job['job_id']} | pages={body.get('page_selection') or 'auto'} "
+                f"| pdf={'upload' if body.get('pdf_b64') else (active_pdf_path or 'course_notes')}",
+                flush=True,
+            )
+            self._send_json(job, status=202)
+            return
 
         self._send_json({'error': f'Unknown API route: {route}'}, status=404)
 

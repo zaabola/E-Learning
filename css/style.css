@@ -1451,3 +1451,198 @@ body.touch #screen {
   border-color: #546478;
   background: #1c2430;
 }
+
+/* Two-Mode Switcher + Gemma 4 Oral Verifier UI */
+.oral-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 5px;
+}
+.oral-mode-btn {
+  font-family: var(--px-font);
+  font-size: 7.5px;
+  padding: 5px 8px;
+  background: #162030;
+  color: #9cb8d8;
+  border: 2px solid #2e425e;
+  border-radius: 5px;
+  cursor: pointer;
+  text-align: center;
+}
+.oral-mode-btn:hover {
+  border-color: #5c90c8;
+  color: #e4f0ff;
+}
+.oral-mode-btn.active {
+  background: #223854;
+  border-color: #f8d048;
+  color: #f8d048;
+}
+.oral-mode-btn.verify.active {
+  background: #2b2248;
+  border-color: #c894ff;
+  color: #ead8ff;
+}
+
+.ov-panel {
+  flex: 1;
+  min-height: 0;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ov-controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ov-box {
+  background: #101722;
+  border: 1px solid #2f425c;
+  border-radius: 6px;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ov-box-title {
+  font-family: var(--px-font);
+  font-size: 7px;
+  color: #c8a2ff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ov-row-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ov-input {
+  background: #0b111a;
+  color: #eaf2ff;
+  border: 1px solid #3c5474;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-family: var(--dialog-font);
+  font-size: 14px;
+  outline: none;
+}
+.ov-input:focus {
+  border-color: #c894ff;
+}
+.ov-file-label {
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  padding: 4px 7px;
+  background: #1e2d42;
+  color: #cbe2ff;
+  border: 1px solid #4870a0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ov-file-label:hover {
+  background: #283c58;
+}
+.ov-status-line {
+  font-family: var(--dialog-font);
+  font-size: 13.5px;
+  color: #b0c8e4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-rec-btn {
+  font-family: var(--px-font);
+  font-size: 7px;
+  padding: 5px 8px;
+  background: #6c202c;
+  color: #ffe8ec;
+  border: 2px solid #f06078;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.ov-rec-btn.recording {
+  background: #a81c2e;
+  animation: oralBlink 0.7s steps(2, start) infinite;
+}
+.ov-run-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #121a28;
+  border: 1px solid #364a68;
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+.ov-prog-track {
+  flex: 1;
+  height: 10px;
+  background: #0c111a;
+  border: 1px solid #384c68;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.ov-prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8a56e8, #58d898);
+  transition: width 0.25s ease;
+}
+.ov-results-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: #0d131d;
+  border: 1px solid #2b3c54;
+  border-radius: 6px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ov-summary-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 8px;
+  background: #162030;
+  border: 1px solid #3c5474;
+  border-radius: 5px;
+  font-family: var(--px-font);
+  font-size: 7px;
+  color: #e4f0ff;
+}
+.ov-claim-card {
+  background: #161f2e;
+  border-radius: 5px;
+  padding: 6px 9px;
+  border-left: 4px solid #f8c840;
+  font-family: var(--dialog-font);
+  font-size: 14.5px;
+  line-height: 1.25;
+  color: #e8f2ff;
+}
+.ov-claim-card.correct { border-left-color: #58e880; }
+.ov-claim-card.incorrect { border-left-color: #ff6870; background: #22161c; }
+.ov-claim-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--px-font);
+  font-size: 7px;
+  margin-bottom: 3px;
+}
+.ov-badge {
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 6.5px;
+}
+.ov-badge.correct { background: #184228; color: #88ffa8; border: 1px solid #50d878; }
+.ov-badge.incorrect { background: #481a22; color: #ffa8b0; border: 1px solid #f06070; }
+.ov-badge.warn { background: #3c3014; color: #ffe080; border: 1px solid #d8a830; }

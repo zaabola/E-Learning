@@ -307,6 +307,9 @@ class PlayerSession:
             'subtitle', 'Activations, Gradient Descent, Backprop, Regularization & Attention'
         )
         self.course_mentor = (course_meta or {}).get('mentor', 'Prof. Ada (Willowbrook Research Lab)')
+        self.source_file = (course_meta or {}).get('source_file', '')
+        self.source_pdf_path = (course_meta or {}).get('source_pdf_path')
+        self.source_total_pages = int((course_meta or {}).get('source_total_pages') or 0)
         self.active_encounter = None
         self.prereq_graph = {
             c['concept_id']: list(c.get('prereqs', PREREQ_GRAPH.get(c['concept_id'], [])))
@@ -1357,12 +1360,20 @@ class PlayerSession:
                 'podcast_audio': c.get('podcast_audio'),
                 'summary_bullets': c.get('summary_bullets', []),
             })
+        pdf_rel = None
+        if self.source_pdf_path:
+            cand = os.path.join(os.path.dirname(_MODELS_ROOT), self.source_pdf_path)
+            if os.path.isfile(cand):
+                pdf_rel = self.source_pdf_path
         return {
             'online': True,
             'course_id': self.course_id,
             'course_title': self.course_title,
             'course_subtitle': self.course_subtitle,
             'course_mentor': self.course_mentor,
+            'source_file': self.source_file,
+            'source_pdf_path': pdf_rel,
+            'source_total_pages': self.source_total_pages,
             'course_story': self.get_course_story(allow_blocking=False),
             'available_courses': list_available_courses(),
             'profile': self.profile,

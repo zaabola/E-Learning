@@ -43,3 +43,6 @@ Models/VLM/checkpoints/**/*.pt
 # Oral Coach runtime logs & downloaded models
 Models/OralCoach/logs/
 Models/OralCoach/models/*.task
+
+# Oral Explanation Verifier temp runs & uploaded PDFs
+Models/OralVerifier/runs/

@@ -1569,6 +1569,16 @@ body.touch #screen {
   background: #a81c2e;
   animation: oralBlink 0.7s steps(2, start) infinite;
 }
+.ov-worker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #121a28;
+  border: 1px solid #364a68;
+  border-radius: 6px;
+  padding: 4px 8px;
+  flex-shrink: 0;
+}
 .ov-run-row {
   display: flex;
   align-items: center;

@@ -244,7 +244,7 @@ class PedagogicalReasonerLLM:
                     cand,
                     quantization_config=bnb,
                     torch_dtype=torch.float16,
-                    device_map={"": self.device_index},
+                    device_map={"": f"cuda:{self.device_index}"},
                 ).eval()
                 self.tokenizer = tok
                 self.model = mod

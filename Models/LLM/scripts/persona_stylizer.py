@@ -356,7 +356,7 @@ class PersonaStylizerLLM:
                     dev_map = "auto"
                     max_mem = {0: "13.2GiB", 1: "11.2GiB"}
                 else:
-                    dev_map = {"": 0}
+                    dev_map = {"": "cuda:0"}
                     max_mem = None
 
                 print(

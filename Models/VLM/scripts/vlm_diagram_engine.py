@@ -494,10 +494,10 @@ class QwenVLDiagramEngine:
                     dev_map = None
                     dev_tag = "cpu"
                 elif try_4bit and num_gpus >= 2:
-                    dev_map = {"": 1}  # Dedicated GPU 1 (keeps GPU 0 free for LLMDet-Large + DeBERTa!)
+                    dev_map = {"": "cuda:1"}  # Dedicated GPU 1 (keeps GPU 0 free for LLMDet-Large + DeBERTa!)
                     dev_tag = "cuda:1 (dedicated)"
                 elif try_4bit:
-                    dev_map = {"": 0}
+                    dev_map = {"": "cuda:0"}
                     dev_tag = "cuda:0"
                 elif num_gpus >= 2:
                     dev_map = "balanced"
@@ -515,6 +515,8 @@ class QwenVLDiagramEngine:
                     f"[VLM] Loading {source} ({precision_tag}, device={dev_tag}, total_vram={total_vram_gb:.1f}GB)...",
                     flush=True,
                 )
+                model = None
+                processor = None
                 try:
                     quant_config = None
                     if try_4bit and torch.cuda.is_available():
@@ -587,6 +589,9 @@ class QwenVLDiagramEngine:
                 except Exception as exc:
                     last_err = exc
                     print(f"[VLM] Warning: Could not load {source} ({precision_tag}): {exc}", flush=True)
+                    model = None
+                    processor = None
+                    gc.collect()
                     if torch.cuda.is_available():
                         try:
                             torch.cuda.empty_cache()

@@ -31,6 +31,9 @@ import tempfile
 import threading
 import time
 import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
 import wave
 
@@ -672,17 +675,200 @@ def _build_gpu_max_mem(gpu_free: list[tuple[int, float]], reserve_gib: float) ->
     }
 
 
+def _normalize_worker_url(url: str | None) -> str:
+    u = str(url or "").strip().rstrip("/")
+    if not u:
+        return ""
+    if not (u.lower().startswith("http://") or u.lower().startswith("https://")):
+        u = "https://" + u
+    u = re.sub(r"/api/oral_verifier(?:/.*)?$", "", u, flags=re.I)
+    return u.rstrip("/")
+
+
+def _remote_request_json(url: str, payload: dict | None = None, timeout: float = 15.0) -> dict:
+    headers = {
+        "User-Agent": "KnowledgeQuest-RPG/1.0",
+        "Accept": "application/json",
+    }
+    data = None
+    method = "GET"
+    if payload is not None:
+        method = "POST"
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", errors="replace")[:260]
+        except Exception:
+            detail = str(exc)
+        raise RuntimeError(f"NB2 HTTP {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"NB2 connection error: {exc}") from exc
+
+
 class OralExplanationVerifierService:
     """Async job manager executing Gemma 4 E4B oral verification (with safe local fallback)."""
 
-    def __init__(self, llm_orchestrator=None, oral_coach_service=None, engine=None):
+    def __init__(
+        self,
+        llm_orchestrator=None,
+        oral_coach_service=None,
+        engine=None,
+        remote_worker_url: str | None = None,
+        keep_model_loaded: bool = False,
+    ):
         self.llm_orchestrator = llm_orchestrator
         self.oral_coach_service = oral_coach_service
         self.engine = engine
         self._lock = threading.Lock()
+        self._infer_lock = threading.Lock()
         self.jobs: dict[str, dict] = {}
+        self.remote_worker_url = _normalize_worker_url(
+            remote_worker_url or os.environ.get("GEMMA4_WORKER_URL", "")
+        )
+        self.keep_model_loaded = bool(keep_model_loaded)
+        self._cached_model = None
+        self._cached_processor = None
+        self._cached_precision = None
+
+    def set_remote_worker_url(self, url: str | None) -> str:
+        norm = _normalize_worker_url(url)
+        with self._lock:
+            self.remote_worker_url = norm
+        return norm
+
+    def _preload_gemma4_bf16_unlocked(self) -> dict:
+        if self._cached_model is not None and self._cached_processor is not None:
+            return {
+                "loaded": True,
+                "precision": self._cached_precision or "bfloat16",
+                "model_id": DEFAULT_GEMMA4_MODEL_ID,
+                "free_vram": _free_cuda_gib_per_gpu(),
+            }
+        import torch
+        from transformers import AutoProcessor, Gemma4ForConditionalGeneration
+
+        _apply_t4_sdpa_fix()
+        _release_cuda_memory()
+        processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
+        max_mem = _build_gpu_max_mem(_free_cuda_gib_per_gpu(), reserve_gib=2.5)
+        bf16_kwargs = {
+            "device_map": "auto",
+            "attn_implementation": {
+                "text_config": "sdpa",
+                "vision_config": "sdpa",
+                "audio_config": "eager",
+            },
+            "dtype": torch.bfloat16,
+        }
+        if max_mem:
+            bf16_kwargs["max_memory"] = max_mem
+        model = Gemma4ForConditionalGeneration.from_pretrained(
+            DEFAULT_GEMMA4_MODEL_ID,
+            **bf16_kwargs,
+        )
+        model.eval()
+        self._cached_model = model
+        self._cached_processor = processor
+        self._cached_precision = "bfloat16"
+        dev_map = getattr(model, "hf_device_map", {}) or {}
+        devs = (
+            sorted({str(v) for v in dev_map.values()})
+            if dev_map
+            else [str(next(model.parameters()).device)]
+        )
+        free_after = _free_cuda_gib_per_gpu()
+        print(
+            f"[Gemma4] Pre-loaded native bfloat16 on devices={devs} | "
+            f"free VRAM={[(i, round(f, 2)) for i, f in free_after]}",
+            flush=True,
+        )
+        return {
+            "loaded": True,
+            "precision": "bfloat16",
+            "model_id": DEFAULT_GEMMA4_MODEL_ID,
+            "devices": devs,
+            "free_vram": free_after,
+        }
+
+    def preload_gemma4_bf16(self) -> dict:
+        """Pre-loads Gemma 4 E4B in native bfloat16 and keeps it resident across requests."""
+        with self._infer_lock:
+            return self._preload_gemma4_bf16_unlocked()
 
     def get_status(self, active_course_meta: dict | None = None) -> dict:
+        meta = active_course_meta or {}
+        pdf_rel = meta.get("source_pdf_path")
+        has_active_pdf = bool(pdf_rel and os.path.isfile(os.path.join(REPO_ROOT, pdf_rel)))
+        active_fields = {
+            "active_course_title": meta.get("course_title", ""),
+            "active_pdf_path": pdf_rel if has_active_pdf else None,
+            "active_source_file": meta.get("source_file", ""),
+            "active_total_pages": int(meta.get("source_total_pages") or 0),
+        }
+
+        with self._lock:
+            worker_url = self.remote_worker_url
+
+        if worker_url:
+            try:
+                rem = _remote_request_json(f"{worker_url}/api/oral_verifier/status", timeout=4.5)
+                model_loaded = bool(rem.get("model_loaded", False))
+                gemma_rem = bool(rem.get("gemma4_supported", True))
+                return {
+                    "model_id": rem.get("model_id") or DEFAULT_GEMMA4_MODEL_ID,
+                    "gemma4_supported": gemma_rem,
+                    "transformers_version": str(rem.get("transformers_version", "")),
+                    "cuda_available": bool(rem.get("cuda_available", True)),
+                    "total_free_vram_gib": rem.get("total_free_vram_gib", 0),
+                    "model_loaded": model_loaded,
+                    "pymupdf_available": bool(rem.get("pymupdf_available", True)),
+                    **active_fields,
+                    "remote_worker_url": worker_url,
+                    "remote_online": True,
+                    "mode_label": (
+                        "Gemma 4 E4B (NB2 Remote BF16)"
+                        if (model_loaded or gemma_rem)
+                        else "NB2 Remote Worker"
+                    ),
+                }
+            except Exception as exc:
+                gemma_ok, tf_ver = has_gemma4_support()
+                gpu_free = _free_cuda_gib_per_gpu()
+                total_free_gib = round(sum(g[1] for g in gpu_free), 2)
+                has_pdf_lib = False
+                try:
+                    import pymupdf  # noqa: F401
+
+                    has_pdf_lib = True
+                except Exception:
+                    try:
+                        import fitz  # noqa: F401
+
+                        has_pdf_lib = True
+                    except Exception:
+                        has_pdf_lib = False
+                return {
+                    "model_id": DEFAULT_GEMMA4_MODEL_ID,
+                    "gemma4_supported": gemma_ok,
+                    "transformers_version": tf_ver,
+                    "cuda_available": bool(gpu_free),
+                    "total_free_vram_gib": total_free_gib,
+                    "model_loaded": self._cached_model is not None,
+                    "pymupdf_available": has_pdf_lib,
+                    **active_fields,
+                    "remote_worker_url": worker_url,
+                    "remote_online": False,
+                    "remote_error": str(exc),
+                    "mode_label": "NB2 Worker Unreachable",
+                }
+
         gemma_ok, tf_ver = has_gemma4_support()
         gpu_free = _free_cuda_gib_per_gpu()
         total_free_gib = round(sum(g[1] for g in gpu_free), 2)
@@ -699,25 +885,27 @@ class OralExplanationVerifierService:
             except Exception:
                 has_pdf_lib = False
 
-        meta = active_course_meta or {}
-        pdf_rel = meta.get("source_pdf_path")
-        has_active_pdf = bool(pdf_rel and os.path.isfile(os.path.join(REPO_ROOT, pdf_rel)))
+        if self._cached_model is not None:
+            mode_label = f"Gemma 4 E4B ({self._cached_precision or 'bfloat16'} Ready)"
+        elif gemma_ok and gpu_free and total_free_gib >= 19.0:
+            mode_label = "Gemma 4 E4B (bfloat16)"
+        elif gemma_ok and gpu_free:
+            mode_label = "Gemma 4 E4B (Kaggle GPU)"
+        else:
+            mode_label = "Local Text Verifier Fallback"
+
         return {
             "model_id": DEFAULT_GEMMA4_MODEL_ID,
             "gemma4_supported": gemma_ok,
             "transformers_version": tf_ver,
             "cuda_available": bool(gpu_free),
             "total_free_vram_gib": total_free_gib,
+            "model_loaded": self._cached_model is not None,
             "pymupdf_available": has_pdf_lib,
-            "active_course_title": meta.get("course_title", ""),
-            "active_pdf_path": pdf_rel if has_active_pdf else None,
-            "active_source_file": meta.get("source_file", ""),
-            "active_total_pages": int(meta.get("source_total_pages") or 0),
-            "mode_label": (
-                "Gemma 4 E4B (bfloat16)"
-                if (gemma_ok and gpu_free and total_free_gib >= 19.0)
-                else ("Gemma 4 E4B (Kaggle GPU)" if (gemma_ok and gpu_free) else "Local Text Verifier Fallback")
-            ),
+            **active_fields,
+            "remote_worker_url": "",
+            "remote_online": False,
+            "mode_label": mode_label,
         }
 
     def get_job(self, job_id: str) -> dict | None:
@@ -818,124 +1006,148 @@ class OralExplanationVerifierService:
         t0 = time.perf_counter()
 
         try:
-            with lock_cm:
-                # 1. Evict idle Qwen3-VL-8B first so GPU 1 gets maximum headroom immediately
-                vlm_eng = getattr(self.engine, "vlm_engine", None)
-                if vlm_eng is not None and hasattr(vlm_eng, "unload_live_vlm"):
-                    try:
-                        vlm_eng.unload_live_vlm()
-                    except Exception:
-                        pass
-                _release_cuda_memory()
-                _apply_t4_sdpa_fix()
-
-                self._update_job(job_id, progress=28, step="Rendering course slides & measuring Kaggle VRAM...")
-                pages, n_total = render_pdf_pages(
-                    resolved_pdf_path, page_selection=page_selection, token_budget=280, max_pages=12
-                )
-                processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
-
-                def _load_model_4bit():
-                    from transformers import BitsAndBytesConfig
-
-                    cur_free = _free_cuda_gib_per_gpu()
-                    max_mem = _build_gpu_max_mem(cur_free, reserve_gib=1.6)
-                    budget_gib = sum(float(v[:-3]) for v in max_mem.values())
-                    if budget_gib < 10.2:
-                        raise RuntimeError(
-                            f"Insufficient GPU budget for 4-bit Gemma 4 E4B ({budget_gib:.2f} GiB < 10.2 GiB)"
-                        )
-                    bnb_cfg = BitsAndBytesConfig(
-                        load_in_4bit=True,
-                        bnb_4bit_quant_type="nf4",
-                        bnb_4bit_use_double_quant=True,
-                        bnb_4bit_compute_dtype=torch.bfloat16,
-                        llm_int8_skip_modules=[
-                            "vision_tower",
-                            "audio_tower",
-                            "embed_vision",
-                            "embed_audio",
-                            "lm_head",
-                        ],
-                    )
-                    return Gemma4ForConditionalGeneration.from_pretrained(
-                        DEFAULT_GEMMA4_MODEL_ID,
-                        device_map="auto",
-                        max_memory=max_mem,
-                        attn_implementation={
-                            "text_config": "sdpa",
-                            "vision_config": "sdpa",
-                            "audio_config": "eager",
-                        },
-                        quantization_config=bnb_cfg,
-                        dtype=torch.bfloat16,
-                    )
-
-                def _load_model_bf16():
-                    cur_free = _free_cuda_gib_per_gpu()
-                    max_mem = _build_gpu_max_mem(cur_free, reserve_gib=2.5)
-                    bf16_kwargs = {
-                        "device_map": "auto",
-                        "attn_implementation": {
-                            "text_config": "sdpa",
-                            "vision_config": "sdpa",
-                            "audio_config": "eager",
-                        },
-                        "dtype": torch.bfloat16,
-                    }
-                    if max_mem:
-                        bf16_kwargs["max_memory"] = max_mem
-                    return Gemma4ForConditionalGeneration.from_pretrained(
-                        DEFAULT_GEMMA4_MODEL_ID,
-                        **bf16_kwargs,
-                    )
-
-                gpu_free = _free_cuda_gib_per_gpu()
-                total_free = sum(f for _, f in gpu_free)
-                print(
-                    f"[Gemma4] Free VRAM after unloading idle VLM: {total_free:.2f} GiB "
-                    f"{[(i, round(f, 2)) for i, f in gpu_free]}",
-                    flush=True,
-                )
-
-                if total_free >= 20.0:
+            with lock_cm, self._infer_lock:
+                if self.keep_model_loaded:
+                    _apply_t4_sdpa_fix()
                     self._update_job(
                         job_id,
-                        progress=42,
-                        step=f"Loading Gemma 4 E4B (bfloat16, {total_free:.1f} GiB free)...",
+                        progress=28,
+                        step="Rendering course slides & preparing resident Gemma 4...",
                     )
-                    model = _load_model_bf16()
-                    use_4bit = False
-                else:
-                    self._update_job(
-                        job_id,
-                        progress=42,
-                        step=f"Loading Gemma 4 E4B (4-bit NF4, {total_free:.1f} GiB free)...",
+                    pages, n_total = render_pdf_pages(
+                        resolved_pdf_path,
+                        page_selection=page_selection,
+                        token_budget=280,
+                        max_pages=12,
                     )
-                    try:
-                        model = _load_model_4bit()
-                        use_4bit = True
-                    except Exception as exc_4bit:
-                        print(
-                            f"[Gemma4] 4-bit NF4 load failed ({exc_4bit}); temporarily parking Stage 4 LLMs "
-                            "to run native bfloat16...",
-                            flush=True,
-                        )
-                        model = None
-                        _release_cuda_memory()
-                        if self.llm_orchestrator is not None and hasattr(self.llm_orchestrator, "park_for_vram"):
-                            parked_stage4 = self.llm_orchestrator.park_for_vram()
-                        _release_cuda_memory()
-                        gpu_free = _free_cuda_gib_per_gpu()
-                        total_free = sum(f for _, f in gpu_free)
+                    if self._cached_model is None or self._cached_processor is None:
                         self._update_job(
                             job_id,
-                            progress=48,
-                            step=f"Reclaimed GPU VRAM ({total_free:.1f} GiB free) — loading Gemma 4 E4B (bfloat16)...",
+                            progress=42,
+                            step="Loading resident Gemma 4 E4B (bfloat16)...",
+                        )
+                        self._preload_gemma4_bf16_unlocked()
+                    model = self._cached_model
+                    processor = self._cached_processor
+                    use_4bit = False
+                else:
+                    # 1. Evict idle Qwen3-VL-8B first so GPU 1 gets maximum headroom immediately
+                    vlm_eng = getattr(self.engine, "vlm_engine", None)
+                    if vlm_eng is not None and hasattr(vlm_eng, "unload_live_vlm"):
+                        try:
+                            vlm_eng.unload_live_vlm()
+                        except Exception:
+                            pass
+                    _release_cuda_memory()
+                    _apply_t4_sdpa_fix()
+
+                    self._update_job(job_id, progress=28, step="Rendering course slides & measuring Kaggle VRAM...")
+                    pages, n_total = render_pdf_pages(
+                        resolved_pdf_path, page_selection=page_selection, token_budget=280, max_pages=12
+                    )
+                    processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
+
+                    def _load_model_4bit():
+                        from transformers import BitsAndBytesConfig
+
+                        cur_free = _free_cuda_gib_per_gpu()
+                        max_mem = _build_gpu_max_mem(cur_free, reserve_gib=1.6)
+                        budget_gib = sum(float(v[:-3]) for v in max_mem.values())
+                        if budget_gib < 10.2:
+                            raise RuntimeError(
+                                f"Insufficient GPU budget for 4-bit Gemma 4 E4B ({budget_gib:.2f} GiB < 10.2 GiB)"
+                            )
+                        bnb_cfg = BitsAndBytesConfig(
+                            load_in_4bit=True,
+                            bnb_4bit_quant_type="nf4",
+                            bnb_4bit_use_double_quant=True,
+                            bnb_4bit_compute_dtype=torch.bfloat16,
+                            llm_int8_skip_modules=[
+                                "vision_tower",
+                                "audio_tower",
+                                "embed_vision",
+                                "embed_audio",
+                                "lm_head",
+                            ],
+                        )
+                        return Gemma4ForConditionalGeneration.from_pretrained(
+                            DEFAULT_GEMMA4_MODEL_ID,
+                            device_map="auto",
+                            max_memory=max_mem,
+                            attn_implementation={
+                                "text_config": "sdpa",
+                                "vision_config": "sdpa",
+                                "audio_config": "eager",
+                            },
+                            quantization_config=bnb_cfg,
+                            dtype=torch.bfloat16,
+                        )
+
+                    def _load_model_bf16():
+                        cur_free = _free_cuda_gib_per_gpu()
+                        max_mem = _build_gpu_max_mem(cur_free, reserve_gib=2.5)
+                        bf16_kwargs = {
+                            "device_map": "auto",
+                            "attn_implementation": {
+                                "text_config": "sdpa",
+                                "vision_config": "sdpa",
+                                "audio_config": "eager",
+                            },
+                            "dtype": torch.bfloat16,
+                        }
+                        if max_mem:
+                            bf16_kwargs["max_memory"] = max_mem
+                        return Gemma4ForConditionalGeneration.from_pretrained(
+                            DEFAULT_GEMMA4_MODEL_ID,
+                            **bf16_kwargs,
+                        )
+
+                    gpu_free = _free_cuda_gib_per_gpu()
+                    total_free = sum(f for _, f in gpu_free)
+                    print(
+                        f"[Gemma4] Free VRAM after unloading idle VLM: {total_free:.2f} GiB "
+                        f"{[(i, round(f, 2)) for i, f in gpu_free]}",
+                        flush=True,
+                    )
+
+                    if total_free >= 20.0:
+                        self._update_job(
+                            job_id,
+                            progress=42,
+                            step=f"Loading Gemma 4 E4B (bfloat16, {total_free:.1f} GiB free)...",
                         )
                         model = _load_model_bf16()
                         use_4bit = False
-                model.eval()
+                    else:
+                        self._update_job(
+                            job_id,
+                            progress=42,
+                            step=f"Loading Gemma 4 E4B (4-bit NF4, {total_free:.1f} GiB free)...",
+                        )
+                        try:
+                            model = _load_model_4bit()
+                            use_4bit = True
+                        except Exception as exc_4bit:
+                            print(
+                                f"[Gemma4] 4-bit NF4 load failed ({exc_4bit}); temporarily parking Stage 4 LLMs "
+                                "to run native bfloat16...",
+                                flush=True,
+                            )
+                            model = None
+                            _release_cuda_memory()
+                            if self.llm_orchestrator is not None and hasattr(self.llm_orchestrator, "park_for_vram"):
+                                parked_stage4 = self.llm_orchestrator.park_for_vram()
+                            _release_cuda_memory()
+                            gpu_free = _free_cuda_gib_per_gpu()
+                            total_free = sum(f for _, f in gpu_free)
+                            self._update_job(
+                                job_id,
+                                progress=48,
+                                step=f"Reclaimed GPU VRAM ({total_free:.1f} GiB free) — loading Gemma 4 E4B (bfloat16)...",
+                            )
+                            model = _load_model_bf16()
+                            use_4bit = False
+                    model.eval()
 
                 sys_prompt, inst, resp_prefix = build_gemma4_prompt(
                     len(pages), n_audio_parts=len(segments), include_pdf_text=True, language=language
@@ -1063,6 +1275,7 @@ class OralExplanationVerifierService:
                         is_oom2 = isinstance(exc2, torch.cuda.OutOfMemoryError) or "out of memory" in str(exc2).lower()
                         if (
                             is_oom2
+                            and not self.keep_model_loaded
                             and not parked_stage4
                             and self.llm_orchestrator is not None
                             and hasattr(self.llm_orchestrator, "park_for_vram")
@@ -1096,8 +1309,9 @@ class OralExplanationVerifierService:
                 })
                 return parsed
         finally:
-            model = None
-            processor = None
+            if not self.keep_model_loaded:
+                model = None
+                processor = None
             _release_cuda_memory()
             if (
                 parked_stage4
@@ -1255,6 +1469,88 @@ class OralExplanationVerifierService:
             "raw_response": transcript,
         }
 
+    def _run_gemma4_remote(
+        self,
+        job_id: str,
+        worker_url: str,
+        resolved_pdf_path: str | None,
+        pdf_b64: str | None,
+        pdf_name: str,
+        page_selection: str | None,
+        audio_b64: str | None,
+        audio_filename: str,
+        pcm16_b64: str | None,
+        sample_rate: int,
+        transcript_hint: str,
+        language: str,
+        course_title: str,
+    ) -> dict:
+        pdf_payload_b64 = pdf_b64
+        if not pdf_payload_b64:
+            if resolved_pdf_path and os.path.isfile(resolved_pdf_path):
+                with open(resolved_pdf_path, "rb") as pf:
+                    pdf_payload_b64 = base64.b64encode(pf.read()).decode("ascii")
+            else:
+                raise RuntimeError(
+                    "No PDF attached — upload a course PDF before verifying on Notebook 2."
+                )
+
+        self._update_job(
+            job_id,
+            progress=15,
+            step="Sending course PDF + spoken audio to Notebook 2 Gemma 4 worker...",
+        )
+        start_res = _remote_request_json(
+            f"{worker_url}/api/oral_verifier/verify",
+            payload={
+                "pdf_b64": pdf_payload_b64,
+                "pdf_name": pdf_name or (os.path.basename(resolved_pdf_path) if resolved_pdf_path else "course.pdf"),
+                "page_selection": page_selection,
+                "audio_b64": audio_b64,
+                "audio_filename": audio_filename or "recording.wav",
+                "pcm16_b64": pcm16_b64,
+                "sample_rate": sample_rate,
+                "transcript_hint": transcript_hint,
+                "language": language,
+                "course_title": course_title,
+            },
+            timeout=60.0,
+        )
+        if start_res.get("job_status") == "done" and start_res.get("result"):
+            return start_res["result"]
+        remote_job_id = start_res.get("job_id")
+        if not remote_job_id:
+            raise RuntimeError(f"Notebook 2 returned invalid job payload: {start_res}")
+
+        errs = 0
+        for _ in range(300):
+            time.sleep(1.2)
+            try:
+                q = urllib.parse.urlencode({"job_id": remote_job_id})
+                poll = _remote_request_json(
+                    f"{worker_url}/api/oral_verifier/job?{q}",
+                    timeout=15.0,
+                )
+                errs = 0
+            except Exception as exc:
+                errs += 1
+                if errs >= 8:
+                    raise RuntimeError(f"Lost connection to Notebook 2 worker: {exc}") from exc
+                continue
+
+            self._update_job(
+                job_id,
+                progress=max(20, min(98, int(poll.get("progress") or 20))),
+                step=f"[NB2] {poll.get('step') or 'Analyzing with Gemma 4 E4B...'}",
+            )
+            st = poll.get("job_status")
+            if st == "done" and poll.get("result"):
+                return poll["result"]
+            if st == "error":
+                raise RuntimeError(poll.get("error") or poll.get("step") or "Notebook 2 verification failed")
+
+        raise RuntimeError("Notebook 2 Gemma 4 worker timed out after 360s.")
+
     def _run_job_worker(
         self,
         job_id: str,
@@ -1274,59 +1570,80 @@ class OralExplanationVerifierService:
     ) -> None:
         tmp_pdf = None
         try:
-            self._update_job(job_id, progress=12, step="Decoding & normalizing 16 kHz audio stream...")
-            raw_audio = _decode_b64(audio_b64) if audio_b64 else None
-            aud_res = load_and_segment_audio(
-                audio_bytes=raw_audio,
-                audio_filename=audio_filename or "recording.wav",
-                pcm16_b64=pcm16_b64,
-                sample_rate=sample_rate,
-                normalize=True,
-            )
-            segments = aud_res["segments"]
-            duration_s = aud_res["duration_s"]
+            with self._lock:
+                worker_url = self.remote_worker_url
 
             resolved_pdf = None
-            if pdf_b64:
-                raw_pdf = _decode_b64(pdf_b64)
-                fd, tmp_pdf = tempfile.mkstemp(suffix=".pdf")
-                os.close(fd)
-                with open(tmp_pdf, "wb") as pf:
-                    pf.write(raw_pdf)
-                resolved_pdf = tmp_pdf
-            elif pdf_path:
+            if not pdf_b64 and pdf_path:
                 cand = pdf_path if os.path.isabs(pdf_path) else os.path.join(REPO_ROOT, pdf_path)
                 if os.path.isfile(cand):
                     resolved_pdf = cand
 
-            gemma_ok, _ = has_gemma4_support()
-            gpu_free = _free_cuda_gib_per_gpu()
-
-            if gemma_ok and gpu_free and resolved_pdf:
-                result = self._run_gemma4_live(
+            if worker_url:
+                result = self._run_gemma4_remote(
                     job_id=job_id,
+                    worker_url=worker_url,
                     resolved_pdf_path=resolved_pdf,
+                    pdf_b64=pdf_b64,
+                    pdf_name=pdf_name,
                     page_selection=page_selection,
-                    segments=segments,
-                    duration_s=duration_s,
-                    language=language,
-                )
-            else:
-                self._update_job(
-                    job_id,
-                    progress=55,
-                    step="Running local explanation verification fallback (Gemma 4 E4B requires GPU + transformers 5.24)...",
-                )
-                result = self._run_fallback_verifier(
-                    resolved_pdf_path=resolved_pdf,
-                    page_selection=page_selection,
-                    segments=segments,
-                    duration_s=duration_s,
+                    audio_b64=audio_b64,
+                    audio_filename=audio_filename,
+                    pcm16_b64=pcm16_b64,
+                    sample_rate=sample_rate,
                     transcript_hint=transcript_hint,
                     language=language,
                     course_title=course_title,
-                    course_concepts=course_concepts,
                 )
+            else:
+                self._update_job(job_id, progress=12, step="Decoding & normalizing 16 kHz audio stream...")
+                raw_audio = _decode_b64(audio_b64) if audio_b64 else None
+                aud_res = load_and_segment_audio(
+                    audio_bytes=raw_audio,
+                    audio_filename=audio_filename or "recording.wav",
+                    pcm16_b64=pcm16_b64,
+                    sample_rate=sample_rate,
+                    normalize=True,
+                )
+                segments = aud_res["segments"]
+                duration_s = aud_res["duration_s"]
+
+                if pdf_b64:
+                    raw_pdf = _decode_b64(pdf_b64)
+                    fd, tmp_pdf = tempfile.mkstemp(suffix=".pdf")
+                    os.close(fd)
+                    with open(tmp_pdf, "wb") as pf:
+                        pf.write(raw_pdf)
+                    resolved_pdf = tmp_pdf
+
+                gemma_ok, _ = has_gemma4_support()
+                gpu_free = _free_cuda_gib_per_gpu()
+
+                if gemma_ok and gpu_free and resolved_pdf:
+                    result = self._run_gemma4_live(
+                        job_id=job_id,
+                        resolved_pdf_path=resolved_pdf,
+                        page_selection=page_selection,
+                        segments=segments,
+                        duration_s=duration_s,
+                        language=language,
+                    )
+                else:
+                    self._update_job(
+                        job_id,
+                        progress=55,
+                        step="Running local explanation verification fallback (Gemma 4 E4B requires GPU + transformers 5.24)...",
+                    )
+                    result = self._run_fallback_verifier(
+                        resolved_pdf_path=resolved_pdf,
+                        page_selection=page_selection,
+                        segments=segments,
+                        duration_s=duration_s,
+                        transcript_hint=transcript_hint,
+                        language=language,
+                        course_title=course_title,
+                        course_concepts=course_concepts,
+                    )
 
             if save_artifacts:
                 out_dir = os.path.join(RUNS_DIR, job_id)

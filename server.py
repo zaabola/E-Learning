@@ -62,6 +62,7 @@ class GameServerState:
         llm_mode: str = 'fallback',
         reasoner_model_id: str = 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B',
         stylizer_model_id: str = 'NousResearch/Meta-Llama-3.1-8B-Instruct',
+        verifier_worker_url: str | None = None,
     ):
         self.lock = threading.Lock()
         self.engine = KnowledgeQuestAIEngine(
@@ -83,6 +84,7 @@ class GameServerState:
                 llm_orchestrator=self.engine.llm_orchestrator,
                 oral_coach_service=self.oral_coach,
                 engine=self.engine,
+                remote_worker_url=verifier_worker_url,
             )
             if OralExplanationVerifierService is not None
             else None
@@ -525,6 +527,22 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
                 self._send_json(out)
                 return
 
+        if route == '/api/oral_verifier/set_worker':
+            if st.oral_verifier is None:
+                self._send_json({'error': 'OralExplanationVerifierService unavailable'}, status=503)
+                return
+            url = st.oral_verifier.set_remote_worker_url(body.get('worker_url') or '')
+            print(f"  [ORAL VERIFIER] NB2 remote worker URL set to: {url or '(local fallback)'}", flush=True)
+            with st.lock:
+                meta = {
+                    'course_title': getattr(st.session, 'course_title', ''),
+                    'source_file': getattr(st.session, 'source_file', ''),
+                    'source_pdf_path': getattr(st.session, 'source_pdf_path', None),
+                    'source_total_pages': getattr(st.session, 'source_total_pages', 0),
+                }
+            self._send_json(st.oral_verifier.get_status(active_course_meta=meta))
+            return
+
         if route == '/api/oral_verifier/verify':
             if st.oral_verifier is None:
                 self._send_json({'error': 'OralExplanationVerifierService unavailable'}, status=503)
@@ -569,6 +587,7 @@ def main():
     parser.add_argument('--live-llm', action='store_true', help='Load live Stage 4 Reasoner (7B) + Stylizer (8B) LLMs on GPU')
     parser.add_argument('--reasoner-model', default='deepseek-ai/DeepSeek-R1-Distill-Qwen-7B', help='Model #6 Pedagogical Reasoner ID')
     parser.add_argument('--stylizer-model', default='NousResearch/Meta-Llama-3.1-8B-Instruct', help='Model #7 Persona Stylizer ID')
+    parser.add_argument('--verifier-url', default=os.environ.get('GEMMA4_WORKER_URL', ''), help='Notebook 2 Gemma 4 E4B worker URL (https://....trycloudflare.com)')
     parser.add_argument('--open', action='store_true', help='Open browser automatically')
     args = parser.parse_args()
 
@@ -584,6 +603,7 @@ def main():
         llm_mode='live' if args.live_llm else 'fallback',
         reasoner_model_id=args.reasoner_model,
         stylizer_model_id=args.stylizer_model,
+        verifier_worker_url=args.verifier_url,
     )
     KnowledgeQuestHTTPHandler.server_state = state
 

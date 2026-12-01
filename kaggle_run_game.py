@@ -94,6 +94,7 @@ def main():
     parser.add_argument("--model", default="Qwen/Qwen3-VL-8B-Instruct", help="Hugging Face VLM ID (fallback: Qwen/Qwen2.5-VL-7B-Instruct)")
     parser.add_argument("--reasoner-model", default="deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", help="Model #6 Pedagogical Reasoner LLM")
     parser.add_argument("--stylizer-model", default="NousResearch/Meta-Llama-3.1-8B-Instruct", help="Model #7 Persona Stylizer LLM (+ auto QLoRA)")
+    parser.add_argument("--verifier-url", default=os.environ.get("GEMMA4_WORKER_URL", ""), help="Notebook 2 Gemma 4 E4B worker URL (https://....trycloudflare.com)")
     parser.add_argument("--no-live-vlm", action="store_true", help="Skip loading live VLM weights")
     parser.add_argument("--no-live-llm", action="store_true", help="Skip loading live Stage 4 Reasoner + Stylizer LLMs")
     args = parser.parse_args()
@@ -109,6 +110,7 @@ def main():
         llm_mode="fallback" if args.no_live_llm else "live",
         reasoner_model_id=args.reasoner_model,
         stylizer_model_id=args.stylizer_model,
+        verifier_worker_url=args.verifier_url,
     )
     KnowledgeQuestHTTPHandler.server_state = state
 
@@ -137,9 +139,14 @@ def main():
     if getattr(state, "oral_verifier", None) is not None:
         ov = state.oral_verifier.get_status()
         ov_stat = ov.get("mode_label", "Fallback")
-        print(f"  [Model #9] {'Oral Explanation Verifier':<26} | {ov_stat} (lazy load) | transformers={ov.get('transformers_version')}")
-        if not ov.get("gemma4_supported"):
-            print("             Notice: Upgrade transformers>=5.24.0 on Kaggle for native Gemma 4 E4B audio+PDF inference.")
+        if ov.get("remote_worker_url"):
+            print(
+                f"  [Model #9] {'Oral Explanation Verifier':<26} | Remote NB2={ov.get('remote_worker_url')} "
+                f"| Online={ov.get('remote_online')} ({ov_stat})"
+            )
+        else:
+            print(f"  [Model #9] {'Oral Explanation Verifier':<26} | {ov_stat} (lazy load) | transformers={ov.get('transformers_version')}")
+            print("             Tip: Pass --verifier-url https://... or paste Notebook 2's URL live inside the Oral Verifier panel.")
     print("-" * 88)
     print("  Tip: Train custom RPG QLoRA adapter -> !python -u Models/LLM/scripts/train_persona_qlora.py")
     print("  Tip: Run Stage 4 LLM benchmark      -> !python -u Models/LLM/scripts/evaluate_stage4_llms.py")

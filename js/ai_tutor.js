@@ -1294,7 +1294,7 @@ const AITutor = (() => {
           transcript_hint: payload.transcript_hint || '',
           language: payload.language || 'fr',
         }),
-      }, 30000);
+      }, 75000);
     } catch (e) {
       return { offline: true, error: String((e && e.message) || e) };
     }
@@ -1332,6 +1332,19 @@ const AITutor = (() => {
     return { error: 'Verification timed out.' };
   }
 
+  async function oralVerifierSetWorker(workerUrl = '') {
+    try {
+      const res = await apiFetch('/api/oral_verifier/set_worker', {
+        method: 'POST',
+        body: JSON.stringify({ worker_url: String(workerUrl || '').trim() }),
+      }, 10000);
+      online = true;
+      return res;
+    } catch (e) {
+      return { offline: true, remote_online: false, remote_error: String((e && e.message) || e) };
+    }
+  }
+
   return {
     init,
     syncFromPlayerSave,
@@ -1353,6 +1366,7 @@ const AITutor = (() => {
     oralCoachStop,
     oralCoachLaunchDesktop,
     oralVerifierStatus,
+    oralVerifierSetWorker,
     oralVerifierRun,
     playPodcast,
     stopPodcast,

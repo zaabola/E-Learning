@@ -2267,6 +2267,11 @@ const UI = (() => {
 
         <!-- MODE 2: Oral Explanation Verifier (Eya — Gemma 4 E4B) -->
         <div class="ov-panel" id="ov-verify-pane" style="${initialMode === 'verify' ? '' : 'display:none'}">
+          <div class="ov-worker-row">
+            <span style="font-family:var(--px-font);font-size:6.5px;color:#c8b0ff;white-space:nowrap">GEMMA 4 WORKER (NB2):</span>
+            <input type="text" id="ov-worker-inp" class="ov-input" style="flex:1;min-width:140px" placeholder="Optional Notebook 2 URL (https://....trycloudflare.com)">
+            <button type="button" id="ov-worker-btn" class="ov-file-label">CONNECT</button>
+          </div>
           <div class="ov-controls-grid">
             <div class="ov-box">
               <div class="ov-box-title">
@@ -2313,6 +2318,8 @@ const UI = (() => {
       const tabVerifyBtn = card.querySelector('#oc-tab-verify');
       const coachPane = card.querySelector('#oc-coach-pane');
       const verifyPane = card.querySelector('#ov-verify-pane');
+      const ovWorkerInp = card.querySelector('#ov-worker-inp');
+      const ovWorkerBtn = card.querySelector('#ov-worker-btn');
       const ovPdfFile = card.querySelector('#ov-pdf-file');
       const ovPdfStatus = card.querySelector('#ov-pdf-status');
       const ovPagesInp = card.querySelector('#ov-pages-inp');
@@ -2965,6 +2972,9 @@ const UI = (() => {
         const vs = await AITutor.oralVerifierStatus();
         netDot.classList.toggle('offline', !!(vs && vs.offline));
         if (vs && vs.mode_label) backendTxt.textContent = vs.mode_label;
+        if (vs && vs.remote_worker_url && document.activeElement !== ovWorkerInp) {
+          ovWorkerInp.value = vs.remote_worker_url;
+        }
         if (!ovPdfB64) {
           if (vs && vs.active_pdf_path) {
             const nm = vs.active_source_file || vs.active_pdf_path.split('/').pop();
@@ -3172,6 +3182,34 @@ const UI = (() => {
 
       tabCoachBtn.onclick = () => switchMode('coach');
       tabVerifyBtn.onclick = () => switchMode('verify');
+      ovWorkerBtn.onclick = async () => {
+        const urlVal = ovWorkerInp.value.trim();
+        ovWorkerBtn.disabled = true;
+        ovProgStep.textContent = urlVal ? 'Connecting to NB2 Gemma 4 E4B worker...' : 'Clearing NB2 worker URL...';
+        const vs = await AITutor.oralVerifierSetWorker(urlVal);
+        ovWorkerBtn.disabled = false;
+        netDot.classList.toggle('offline', !!(vs && vs.offline));
+        if (vs && vs.mode_label) backendTxt.textContent = vs.mode_label;
+        if (vs && vs.remote_worker_url && vs.remote_online) {
+          if (document.activeElement !== ovWorkerInp) ovWorkerInp.value = vs.remote_worker_url;
+          ovProgStep.textContent = 'Connected to NB2 Gemma 4 E4B worker!';
+          Sfx.select();
+        } else if (!urlVal && vs && !vs.offline) {
+          ovProgStep.textContent = 'Cleared NB2 worker URL — using local verifier.';
+          Sfx.cursor();
+        } else {
+          ovProgStep.textContent = (vs && vs.remote_error)
+            ? `NB2 worker unreachable — check URL/tunnel (${vs.remote_error})`
+            : 'NB2 worker unreachable — check URL/tunnel';
+          Sfx.statDown();
+        }
+      };
+      ovWorkerInp.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          ovWorkerBtn.click();
+        }
+      };
       ovPdfFile.onchange = async () => {
         const f = ovPdfFile.files && ovPdfFile.files[0];
         if (!f) return;

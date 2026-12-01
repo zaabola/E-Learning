@@ -46,3 +46,7 @@ Models/OralCoach/models/*.task
 
 # Oral Explanation Verifier temp runs & uploaded PDFs
 Models/OralVerifier/runs/
+
+# EduCast AI podcast audio segments & generated episode manifests
+Models/EduCast/audio/
+Models/EduCast/episodes/

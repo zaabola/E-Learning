@@ -46,8 +46,14 @@ try:
 except Exception as _ov_imp_err:
     print(f"  [OralVerifier Warning] Bridge unavailable: {_ov_imp_err}", flush=True)
     OralExplanationVerifierService = None
+try:
+    from EduCast.educast_service import EduCastPodcastService
+except Exception as _ec_imp_err:
+    print(f"  [EduCast Warning] Bridge unavailable: {_ec_imp_err}", flush=True)
+    EduCastPodcastService = None
 
 mimetypes.add_type('audio/wav', '.wav')
+mimetypes.add_type('audio/mpeg', '.mp3')
 mimetypes.add_type('font/ttf', '.ttf')
 mimetypes.add_type('application/javascript', '.js')
 
@@ -87,6 +93,14 @@ class GameServerState:
                 remote_worker_url=verifier_worker_url,
             )
             if OralExplanationVerifierService is not None
+            else None
+        )
+        self.educast = (
+            EduCastPodcastService(
+                llm_orchestrator=self.engine.llm_orchestrator,
+                engine=self.engine,
+            )
+            if EduCastPodcastService is not None
             else None
         )
 
@@ -231,6 +245,44 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
             job = st.oral_verifier.get_job(job_id)
             if not job:
                 self._send_json({'error': f'Unknown verifier job_id: {job_id}'}, status=404)
+                return
+            self._send_json(job)
+            return
+        if route == '/api/podcast/status':
+            st = self.server_state
+            if getattr(st, 'educast', None) is None:
+                self._send_json({'online': False, 'error': 'EduCastPodcastService unavailable'}, status=503)
+                return
+            with st.lock:
+                meta = {
+                    'course_id': getattr(st.session, 'course_id', ''),
+                    'course_title': getattr(st.session, 'course_title', ''),
+                    'source_file': getattr(st.session, 'source_file', ''),
+                    'source_pdf_path': getattr(st.session, 'source_pdf_path', None),
+                }
+            self._send_json(st.educast.get_status(active_course_meta=meta))
+            return
+        if route == '/api/podcast/episodes':
+            st = self.server_state
+            if getattr(st, 'educast', None) is None:
+                self._send_json({'episodes': []})
+                return
+            qs = parse_qs(parsed.query)
+            with st.lock:
+                default_cid = getattr(st.session, 'course_id', None)
+            cid = (qs.get('course_id') or [default_cid or ''])[0] or None
+            self._send_json({'episodes': st.educast.list_episodes(course_id=cid)})
+            return
+        if route == '/api/podcast/job':
+            st = self.server_state
+            if getattr(st, 'educast', None) is None:
+                self._send_json({'error': 'EduCastPodcastService unavailable'}, status=503)
+                return
+            qs = parse_qs(parsed.query)
+            job_id = (qs.get('job_id') or [''])[0]
+            job = st.educast.get_job(job_id)
+            if not job:
+                self._send_json({'error': f'Unknown podcast job_id: {job_id}'}, status=404)
                 return
             self._send_json(job)
             return
@@ -571,6 +623,57 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
                 flush=True,
             )
             self._send_json(job, status=202)
+            return
+
+        if route == '/api/podcast/generate':
+            if getattr(st, 'educast', None) is None:
+                self._send_json({'error': 'EduCastPodcastService unavailable'}, status=503)
+                return
+            with st.lock:
+                cid = getattr(st.session, 'course_id', 'default_course')
+                ctitle = getattr(st.session, 'course_title', 'Course')
+                cconcepts = list(getattr(st.session, 'curriculum', []) or [])
+                src_file = getattr(st.session, 'source_file', '')
+                pdf_path = getattr(st.session, 'source_pdf_path', None)
+            job = st.educast.start_generate_job(
+                course_id=str(body.get('course_id') or cid),
+                course_title=ctitle,
+                concepts=cconcepts,
+                source_file=src_file,
+                source_pdf_path=pdf_path,
+                language=str(body.get('language') or 'en'),
+                depth=str(body.get('depth') or 'standard'),
+            )
+            print(
+                f"  [EDUCAST RADIO] Started job={job['job_id']} | course={cid} | lang={body.get('language') or 'en'}",
+                flush=True,
+            )
+            self._send_json(job, status=202)
+            return
+
+        if route == '/api/podcast/ask':
+            if getattr(st, 'educast', None) is None:
+                self._send_json({'error': 'EduCastPodcastService unavailable'}, status=503)
+                return
+            with st.lock:
+                cid = getattr(st.session, 'course_id', 'default_course')
+                ctitle = getattr(st.session, 'course_title', 'Course')
+                cconcepts = list(getattr(st.session, 'curriculum', []) or [])
+                src_file = getattr(st.session, 'source_file', '')
+                pdf_path = getattr(st.session, 'source_pdf_path', None)
+            res = st.educast.ask_podcast(
+                course_id=str(body.get('course_id') or cid),
+                course_title=ctitle,
+                concepts=cconcepts,
+                question=str(body.get('question') or ''),
+                episode_id=body.get('episode_id') or None,
+                active_turn_id=body.get('active_turn_id') or None,
+                language=str(body.get('language') or 'en'),
+                speak_answer=bool(body.get('speak_answer', True)),
+                source_file=src_file,
+                source_pdf_path=pdf_path,
+            )
+            self._send_json(res)
             return
 
         self._send_json({'error': f'Unknown API route: {route}'}, status=404)

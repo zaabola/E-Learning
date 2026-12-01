@@ -147,6 +147,9 @@ def main():
         else:
             print(f"  [Model #9] {'Oral Explanation Verifier':<26} | {ov_stat} (lazy load) | transformers={ov.get('transformers_version')}")
             print("             Tip: Pass --verifier-url https://... or paste Notebook 2's URL live inside the Oral Verifier panel.")
+    if getattr(state, "educast", None) is not None:
+        ec = state.educast.get_status()
+        print(f"  [Model #10] {'EduCast AI Podcast':<25} | {ec.get('mode_label')} | House: EDUCAST RADIO (Willowbrook)")
     print("-" * 88)
     print("  Tip: Train custom RPG QLoRA adapter -> !python -u Models/LLM/scripts/train_persona_qlora.py")
     print("  Tip: Run Stage 4 LLM benchmark      -> !python -u Models/LLM/scripts/evaluate_stage4_llms.py")

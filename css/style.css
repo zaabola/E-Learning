@@ -1656,3 +1656,302 @@ body.touch #screen {
 .ov-badge.correct { background: #184228; color: #88ffa8; border: 1px solid #50d878; }
 .ov-badge.incorrect { background: #481a22; color: #ffa8b0; border: 1px solid #f06070; }
 .ov-badge.warn { background: #3c3014; color: #ffe080; border: 1px solid #d8a830; }
+
+/* ===== EduCast Radio AI Podcast Studio (`js/podcast_studio.js`) ===== */
+.pc-studio-card {
+  max-width: 780px;
+}
+.pc-onair-pill {
+  font-family: var(--px-font);
+  font-size: 7px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #481822;
+  color: #ff98a4;
+  border: 1px solid #a83848;
+}
+.pc-onair-pill.live {
+  background: #c82032;
+  color: #ffffff;
+  border-color: #ff7080;
+  animation: oralBlink 0.7s steps(2, start) infinite;
+}
+.pc-course-chip {
+  font-family: var(--dialog-font);
+  font-size: 14px;
+  color: #8ed8ff;
+}
+.pc-backend-badge {
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  color: #90f0a8;
+  background: #142820;
+  border: 1px solid #3c8858;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.pc-main-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 10px;
+}
+.pc-left-col, .pc-right-col {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pc-gba-bezel {
+  background: #0d121c;
+  border: 3px solid #384c6c;
+  border-radius: 7px;
+  padding: 3px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+#pc-gba-canvas {
+  width: 100%;
+  max-width: 348px;
+  aspect-ratio: 3 / 2;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  border-radius: 4px;
+  display: block;
+}
+.pc-transport-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #121a28;
+  border: 1px solid #344a68;
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.pc-ctrl-btn {
+  font-family: var(--px-font);
+  font-size: 7px;
+  padding: 4px 7px;
+  background: #223048;
+  color: #e8f2ff;
+  border: 1px solid #527098;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.pc-ctrl-btn.play {
+  background: #22543a;
+  border-color: #58d888;
+  color: #ffffff;
+}
+.pc-scrub-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.pc-scrub {
+  width: 100%;
+  accent-color: #f8c840;
+  cursor: pointer;
+}
+.pc-time-txt {
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  color: #c8daf0;
+  white-space: nowrap;
+}
+.pc-chapters-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pc-chap-pill {
+  font-family: var(--px-font);
+  font-size: 6px;
+  padding: 3px 6px;
+  background: #182232;
+  color: #a4c0e0;
+  border: 1px solid #385070;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.pc-chap-pill.active {
+  background: #2a4068;
+  color: #fff4b8;
+  border-color: #f8c840;
+}
+.pc-gen-box {
+  background: #121a28;
+  border: 1px solid #344a68;
+  border-radius: 6px;
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pc-gen-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pc-lbl {
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  color: #9bb8d8;
+}
+.pc-gen-btn {
+  margin-left: auto;
+  padding: 4px 9px;
+  font-size: 7px;
+}
+.pc-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pc-prog-step {
+  font-family: var(--dialog-font);
+  font-size: 13px;
+  color: #b8d2ee;
+  max-width: 185px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pc-tab-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pc-metrics-strip, .pc-paused-ctx {
+  background: #131c2c;
+  border: 1px solid #324868;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  color: #dbe8f8;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pc-scroll-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: #0d131d;
+  border: 1px solid #2b3c54;
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pc-turn-card {
+  background: #151f2e;
+  border-left: 3px solid #6a70d8;
+  border-radius: 5px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.pc-turn-card.student { border-left-color: #40b8d8; }
+.pc-turn-card.active {
+  background: #203048;
+  border-left-color: #f8c840;
+  box-shadow: inset 0 0 0 1px #f8c840;
+}
+.pc-turn-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  color: #f8d468;
+  margin-bottom: 2px;
+}
+.pc-turn-body {
+  font-family: var(--dialog-font);
+  font-size: 14.5px;
+  line-height: 1.24;
+  color: #edf4ff;
+}
+.pc-turn-cites {
+  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-family: var(--px-font);
+  font-size: 6px;
+  color: #90b8e0;
+}
+.pc-cite-pill {
+  background: #1b2a40;
+  border: 1px solid #446690;
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: #b8e0ff;
+}
+.pc-rag-bubble {
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-family: var(--dialog-font);
+  font-size: 14.5px;
+  line-height: 1.24;
+}
+.pc-rag-bubble.user {
+  background: #1a2a3e;
+  border-left: 3px solid #58d0ff;
+  color: #d8f4ff;
+}
+.pc-rag-bubble.host {
+  background: #1d1a32;
+  border-left: 3px solid #a878ff;
+  color: #f4eeff;
+}
+.pc-ask-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.pc-mic-btn {
+  font-family: var(--px-font);
+  font-size: 7px;
+  padding: 5px 8px;
+  background: #48202c;
+  color: #ffe8ee;
+  border: 1px solid #e06078;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.pc-mic-btn.recording {
+  background: #b81c30;
+  animation: oralBlink 0.7s steps(2, start) infinite;
+}
+.pc-ask-btn {
+  padding: 5px 9px;
+  font-size: 7px;
+}
+.pc-ep-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #151f2e;
+  border: 1px solid #304462;
+  border-radius: 5px;
+  padding: 6px 8px;
+}
+.pc-ep-title {
+  font-family: var(--px-font);
+  font-size: 7px;
+  color: #fff4c0;
+}
+.pc-ep-sub {
+  font-family: var(--dialog-font);
+  font-size: 13.5px;
+  color: #9ebce0;
+}

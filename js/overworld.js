@@ -151,6 +151,9 @@ const Overworld = (() => {
       Game.player.respawn = { map: warp.map, x: warp.x, y: warp.y };
     }
     await UI.fadeIn(280);
+    if (warp.map === 'radio_studio' && !Game.player.flags.radio_intro_done) {
+      await radioWelcomeScenario();
+    }
   }
 
   async function traverseLink(dir, targetId) {
@@ -198,6 +201,10 @@ const Overworld = (() => {
       await openOralStudio('verify', "ADA'S ORAL VERIFICATION TERMINAL: Booting Gemma 4 E4B Multimodal Explanation Verifier...");
       return;
     }
+    if (Game.player.map === 'radio_studio' && ch === 'k') {
+      await openPodcastStudio('player', "BROADCAST CONSOLE: Tuning into EDUCAST RADIO 16-Bit Podcast Studio...");
+      return;
+    }
     if (Game.player.map === 'bedroom' && ch === 'k' && ty === 4 && (tx === 6 || tx === 7)) {
       await UI.say("RETRO CONSOLE: Ready for study breaks! Use the PC desk in the top-left corner of your room (Z) to open the Oral Studio (Coach + Gemma 4 Verifier).");
       return;
@@ -230,8 +237,10 @@ const Overworld = (() => {
     sv2:       { key: 'sv2',       speaker: 'PIPA' },
     nurse1:    { key: 'nurse',     speaker: 'NURSE JOYCE' },
     clerk1:    { key: 'clerk',     speaker: 'CLERK OTTO' },
-    rocco:     { key: 'tr_rocco',  speaker: 'ROCCO' },
-    mason:     { key: 'tr_mason',  speaker: 'LEADER MASON' },
+    rocco:      { key: 'tr_rocco',   speaker: 'ROCCO' },
+    mason:      { key: 'tr_mason',   speaker: 'LEADER MASON' },
+    dj_ella:    { key: 'dj_ella',    speaker: 'HOST ELLA' },
+    cohost_leo: { key: 'cohost_leo', speaker: 'CO-HOST LEO' },
   };
 
   function getStoryGreeting(npcKey, fallbackText) {
@@ -256,6 +265,8 @@ const Overworld = (() => {
     if (npc.special === 'shop') return shopFlow();
     if (npc.special === 'prof') return profFlow();
     if (npc.special === 'parent') return parentFlow();
+    if (npc.special === 'radio_host') return radioHostFlow();
+    if (npc.special === 'radio_cohost') return radioCohostFlow();
     if (npc.trainer) return trainerFlow(npc);
     const meta = NPC_PERSONA_MAP[npc.id] || { key: 'villager', speaker: 'TOWNIE' };
     const fallbackGreet = (npc.dialog && npc.dialog[0]) || `${meta.speaker}: Lovely day for studying!`;
@@ -367,6 +378,123 @@ const Overworld = (() => {
         parts.push(`Verifier: ${summary.correct_claims || 0}/${summary.verified_claims || 0} claims OK (+${summary.verify_xp || 0} XP)`);
       }
       await UI.say(`ORAL STUDIO SESSION COMPLETE!\n${parts.join('\n')}`);
+    }
+  }
+
+  async function openPodcastStudio(initialTab = 'player', introText = '') {
+    Sfx.select();
+    if (introText) await UI.say(introText);
+    const summary = (typeof PodcastStudio !== 'undefined' && PodcastStudio.open)
+      ? await PodcastStudio.open(initialTab)
+      : null;
+    if (!summary) return;
+    const f = Game.player.flags;
+    const played = Number(summary.turns_played || 0);
+    const generated = Number(summary.episodes_generated || 0);
+    const asked = Number(summary.questions_asked || 0);
+    if (played > 0 || generated > 0 || asked > 0) {
+      f.podcast_sessions = (f.podcast_sessions || 0) + 1;
+      const notes = [];
+      if (generated > 0) notes.push(`Generated ${generated} episode(s)`);
+      if (played > 0) notes.push(`Played ${played} turn(s)`);
+      if (asked > 0) notes.push(`Asked ${asked} question(s)`);
+      await UI.say(`EDUCAST RADIO WRAP-UP!\n${notes.join(' | ')}`);
+    }
+  }
+
+  async function radioWelcomeScenario() {
+    UI.toast('EDUCAST RADIO');
+    const st = (typeof AITutor !== 'undefined' && AITutor.getStatus) ? AITutor.getStatus() : null;
+    const courseTitle = (st && st.course_title) ? st.course_title : 'Computer Vision & Neural Agents';
+    const ella = npcAt(6, 4);
+    const leo = npcAt(9, 4);
+    const canWalkOut = !!(ella && (Game.player.x !== ella.x || Game.player.y >= 7));
+
+    if (ella) {
+      ella.alert = 1;
+      Sfx.encounter();
+      await wait(550);
+      ella.alert = 0;
+      if (canWalkOut) {
+        await stepNpc(ella, 'down');
+        await stepNpc(ella, 'down');
+      }
+      ella.facing = 'down';
+    }
+    Game.player.facing = 'up';
+
+    await UI.sayLines([
+      "ELLA: Hey there, researcher! Welcome to EDUCAST RADIO — Willowbrook's live 16-bit broadcast station!",
+      "ELLA: I'm ELLA, producer & lead host. Over at the guest desk is my co-host LEO.",
+    ]);
+    if (leo) leo.facing = 'down';
+    await UI.sayLines([
+      `LEO: Yo! Our mixing console is already cued up with "${courseTitle}"!`,
+      "ELLA: Every episode builds a prerequisite Knowledge Graph DAG, writes a Socratic EN/FR/AR script, checks facts with an NLI Critic, and voices both hosts live!",
+      "ELLA: Even cooler — pause the show anytime to ask us questions by text or voice and get grounded page citations back!",
+    ]);
+
+    if (ella) {
+      if (canWalkOut && ella.y === 6) {
+        await stepNpc(ella, 'up');
+        await stepNpc(ella, 'up');
+      }
+      ella.facing = 'down';
+    }
+    if (leo) leo.facing = 'left';
+    Game.player.flags.radio_intro_done = true;
+
+    const pick = await askNpcChoice(
+      'ELLA: The ON-AIR light is warm! Ready to jump into the Broadcast Booth?',
+      ['TUNE IN / GENERATE PODCAST', 'ASK THE PODCAST (RAG)', 'EXPLORE STUDIO']
+    );
+    if (pick === 0) {
+      await openPodcastStudio('player');
+    } else if (pick === 1) {
+      await openPodcastStudio('ask');
+    } else {
+      await UI.say("ELLA: Make yourself at home! Talk to me, LEO, or the mixing desk anytime you're ready to go on air.");
+    }
+  }
+
+  async function radioHostFlow() {
+    const greet = getStoryGreeting(
+      'dj_ella',
+      'ELLA: Welcome back to EDUCAST RADIO! Ready to broadcast an AI podcast on your active course?'
+    );
+    await UI.say(greet);
+    const pick = await askNpcChoice(
+      'ELLA: What would you like to do on the airwaves?',
+      ['BROADCAST BOOTH', 'ASK THE PODCAST', 'REPLAY STUDIO INTRO', 'BYE']
+    );
+    if (pick === 0) {
+      await openPodcastStudio('player');
+    } else if (pick === 1) {
+      await openPodcastStudio('ask');
+    } else if (pick === 2) {
+      Game.player.flags.radio_intro_done = false;
+      await radioWelcomeScenario();
+    } else {
+      await UI.say("ELLA: Stay curious — we're always broadcasting live from Willowbrook!");
+    }
+  }
+
+  async function radioCohostFlow() {
+    const greet = getStoryGreeting(
+      'cohost_leo',
+      "LEO: Wait — so why do prerequisites go in topological order? Oh!! Now it clicks! Want to test us?"
+    );
+    await UI.say(greet);
+    const pick = await askNpcChoice(
+      'LEO: Jump straight into Ask-the-Podcast Q&A or chat with me?',
+      ['ASK THE PODCAST (RAG)', 'CHAT WITH LEO', 'BYE']
+    );
+    if (pick === 0) {
+      await openPodcastStudio('ask');
+    } else if (pick === 1 && UI.npcChatModal) {
+      await UI.npcChatModal({ npcKey: 'cohost_leo', speaker: 'CO-HOST LEO', greeting: greet });
+    } else {
+      await UI.say("LEO: Catch you on the next live episode!");
     }
   }
 
@@ -656,6 +784,188 @@ const Overworld = (() => {
   }
 
   // ---------------- drawing ----------------
+  const PIX_FONT_3X5 = {
+    R: ['110', '101', '110', '101', '101'],
+    A: ['010', '101', '111', '101', '101'],
+    D: ['110', '101', '101', '101', '110'],
+    I: ['111', '010', '010', '010', '111'],
+    O: ['111', '101', '101', '101', '111'],
+    N: ['101', '111', '111', '111', '101'],
+    ' ': ['000', '000', '000', '000', '000'],
+  };
+
+  function drawPixelText3x5(ctx, str, x0, y0, color, px = 1) {
+    ctx.fillStyle = color;
+    let cx = x0;
+    for (const ch of str) {
+      const g = PIX_FONT_3X5[ch] || PIX_FONT_3X5[' '];
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 3; c++) {
+          if (g[r][c] === '1') ctx.fillRect(cx + c * px, y0 + r * px, px, px);
+        }
+      }
+      cx += 4 * px;
+    }
+  }
+
+  function drawRadioHouseExterior(ctx, camX, camY) {
+    const snap = v => Math.round(v * 2) / 2;
+    const gx = snap(4.6 * TILE - camX);
+    const gy = snap(10.5 * TILE - camY);
+    // Cover baked fence/flower garden patch on hometown.png under (5..9, 10..13)
+    ctx.fillStyle = '#bdeed5';
+    ctx.fillRect(gx, gy, 88, 56);
+    ctx.fillStyle = '#a0dab8';
+    ctx.fillRect(gx + 6, gy + 50, 76, 4);
+
+    const bx = snap(5 * TILE - camX);
+    const by = snap(10 * TILE - camY);
+    const pulse = Math.floor(performance.now() / 420) % 2 === 0;
+
+    // Broadcast antenna mast + pulsing radio wave arcs (top-right roof corner)
+    ctx.fillStyle = '#203048';
+    ctx.fillRect(bx + 68, by - 9, 2, 13);
+    ctx.fillStyle = '#8aa8cc';
+    ctx.fillRect(bx + 65, by - 5, 8, 1);
+    ctx.fillStyle = pulse ? '#ff3848' : '#8a1c28';
+    ctx.fillRect(bx + 67, by - 11, 4, 3);
+    ctx.fillStyle = pulse ? '#ffd0d8' : '#d05868';
+    ctx.fillRect(bx + 68, by - 10, 2, 1);
+    ctx.fillStyle = pulse ? '#58e8ff' : '#3098c0';
+    ctx.fillRect(bx + 62, by - 10, 1, 3);
+    ctx.fillRect(bx + 60, by - 11, 1, 5);
+    ctx.fillRect(bx + 75, by - 10, 1, 3);
+    ctx.fillRect(bx + 77, by - 11, 1, 5);
+
+    // Pitched indigo-teal broadcast roof + amber fascia
+    ctx.fillStyle = '#101d32';
+    ctx.fillRect(bx - 1, by + 2, 82, 28);
+    ctx.fillStyle = '#234470';
+    ctx.fillRect(bx, by + 3, 80, 25);
+    ctx.fillStyle = '#335d94';
+    ctx.fillRect(bx + 2, by + 4, 76, 8);
+    for (let sx = 6; sx < 76; sx += 8) {
+      ctx.fillStyle = '#1b3559';
+      ctx.fillRect(bx + sx, by + 4, 1, 22);
+    }
+    ctx.fillStyle = '#f0a830';
+    ctx.fillRect(bx - 1, by + 27, 82, 3);
+
+    // Rooftop "RADIO" marquee board (centered cleanly)
+    ctx.fillStyle = '#101828';
+    ctx.fillRect(bx + 17, by + 7, 46, 16);
+    ctx.fillStyle = '#f8c840';
+    ctx.fillRect(bx + 18, by + 8, 44, 14);
+    ctx.fillStyle = '#18243c';
+    ctx.fillRect(bx + 19, by + 9, 42, 12);
+    drawPixelText3x5(ctx, 'RADIO', bx + 21, by + 10, pulse ? '#fff4b0' : '#f8d060', 2);
+
+    // Studio walls & stone plinth
+    ctx.fillStyle = '#182234';
+    ctx.fillRect(bx + 1, by + 30, 78, 34);
+    ctx.fillStyle = '#e8eef8';
+    ctx.fillRect(bx + 2, by + 30, 76, 28);
+    ctx.fillStyle = '#c8d6ea';
+    for (let wy = by + 35; wy < by + 57; wy += 6) {
+      ctx.fillRect(bx + 2, wy, 76, 1);
+    }
+    ctx.fillStyle = '#6e82a2';
+    ctx.fillRect(bx + 2, by + 58, 76, 5);
+
+    // Glowing studio windows (left & right)
+    for (const wx of [bx + 7, bx + 53]) {
+      ctx.fillStyle = '#1c2a42';
+      ctx.fillRect(wx, by + 36, 19, 13);
+      ctx.fillStyle = pulse ? '#78e4ff' : '#58c4e8';
+      ctx.fillRect(wx + 2, by + 38, 7, 9);
+      ctx.fillStyle = '#b8f4ff';
+      ctx.fillRect(wx + 3, by + 39, 3, 3);
+      ctx.fillStyle = pulse ? '#ffe088' : '#e8be60';
+      ctx.fillRect(wx + 10, by + 38, 7, 9);
+      ctx.fillStyle = '#fff4c8';
+      ctx.fillRect(wx + 11, by + 39, 3, 3);
+    }
+
+    // Center entrance door on tile (7, 13) -> bx + 32..48
+    ctx.fillStyle = '#1a2030';
+    ctx.fillRect(bx + 32, by + 44, 16, 20);
+    ctx.fillStyle = '#a85828';
+    ctx.fillRect(bx + 34, by + 46, 12, 18);
+    ctx.fillStyle = '#cc7638';
+    ctx.fillRect(bx + 35, by + 47, 10, 16);
+    ctx.fillStyle = '#68d8ff';
+    ctx.fillRect(bx + 36, by + 49, 8, 5);
+    ctx.fillStyle = '#f8d048';
+    ctx.fillRect(bx + 43, by + 56, 2, 2);
+
+    // Distinct blue/amber "RADIO" signpost emblem on (5, 14)
+    const sgx = snap(5 * TILE - camX);
+    const sgy = snap(14 * TILE - camY);
+    ctx.fillStyle = '#503418';
+    ctx.fillRect(sgx + 7, sgy + 10, 2, 5);
+    ctx.fillStyle = '#162848';
+    ctx.fillRect(sgx + 1, sgy + 2, 14, 9);
+    ctx.fillStyle = '#f8c840';
+    ctx.fillRect(sgx + 2, sgy + 3, 12, 7);
+    ctx.fillStyle = '#204078';
+    ctx.fillRect(sgx + 3, sgy + 4, 10, 5);
+    ctx.fillStyle = pulse ? '#fff4b0' : '#78e8ff';
+    ctx.fillRect(sgx + 4, sgy + 6, 8, 1);
+  }
+
+  function drawRadioStudioInterior(ctx, camX, camY) {
+    const snap = v => Math.round(v * 2) / 2;
+    const pulse = Math.floor(performance.now() / 420) % 2 === 0;
+    const eqTick = Math.floor(performance.now() / 160);
+
+    // Broadcast carpet runner covering center floor tiles (5..7, 4..7)
+    const cx = snap(5 * TILE - camX);
+    const cy = snap(4 * TILE - camY);
+    ctx.fillStyle = '#682038';
+    ctx.fillRect(cx - 2, cy, 52, 58);
+    ctx.fillStyle = '#882c48';
+    ctx.fillRect(cx, cy + 2, 48, 54);
+    ctx.fillStyle = '#d8a438';
+    ctx.fillRect(cx + 2, cy + 4, 44, 1);
+    ctx.fillRect(cx + 2, cy + 53, 44, 1);
+
+    // Glowing "ON AIR" studio sign on back wall centered at (5..7, 0)
+    const ax = snap(5 * TILE + 8 - camX);
+    const ay = snap(0 * TILE + 3 - camY);
+    ctx.fillStyle = '#101420';
+    ctx.fillRect(ax, ay, 32, 10);
+    ctx.fillStyle = pulse ? '#e82838' : '#7c1824';
+    ctx.fillRect(ax + 1, ay + 1, 30, 8);
+    drawPixelText3x5(ctx, 'ON AIR', ax + 4, ay + 2, '#fff8f0', 1);
+
+    // Animated VU mixer equalizer screens along back counter (x=4..8, y=1)
+    const eqColors = ['#58f098', '#58e0ff', '#f8d048', '#ff7088', '#58f098'];
+    for (let i = 0; i < 5; i++) {
+      const mx = snap((4 + i) * TILE + 2 - camX);
+      const my = snap(1 * TILE + 2 - camY);
+      ctx.fillStyle = '#141e2e';
+      ctx.fillRect(mx, my, 12, 9);
+      for (let b = 0; b < 3; b++) {
+        const bh = 2 + ((eqTick + i * 2 + b * 3) % 5);
+        ctx.fillStyle = eqColors[(i + b) % eqColors.length];
+        ctx.fillRect(mx + 2 + b * 3, my + 8 - bh, 2, bh);
+      }
+    }
+
+    // Twin desktop studio microphones on front broadcast counter (x=5, y=3) & (x=7, y=3)
+    for (const tx of [5, 7]) {
+      const mx = snap(tx * TILE + 6 - camX);
+      const my = snap(3 * TILE - 3 - camY);
+      ctx.fillStyle = '#202838';
+      ctx.fillRect(mx, my + 6, 4, 2);
+      ctx.fillRect(mx + 1, my + 3, 2, 3);
+      ctx.fillStyle = '#d8e4f4';
+      ctx.fillRect(mx + 1, my, 2, 3);
+      ctx.fillStyle = '#40d8ff';
+      ctx.fillRect(mx + 1, my + 1, 2, 1);
+    }
+  }
+
   function playerRenderPos() {
     const p = Game.player;
     let px = p.x * TILE, py = p.y * TILE;
@@ -743,6 +1053,8 @@ const Overworld = (() => {
       }
       GameAssets.drawDecals(ctx, mapId, camX, camY);
     }
+    if (mapId === 'hometown') drawRadioHouseExterior(ctx, camX, camY);
+    if (mapId === 'radio_studio') drawRadioStudioInterior(ctx, camX, camY);
 
     // entities sorted by y so lower ones draw in front
     const ents = [];

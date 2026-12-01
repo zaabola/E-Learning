@@ -191,7 +191,7 @@ const GameAssets = {
   battleArenaKey(mapId) {
     const m = mapId || ((typeof Game !== 'undefined' && Game.player) ? Game.player.map : null);
     if (m === 'gym') return 'gym';
-    if (m === 'lab' || m === 'bedroom' || m === 'house' || m === 'rexhouse' || m === 'healstone' || m === 'shop1') {
+    if (m === 'lab' || m === 'bedroom' || m === 'house' || m === 'rexhouse' || m === 'radio_studio' || m === 'healstone' || m === 'shop1') {
       return 'lab';
     }
     return 'grass';

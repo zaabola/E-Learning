@@ -1,0 +1,421 @@
+# Study assistant configuration.
+# Model IDs, limits and thresholds live here, never in code.
+# Before changing a model ID, check it on build.nvidia.com and note its real rate limit.
+
+paths:
+  data_dir: data            # relative to the repo root; override with ASSISTANT_DATA_DIR
+
+nvidia:
+  base_url: https://integrate.api.nvidia.com/v1     # OpenAI-compatible (chat, embeddings)
+  ai_base_url: https://ai.api.nvidia.com/v1         # NIM-specific endpoints (rerank, OCR, ...)
+  grpc_server: grpc.nvcf.nvidia.com:443             # Riva speech (phases 4, 6)
+  timeout_s: 120               # HTTP client; a role's own timeout_s / max_attempts (models:) come first
+
+limits:
+  background_share: 0.8      # share of each model's rpm the worker may use; the UI gets the rest
+  global_rpm: 32             # 2 erreurs 429 vues à 36 le 2026-11-16 (rattrapées par les retries)
+  ui_share_idle: 1.0         # P1-T22: share of the UI process when no ingestion runs (whole budget); during an
+                             # ingestion (ingest_file job running, fresh heartbeat) it is 1 - background_share
+  ingest_check_s: 5          # the UI re-checks "ingestion running?" at most this often (both may overshoot ≤ 5 s)
+
+models:
+  # Testé le 2026-11-16 : seuls les modèles Nemotron répondent avec notre clé
+  # (Llama, Qwen, Mistral, DeepSeek -> 410/404 ; gemma, gpt-oss -> timeout).
+  chat:
+    id: nvidia/nemotron-3.5-lightning-30b-a3b
+    fallbacks: [nvidia/nemotron-3.5-super-vl-120b-a12b, nvidia/nemotron-3-nano-omni-30b-a3b-reasoning]
+    rpm: 35
+    max_in_flight: 6
+    max_tokens: 4096
+    temperature: 0.2
+    timeout_s: 30            # 2026-11-30: Lightning stopped answering for minutes (0 token in 103 s). Each attempt:
+                             # the whole answer (course chapter) or the FIRST token (streamed chat) within 30 s...
+    max_attempts: 2          # ...2 attempts, then the fallback (Super VL). Before: 120 s x 5 attempts, ~10 min
+    # Raisonnement activé par défaut ; on le coupe via chat_template_kwargs.
+    extra:
+      chat_template_kwargs:
+        enable_thinking: false
+  fast:
+    id: nvidia/nemotron-3.5-lightning-30b-a3b
+    fallbacks: [nvidia/nemotron-3.5-bolt-e4b]
+    rpm: 35
+    max_in_flight: 8
+    max_tokens: 4096
+    timeout_s: 30            # same as chat (2026-11-30): the chat's question rewrite and the OCR clean-up
+    max_attempts: 2
+    temperature: 0.1
+    extra:
+      chat_template_kwargs:
+        enable_thinking: false
+  judge:                     # P1-T31: judges answers written by Lightning (chat). NO fallback: a judge must never be
+    id: nvidia/nemotron-3.5-super-vl-120b-a12b   # the model that wrote the answer; failure = "échec du juge"
+    rpm: 30
+    max_in_flight: 4
+    max_tokens: 1024
+    temperature: 0
+    timeout_s: 60
+    max_attempts: 2
+    extra:
+      chat_template_kwargs:
+        enable_thinking: false
+  judge_alt:                 # P1-T31: judges answers written by Super VL (chat with figures, revision sheet chapters)
+    id: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
+    rpm: 30
+    max_in_flight: 4
+    max_tokens: 1024
+    temperature: 0
+    timeout_s: 60
+    max_attempts: 2
+    extra:
+      chat_template_kwargs:
+        enable_thinking: false
+  embed:
+    id: nvidia/nemotron-3.5-embed-1b
+    # No fallbacks: vectors from different embedding models can't share one collection.
+    rpm: 35
+    max_in_flight: 4
+    batch_size: 8            # testé le 2026-11-16 : 32 -> HTTP 500, 16 OK mais ~1 s/texte ; 8 = marge
+    extra:
+      input_type: true       # NVIDIA retrieval embedders need input_type=passage|query
+  rerank:
+    id: nvidia/nemotron-3.5-rerank-8b
+    endpoint: retrieval/nvidia/nemotron-3.5-rerank-8b/reranking
+    rpm: 35
+    max_in_flight: 4
+  vision:
+    # Testé le 2026-11-16 (décision 001) : les deux modèles transcrivent accents, flèches et formules.
+    id: nvidia/nemotron-3.5-super-vl-120b-a12b
+    fallbacks: [nvidia/nemotron-3-nano-omni-30b-a3b-reasoning]
+    rpm: 30
+    max_in_flight: 4
+    max_tokens: 4096         # guide: 2048; a dense handwritten page in Markdown can exceed it (measured in P1-T09)
+    temperature: 0           # faithful transcription (P3-T04 rules)
+    extra:
+      chat_template_kwargs:
+        enable_thinking: false
+  # vision_check (deuxième lecture Nano Omni, décision 006) : retiré le 2026-11-28 (décision 007).
+  # Super VL est le seul lecteur ; Nano Omni ne sert plus que de fallback de `vision`.
+  ocr:
+    # Testé le 2026-11-16 (décision 001) : v2 et v1 répondent ; nemoretriever-ocr-v1 est retiré (410).
+    id: nvidia/nemotron-ocr-v2
+    fallbacks: [nvidia/nemotron-ocr-v1]
+    endpoint: cv/nvidia/nemotron-ocr-v2
+    fallback_endpoints:
+      nvidia/nemotron-ocr-v1: cv/nvidia/nemotron-ocr-v1
+    rpm: 30
+    max_in_flight: 4
+
+vision:
+  max_images_per_call: 12    # mesuré le 2026-11-22 (vision_max_images.py) : super-vl accepte 13, nano-omni 12 ;
+                             # au-delà, HTTP 422 « content safety screening ». Limite par nombre d'images,
+                             # pas par taille : 12 pages pleine taille (2 Mo, ~9 700 tokens) passent sur les deux.
+
+ocr:
+  same_line_tolerance: 0.5   # two detections are on the same row if their vertical centres differ by less than this × median height
+  local_text_score: 0.5      # RapidOCR: lines recognised with a lower score are dropped
+
+images:                      # encoding of images sent inline to APIs (P1-T07)
+  max_inline_bytes: 180000   # whole data URL (prefix + base64); several NVIDIA CV endpoints limit ~180 KB
+  max_side_px: 2048          # longest side after resizing
+  jpeg_qualities: [90, 80, 70, 60, 50]   # tried in order when PNG is too big
+  downscale_factor: 0.8      # shrink factor when no format fits at the current size
+  min_side_px: 256           # give up (error) instead of shrinking the longest side below this
+
+pdf:                         # P1-T11 (pypdfium2; pdfplumber only in the legacy mode, decisions 004 and 007)
+  # models (decision 007): every page is rendered by pypdfium2 and read like a scanned page (P1-T16): Super VL
+  # for the text, OCR v2 for the positions, Tesseract + SigLIP 2 for the zones. pdfplumber is never loaded.
+  # text_layer: legacy route of decision 004 (pdfplumber text layer, P1-T13 vector figures, P1-T14, P1-T15),
+  # kept disabled for comparison (P2-T03).
+  extraction_mode: models
+  render_dpi_preview: 100
+  min_image_px: 64             # an image smaller than this on either side (pixels) is ignored
+  min_image_page_ratio: 0.03   # images smaller than 3% of the page area are ignored
+  render_dpi_ocr: 200          # page / zone rendering for OCR, layout and vision
+  figure_crop_dpi: 300         # models mode: each layout "figure" zone is re-rendered from the PDF at this dpi for
+                               # describe_figure (decision 007; at 300 dpi the labels of the course diagrams are sharp)
+  ocr_text_min_chars: 15       # P1-T15: an image whose OCR text is shorter is a picture (describe_figure only)
+  # --- P1-T13 page classes. The vector-figure and COMPLEX values are calibrated on ONE course only
+  # (data/samples/cours_modeles_du_monde.pdf, 13 pages, 2026-11-23); re-check them on other PDFs in P2-T03.
+  min_text_chars: 50           # fewer non-blank text-layer characters → SCANNED
+  max_garbage_ratio: 0.2       # more unreadable glyphs (U+FFFD, private use, (cid:N)) → SCANNED
+  scanned_image_coverage: 0.7  # one significant image covering ≥ 70 % of the page → SCANNED
+  complex_min_tables: 2        # ≥ 2 tables → COMPLEX (the course has at most 1 per page)
+  complex_min_drawings: 150    # lines + rects + curves (pdfplumber count, table borders included). Was 400
+                               # for PyMuPDF; the course has 1-37 per page, diagram pages 33-37 → ~4× margin
+  # Vector figures, step WHERE (code): drawings outside tables grouped into candidate zones.
+  vector_group_gap_pt: 16      # drawings closer than this are one zone. The p. 4 diagram's bottom row is 14 pt
+                               # below the rest (stays one zone); framed boxes are ≥ 40 pt from other drawings
+  vector_figure_min_area_ratio: 0.03   # smaller zones are ignored: header rule 0.000; framed boxes 0.042-0.054
+                               # stay candidates (rejected by their signals); diagrams 0.109-0.163
+  vector_box_min_pt: 15        # a "box" has both sides ≥ this; arrowheads are 5 pt, diagram boxes ≥ 38 pt
+  vector_border_tol_pt: 1.5    # a segment within this of a box edge is the box's frame, not a connector
+  vector_min_connector_pt: 5   # shorter segments are not connectors
+  boxed_text_min_text_ratio: 0.15   # no connector + text ≥ 15 % of the zone → framed text box, not a figure
+                               # (framed boxes 0.17-0.31, diagrams 0.09-0.11)
+  vector_figure_min_boxes: 2   # clear figure: ≥ 2 boxes...
+  vector_figure_min_connectors: 1   # ...and ≥ 1 connector (diagrams: 6-8 boxes, 6-7 connectors; boxes: 1 and 0)
+  vector_crop_margin_pt: 6     # margin around a figure zone when it is rendered (CLIP input, crop for P1-T15)
+  # P1-T16 vision / OCR check (COMPLEX: against the text layer). Since decision 007 it is shown in the dev UI
+  # debug only: no IR warning (one reader, no comparison ⚠). To calibrate (P2-T03).
+  vision_ocr_extra_ratio: 0.3  # share of vision words absent from the OCR above which the check flags "invented?"
+  vision_ocr_missing_ratio: 0.3   # share of OCR words absent from the vision above which it flags "forgotten?"
+  repeated_image_page_ratio: 0.5   # an image on ≥ 50% of the pages is a logo / banner → ignored...
+  repeated_image_min_pages: 2      # ...but only if it appears on at least this many pages
+
+layout:                      # P1-T28: local layout, Tesseract + CLIP (decisions 003 and 005). No API call.
+  enabled: true              # on since 2026-11-23 (P1-T15, decision 003: SigLIP 2 is part of the method).
+                             # off = original behaviour of P1-T13 / P1-T15 / P1-T16 (no Tesseract, no CLIP)
+  # Tesseract: photos and scanned pages only (≈ 2.6 s/page); OSD (orientation) for photos only.
+  # Digital PDF pages: figure zones come from the pdfplumber drawings (P1-T13), and CLIP classifies those crops.
+  tesseract_cmd: "C:/Program Files/Tesseract-OCR/tesseract.exe"
+  tesseract_lang: fra+eng
+  tesseract_psm: 3           # fully automatic page segmentation
+  tesseract_timeout_s: 120
+  osd_min_confidence: 2.0    # below this OSD orientation confidence, the image is not rotated (warning)
+  min_word_conf: 60          # Tesseract word confidence (0-100) for a line to count as reliable
+  contained_ratio: 0.8       # a text block whose area is ≥ this share inside a graphic region joins that region
+  graphic_merge_gap_ratio: 0.015   # graphic regions closer than this × image height are merged into one zone
+  min_zone_area_ratio: 0.001 # zones smaller than this share of the image are dropped
+  max_graphic_page_ratio: 0.9      # a graphic region covering more of the image is a page frame: ignored
+  crop_padding_px: 8         # margin around a zone when it is cut out (CLIP input and saved crops)
+  crop_kinds: [figure, formule, tableau]   # zones saved as PNG crops (Block.image_path)
+  handwriting_min_lines: 2   # a "manuscrit" zone with fewer reliable Tesseract lines takes the OCR v2 lines
+  # CLIP: SigLIP 2 ViT-B/16, multilingual (decision 005). 375 M params, 1.5 GB in the Hugging Face cache.
+  clip_model: ViT-B-16-SigLIP2
+  clip_pretrained: webli
+  clip_cache_dir: null       # null = Hugging Face default (%USERPROFILE%/.cache/huggingface/hub)
+  clip_threads: 4            # torch CPU threads per process (several pool processes share the cores)
+  clip_batch_size: 8
+  clip_logit_scale: 100.0    # class scores = softmax(scale × cosine similarity)
+  clip_min_score: 0.25       # best class score below this → "texte" (score kept); to calibrate in P2-T03
+  clip_verify_threshold: null      # figure ↔ caption similarity; null until calibrated (P2-T03)
+  zone_labels:               # class → short English prompt (more reliable than French for classification)
+    texte: "a few lines of printed text"
+    manuscrit: "handwritten notes"
+    figure: "a diagram with boxes and arrows"
+    formule: "a mathematical formula"
+    tableau: "a table with rows and columns"
+    encadre: "a framed box containing a short paragraph of text"
+
+text_layer:                  # P1-T14: blocks from the PDF text layer (pdfplumber), TEXT and MIXED pages
+  heading_size_ratio: 1.15     # heading if the line size ≥ this × body size (body = most frequent size in the
+                               # whole document, tables and figure zones excluded; 10.5 pt on the course)
+  heading_bold_max_chars: 100  # ...or a single short line entirely in bold
+  heading_max_level: 6
+  size_round_pt: 0.5           # sizes are rounded to this step (body size, heading levels)
+  size_tolerance_pt: 0.5       # two lines of one paragraph differ by at most this
+  same_row_ratio: 0.5          # words are on one row if their vertical middles differ by ≤ this × size
+  column_gap_em: 2.0           # a horizontal gap > this × size splits a row: a line never mixes two columns
+  word_space_em: 0.15          # a gap > this × size between two words is a space (else glued: "mot**.**")
+  paragraph_gap_ratio: 0.8     # a gap between lines > this × size starts a new paragraph (course: 0.43 inside
+                               # a paragraph, 1.4 between a box title and its text)
+  indent_em: 1.0               # a line indented more than this × size starts a new paragraph
+  short_line_ratio: 0.8        # a line ending with . ! ? : and shorter than this × paragraph width ends it
+  formula_min_symbol_ratio: 0.2   # a line with this share of math symbols / Greek letters is a formula...
+  formula_min_symbols: 2       # ...and at least this many of them
+  script_size_ratio: 0.85      # a smaller word (≤ this × line size) overlapping a line is a sub/superscript: z_t, x^2
+                               # (course: 8.5 pt subscripts on 10.5 pt lines = 0.81)
+  list_item_gap_ratio: 1.2     # two list items stay one list up to this gap × size (course: 0.99)
+
+pdf_images:                  # P1-T15: significant images and vector figures of MIXED pages
+  context_max_chars: 1500      # page text (P1-T14 blocks) given to describe_figure as context
+  labels_max_chars: 2000       # exact labels of a figure (text layer or OCR lines) given to the prompt
+  chart_max_chars_per_mpx: 120 # OCR text shorter than this per megapixel: a chart / diagram → also describe it
+  chart_short_line_ratio: 0.6  # ...or at least this share of OCR lines are short labels / numbers
+  chart_short_line_chars: 12   # a "short" OCR line has at most this many characters
+  chart_min_lines: 3           # the short-line rule needs at least this many OCR lines
+  clip_verify_caption_chars: 200   # SigLIP 2 compares the image with the start of the description (64 tokens max)
+
+ocr_cleanup:                 # guarded OCR cleanup (core/ingestion/cleanup.py; P1-T15, then P3-T05, audio)
+  below_confidence: 0.85     # run the `fast` LLM pass only when the mean OCR confidence is below this
+  min_ratio: 85              # keep the cleaned text only if rapidfuzz ratio(fold(raw), fold(cleaned)) ≥ this (0-100)
+  max_length_change: 0.15    # ...and its length changed by at most this share
+
+scanned:                     # P1-T16: SCANNED and COMPLEX pages (vision + OCR v2 / text layer), decision 006
+  max_tokens_cap: 8192         # truncated reply: retry once with max_tokens doubled, up to this cap...
+  split_overlap_ratio: 0.08    # ...then cut the page in two halves overlapping by this share of its height
+  split_dedup_min_ratio: 90    # a first line of the bottom half this close (rapidfuzz 0-100) to one of the last
+  split_dedup_max_lines: 6     # lines of the top half is a duplicate of the overlap and dropped
+  check_min_words: 15          # fewer distinct words on either side: no vision / OCR check (too little to compare)
+  bbox_line_min_share: 0.6     # an OCR line goes to the block that contains this share of its words
+  bbox_max_gap_ratio: 2.0      # a line joins a block that already has lines only within this × line height of them
+  bbox_fuzzy: true             # garbled OCR lines (handwriting) are placed by fuzzy match on every page (decision 007:
+                               # no handwriting detection any more); only lines ≥ bbox_fuzzy_min_chars, so no footer
+  bbox_fuzzy_min: 65           # garbled line (handwriting): best rapidfuzz partial_ratio vs a block must be ≥ this...
+  bbox_fuzzy_margin: 10        # ...and ahead of the second-best block by this (notes_manuscrites.pdf: 8 lines of 14 placed,
+                               # all right; the others score < 65 or are too short)
+  bbox_fuzzy_min_chars: 10     # shorter garbled lines are not placed
+  ocr_paragraph_gap_ratio: 1.0 # vision failed: OCR rows further apart than this × line height start a new paragraph
+  ocr_fallback_min_conf: 0.75  # vision failed (Super VL and its Nano Omni fallback): the OCR text is used only if its
+                               # mean confidence is ≥ this; below (handwriting: 0.62 on notes_manuscrites.pdf,
+                               # printed: 0.90 on cours.pdf p. 4) the page gets no block and a ⚠ "à relancer"
+  # Handwriting detection (signals a/b/c) and the Nano Omni second reading: removed (decision 007).
+  # Figure zones (decision 007): Super VL describes the crop rendered at pdf.figure_crop_dpi (prompt describe-v3,
+  # it reads the labels itself: no OCR labels); that block replaces the transcription's "> **Figure :**" block.
+
+merge:                       # P1-T17 (light version, decision 008): blocks of all pages → one document
+  edge_blocks: 2               # the first / last N blocks of a page are its "edge" (headers, footers). Position in
+                               # the page only: the P1-T16 bboxes are not reliable enough (note in P1-T16)
+  header_footer_min_pages: 2   # an edge block whose text (folded, digits → #) repeats on ≥ this many pages is removed.
+                               # No % of pages: Super VL transcribes a footer on some pages only (4/13 with v3)
+  header_footer_max_chars: 120 # longer edge blocks are never treated as headers / footers
+  sentence_end_chars: ".:!?…;" # a paragraph ending with one of these is not continued on the next page
+  heading_keywords: [chapitre, chapter, partie, part, td, tp, annexe, appendix, module, lecon, seance, theme]
+                               # a heading starting with one of these words (folded) followed by a number ("Chapitre 2",
+                               # "TD n°3", "Partie II", "Annexe A"; not "Module de cout") is a chapter (level 2); "2." and
+                               # "5 (suite)." too; "2.1" is a sub-part (level 3, one more per dot). Super VL does not
+                               # keep regular levels across pages (cours.pdf: Chapitre 1 = ##, Chapitre 2 = #)
+  important_markers: [a retenir, retenir, a savoir, definition, point cle, essentiel]
+                               # decision 009: a block starting with one of these (folded: "**À retenir** :") is important,
+                               # and so is the section under a heading that is one of them. Not "attention" / "important":
+                               # too many false positives
+
+chunking:                    # P1-T18 (decision 009): merged blocks → chunks (core/indexing/chunker.py)
+  target_tokens: 600           # a chunk is closed once it reaches this before a new content block...
+  max_tokens: 800              # ...and never grows past this (except one atomic block alone)
+  overlap_ratio: 0.15          # a size split (same section only) starts with the last sentences of the previous
+                               # paragraph, up to this × target_tokens
+  chars_per_token: 3.5         # approx_tokens = characters / this (French runs a bit longer than English)
+  section_break_max_level: 2   # a heading of this level or higher (2 = chapter after the merge) starts a new chunk
+  atomic_types: [table, formula, list, figure_description]   # never split; too big → its own chunk (no row split)
+
+cpu_pool:
+  max_workers: 4               # processes for CPU work (PDF analysis, rendering); spawn mode
+
+upload:
+  max_file_mb: 100
+  allowed_kinds: [pdf, text, markdown]              # grows in phases 3-4
+  max_control_ratio: 0.05    # decoded text with more control characters than this is treated as binary
+
+language:
+  min_letters: 20            # fewer letters than this → "unknown"
+  min_confidence: 0.6        # best lingua confidence below this → "unknown"
+  document_majority: 0.8     # share of text (by length) in one language to call the document that language
+
+text:
+  heading_max_chars: 80      # plain text: a heading line is shorter than this
+  heading_colon_max_words: 4 # plain text: "Définition :" is a heading, "Les étapes sont les suivantes :" is not
+
+qdrant:
+  url: http://localhost:6333   # override with QDRANT_URL (docker compose sets http://qdrant:6333); ":memory:" = in-process
+                               # index (tests, dev UI test mode: nothing is kept)
+  collection: chunks
+
+ingest:                      # P1-T20 (decision 009): job ingest_file, models mode (core/ingestion/jobs.py)
+  max_pages: 300               # a longer PDF is refused (cost guard; upload.max_file_mb also applies)
+  max_concurrent_pages: 4      # pages read at the same time in one job (each: layout, Super VL, OCR v2, figures)
+  max_concurrent_layouts: 2    # local layouts (Tesseract + SigLIP 2) at the same time in the whole worker process.
+                               # Measured 2026-11-29, cours_modeles_du_monde.pdf (13 pages, API cached, SigLIP loaded):
+                               # 1 → 59.1 s (layout 4.1 s/page); 2 → 37.7 s (5.4 s/page); 3 → 37.6 s (7.4 s/page:
+                               # the layouts slow each other down, no gain)
+  reindex_every_pages: 3       # index wave (merge + chunk + replace_doc, status partial) every N pages read...
+  reindex_every_s: 30          # ...or when this many seconds passed since the last wave (checked when a page ends)
+
+pipeline_versions:           # written into DocumentIR.pipeline_version (decision 009)
+  text: "1"
+  pdf_models: "1"
+  chunker: "1"
+
+chat:                        # P1-T22 (decision 009): grounded chat engine (core/chat/engine.py)
+  send_figures: auto           # auto: figure crops sent (role vision) only if the question names a figure
+                               # (figure_keywords) or the 1st passage has a figure; always | never (to compare).
+                               # An image adds ~3.5 s before the first token (measured 2026-11-29: 4.0 s vs 0.3-0.5 s)
+  max_images: 3                # crops sent with the passages, in source order
+  figure_keywords: [schema, figure, diagramme, fleche, graphique, dessin, illustration, courbe, image]
+  snippet_chars: 200           # citation snippet: first characters of the chunk text
+  default_language: fr         # answer language when the question is too short to detect it
+  history_turns: 3             # memory: last exchanges of the session used to rewrite the question (role fast) and
+                               # given to the answer as context (never as sources). The 1st question is not rewritten
+  history_answer_chars: 600    # each past answer is cut to this (citation numbers and notes removed)
+  rewrite_max_chars: 300       # a longer (or empty, or failed) rewrite is ignored: the original question is used
+  # Citation check (2026-11-30, no API call): share of a cited sentence's words (BM25 tokens) found in the source.
+  citation_min_support: 0.5    # the cited sources cover less than this → the citation is suspect...
+  citation_fix_support: 0.7    # ...and is replaced by another source covering at least this (citations_fixed);
+                               # if none does, it is only listed (citations_unsupported)
+  citation_min_words: 3        # shorter sentences ("ZEBRA-42 [1].") are not checked
+  citation_fix_margin: 0.3     # also suspect: the cited source < fix_support while another covers ≥ fix_support and
+                               # this much more (p. 13 covered 0.50 of a sentence only on p. 5, which covered 1.00)
+
+retrieval:                   # P1-T21 (decision 009): hybrid search, then rerank (core/chat/retriever.py)
+  top_k: 30                    # candidates of the hybrid search (dense + BM25, RRF)
+  rerank_top_n: 8              # kept after the rerank (Nemotron Rerank 8B, on chunk.text)
+  rerank_timeout_s: 8          # slower rerank → fusion order kept, with a note (the endpoint took 7-27 s on
+                               # 2026-11-29, 0.35-3 s usually); null = no limit
+  not_found_threshold: -3.0    # P1-T22 (2026-11-29, before Phase 2): best passage's rerank score below this → "not
+                               # found" without any LLM call (with a history, Lightning answered an off-topic question
+                               # from its own knowledge with a fake citation). Measured: 7 real questions −1.38 to
+                               # −2.29, off-topic −3.39 / −3.45. Few examples: recalibrate in Phase 2. null = off
+
+indexing:                    # P1-T19 (decision 009): Qdrant hybrid store, dense + our own BM25 (core/indexing/)
+  upsert_batch: 64             # points per Qdrant upsert
+  prefetch_limit: 30           # candidates per branch (dense, BM25) before the RRF fusion (≥ retrieval.top_k)
+  bm25_hash_space: 1048576     # 2^20 token indices (blake2b)
+  bm25_min_token_chars: 2      # shorter tokens are dropped (numbers are always kept: "42", "6")
+  bm25_k1: 1.2                 # BM25 term-frequency saturation...
+  bm25_b: 0.75                 # ...and length normalisation...
+  bm25_avg_len: 150            # ...against this average chunk length in tokens (a constant, not measured)
+
+resume:                      # Phase 5 light, version 1 (decision 010): structured course of a notebook (core/resume/)
+  role: chat                   # Lightning writes one summary per chapter, from ALL the chunks of the chapter
+  temperature: 0.2
+  max_tokens: 2048             # per chapter (or per part of a long chapter)
+  default_language: fr         # language "auto" with an unknown document language
+  min_chapter_chars: 400       # a top-level section shorter than this (title page, "Objectif du cours") is merged
+                               # into the next chapter
+  max_chapter_chars: 12000     # a longer chapter is summarised in several parts (consecutive chunks), put end to end
+  notes_attach_min_similarity: 0.40   # a passage of another document (notes) goes to the chapter of its closest
+                               # course chunk (cosine of the embeddings) if at least this, else to "Notes
+                               # complémentaires". Measured 2026-11-30 on notes_manuscrites.pdf: 0.68 / 0.64 / 0.64 /
+                               # 0.42 (right chapters), 0.31 (a general remark → Notes complémentaires)
+  note_min_chars: 40           # shorter blocks of the notes (titles, single words) are not attached on their own
+  show_figures: true           # figure crops of the chapter shown with their describe-v3 description
+  max_figure_description_chars: 700   # the description is cut at a line end after this many characters
+  # The citations are checked with the chat's function and thresholds (chat.citation_*); unsupported ones get ⚠️.
+
+revision:                    # "Fiche de révision — mes notes vs le cours" (decision 011, core/revision/)
+  vision_role: vision          # chapters with notes pages or figures: ONE Super VL call with the course text + images
+  text_role: chat              # chapters without any image: Lightning (llm.chat_json), keeps the vision quota
+  min_points: 3                # 🎯 L'essentiel: 3 to 5 key points per chapter
+  max_points: 5
+  max_note_pages: 4            # pages of notes sent as images per chapter...
+  max_figures: 3               # ...and figure crops (all images ≤ vision.max_images_per_call)
+  max_chars_per_chapter: 12000 # course text sent per chapter (consecutive chunks, cut after this)
+  max_tokens: 2048
+  skip_chapter_keywords: [objectif, plan du cours, fiche de synthese, corriges, quiz, glossaire]
+  noted_min_support: 0.7       # ✅ / 🟡 / ❌ decided by the code: share of a key point's words found in ALL the notes
+  partly_min_support: 0.4      # (confirmed ⚠️ readings applied first): ≥ 0.7 ✅, ≥ 0.4 🟡 « En partie noté », else ❌
+  added_max_course_support: 0.7   # ➕ line dropped when the WHOLE course covers at least this of its words
+                               # (same measure as verify_citations; measured 2026-12-01: « JEPA prédit les
+                               # représentations abstraites » 1.0; « récompenses externes » point 0.62 → 🟡)
+                               # chapters whose title (folded, numbering removed) starts with one of these get
+                               # no sheet, unless notes are attached to them
+  # The notes pages are rendered from the PDF at pdf.render_dpi_ocr (not the 100 dpi preview). A proposed reading
+  # of a misread word is shown as a correction only if it appears in the chapter's course text (folded); otherwise
+  # "lecture incertaine".
+
+judge:                       # P1-T31 (decision 009): LLM judge, outside the student app (assistant/core/eval/judge.py)
+  questions: assistant/eval/judge/questions_test_prof.yaml
+  notebook: Test prof          # the chat is asked on this notebook (save=False: nothing written to chat_messages)
+  sheet_notebook: Mes cours    # the cached revision sheet of this notebook is judged (never regenerated)
+  out_dir: eval                # results: data/eval/judge_<date>.json
+
+student:                     # P1-UI (decision 009 f): student interface (assistant/app/student_app.py), real mode
+  default_owner: etudiant      # D6: student id when the URL has no ?etudiant=… (notebooks without owner are
+                               # theirs: migration 009)
+  owner_pattern: '^[A-Za-z0-9_.-]{1,64}$'   # an invalid ?etudiant=… falls back to default_owner
+  auto_generate: true          # D8: when every source is ready, start the course then the revision sheet
+                               # (once per content_hash)
+  notebook_name: Mes cours     # the first notebook (« matière ») of the student interface, created if missing (separate from the
+                               # dev notebooks such as « Test prof »)
+  refresh_s: 2                 # the Sources panel and the course progress refresh every N s while a job runs
+  worker_hint_s: 20            # a job still queued after this → "lance le worker" message
+  snippet_chars: 300           # citation popover: first characters of the cited passage
+
+cache:
+  enabled: true
+
+worker:
+  concurrency: 2             # jobs running at the same time
+  poll_s: 1.0
+  heartbeat_s: 15
+  stale_after_s: 120

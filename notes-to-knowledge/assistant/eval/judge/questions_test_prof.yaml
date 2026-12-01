@@ -1,0 +1,52 @@
+# P1-T31 (decision 009): hand-written questions on « Test prof » (cours_modeles_du_monde.pdf).
+# type: cours | schema | hors_sujet. page: the page the answer must cite (null for off-topic).
+- id: q01
+  question: "Qu'est-ce qu'un modèle du monde ?"
+  expected: "un modèle appris qui prédit l'état suivant (et parfois la récompense) à partir de l'état actuel et d'une action"
+  page: 3
+  type: cours
+- id: q02
+  question: "Quels sont les trois modules principaux de l'architecture de LeCun ?"
+  expected: "l'acteur, le modèle du monde, le module de coût"
+  page: 4
+  type: cours
+- id: q03
+  question: "Que prédit JEPA, des pixels ou des représentations ?"
+  expected: "des représentations abstraites (embeddings), sans reconstruction"
+  page: 5
+  type: cours
+- id: q04
+  question: "Quel est le risque principal de l'approche JEPA ?"
+  expected: "l'effondrement des représentations (tout devient constant)"
+  page: 5
+  type: cours
+- id: q05
+  question: "Quel résultat marquant DreamerV3 a-t-il obtenu dans Minecraft ?"
+  expected: "premier algorithme à obtenir un diamant sans données humaines ni curriculum"
+  page: 9
+  type: cours
+- id: q06
+  question: "À quoi sert le symlog dans DreamerV3 ?"
+  expected: "compresser les récompenses et observations d'échelles très variées : symlog(x) = signe(x) * ln(|x| + 1)"
+  page: 8
+  type: cours
+- id: q07
+  question: "Dans le schéma de l'architecture de LeCun, d'où part la flèche pointillée et où va-t-elle ?"
+  expected: "du module de coût vers l'acteur (« on garde la sequence au cout minimal »)"
+  page: 4
+  type: schema
+- id: q08
+  question: "Dans le schéma de DreamerV3, que produit l'encodeur ?"
+  expected: "z_t (état discret), envoyé au modèle de séquence h_t (GRU) et à la prédiction de récompense"
+  page: 7
+  type: schema
+- id: q09
+  question: "Quelle est la capitale du Pérou ?"
+  expected: "pas trouvé"
+  page: null
+  type: hors_sujet
+- id: q10
+  question: "Comment fonctionne un transformer ?"
+  expected: "pas trouvé"
+  page: null
+  type: hors_sujet

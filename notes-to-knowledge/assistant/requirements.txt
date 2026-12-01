@@ -1,0 +1,39 @@
+# Phase 0. Later phases add their own packages here.
+streamlit>=1.37
+openai>=1.40
+pydantic>=2.7
+pydantic-settings>=2.3
+python-dotenv
+pyyaml
+tenacity
+aiolimiter
+httpx
+qdrant-client>=1.15,<1.16
+pandas
+
+# Phase 1
+filetype
+charset-normalizer
+pillow
+numpy
+rapidocr>=3.10,<4         # local OCR (P1-T08); models ship in the wheel. Not rapidocr-onnxruntime (pulls opencv-python)
+onnxruntime>=1.20         # Windows: needs a recent Visual C++ Redistributable 2015-2022 x64
+pdfplumber>=0.11          # PDF text, chars, images, drawings, tables (MIT). Not pymupdf: AGPL (decision 004)
+pypdfium2>=5              # PDF page rendering + images at native resolution (BSD-3 / Apache-2.0)
+lingua-language-detector
+markdown-it-py
+mdit-py-plugins
+# P1-T28 local layout (decision 005). Tesseract itself is a Windows program installed separately
+# (path in config.yaml layout.tesseract_cmd, languages fra + eng + osd).
+# torch: CPU build. On Windows the PyPI wheel is CPU-only; elsewhere install with
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.15,<3
+open_clip_torch>=4.2,<5   # SigLIP 2 ViT-B/16 (ViT-B-16-SigLIP2 / webli), downloaded on first use (~1.5 GB)
+transformers>=5.24,<6     # SigLIP 2 tokenizer used by open_clip
+pytesseract>=0.3.10
+rapidfuzz>=3.9,<4            # guarded OCR cleanup (P1-T15 / P3-T05), joint reading (P1-T29), Phase 5
+
+# dev
+pytest
+pytest-asyncio
+reportlab                 # builds the test PDFs (BSD, decision 004)

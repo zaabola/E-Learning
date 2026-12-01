@@ -249,6 +249,8 @@ class KnowledgeQuestAIEngine:
         profile: str = 'average',
         progress_cb=None,
     ):
+        if hasattr(self.llm_orchestrator, 'wait_for_reload'):
+            self.llm_orchestrator.wait_for_reload()
         self.llm_orchestrator.set_vlm_busy(True)
         try:
             pkg = ingest_custom_course_package(

@@ -18,6 +18,7 @@ Responsibilities:
   - Automatically matches the active course's language (French or English).
 """
 
+import gc
 import json
 import os
 import random
@@ -266,6 +267,22 @@ class PedagogicalReasonerLLM:
         self.load_error = str(last_err)
         self.mode = "fallback"
         print(f"[LLM-6 Reasoner] Falling back to verified curriculum bank ({last_err})", flush=True)
+
+    def unload_live(self) -> bool:
+        """Temporarily frees the Reasoner LLM from GPU VRAM while keeping its live mode config."""
+        if self.model is None and self.tokenizer is None:
+            return False
+        self.model = None
+        self.tokenizer = None
+        gc.collect()
+        if torch.cuda.is_available():
+            try:
+                torch.cuda.empty_cache()
+                torch.cuda.ipc_collect()
+            except Exception:
+                pass
+        print(f"[LLM-6 Reasoner] Temporarily unloaded {self.short_name} from VRAM.", flush=True)
+        return True
 
     def generate_encounter_item(
         self,

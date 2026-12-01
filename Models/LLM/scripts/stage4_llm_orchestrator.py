@@ -53,6 +53,10 @@ class Stage4LLMOrchestrator:
         self._gpu_lock = threading.Lock()
         self._cache_lock = threading.Lock()
         self._priority_lock = threading.Lock()
+        self._reload_lock = threading.Lock()
+        self._reload_thread = None
+        self._parked_reasoner = False
+        self._parked_stylizer = False
         self._interactive_pending = 0
         self._vlm_busy = threading.Event()
 
@@ -108,6 +112,68 @@ class Stage4LLMOrchestrator:
                     pass
         else:
             self._vlm_busy.clear()
+
+    def park_for_vram(self) -> bool:
+        """
+        Temporarily unloads Stage 4 LLMs to free GPU VRAM (caller must hold `self._gpu_lock`).
+        Returns True if at least one LLM was parked.
+        """
+        r_live = self.reasoner.is_live()
+        s_live = self.stylizer.is_live()
+        if r_live:
+            self.reasoner.unload_live()
+        if s_live:
+            self.stylizer.unload_live()
+        self._parked_reasoner = self._parked_reasoner or r_live
+        self._parked_stylizer = self._parked_stylizer or s_live
+        print(
+            f"[Stage4] Temporarily parked Stage 4 LLMs to free VRAM (reasoner={r_live}, stylizer={s_live}).",
+            flush=True,
+        )
+        return bool(r_live or s_live)
+
+    def _reload_parked_worker(self) -> None:
+        """Background worker that restores parked Stage 4 LLMs after heavy VRAM tasks finish."""
+        try:
+            with self._gpu_lock:
+                if self._parked_reasoner:
+                    self.reasoner.mode = "live"
+                    self.reasoner.load_live()
+                if self._parked_stylizer:
+                    self.stylizer.mode = "live"
+                    self.stylizer.load_live()
+                if self.is_live():
+                    self.mode = "live"
+        except Exception as exc:
+            print(f"[Stage4] Warning during parked LLM reload: {exc}", flush=True)
+        finally:
+            self._parked_reasoner = False
+            self._parked_stylizer = False
+            self.set_vlm_busy(False)
+
+    def reload_after_vram_async(self) -> None:
+        """Reloads parked Stage 4 LLMs asynchronously (or clears `vlm_busy` if none were parked)."""
+        with self._reload_lock:
+            if not (self._parked_reasoner or self._parked_stylizer):
+                self.set_vlm_busy(False)
+                return
+            if self._reload_thread is not None and self._reload_thread.is_alive():
+                return
+            self._vlm_busy.set()
+            t = threading.Thread(
+                target=self._reload_parked_worker,
+                name="Stage4LLMReload",
+                daemon=True,
+            )
+            self._reload_thread = t
+            t.start()
+
+    def wait_for_reload(self, timeout: float = 120.0) -> None:
+        """Waits for any in-flight parked Stage 4 reload thread before allocating large VRAM."""
+        with self._reload_lock:
+            t = self._reload_thread
+        if t is not None and t.is_alive():
+            t.join(timeout=timeout)
 
     def _begin_interactive(self):
         with self._priority_lock:

@@ -33,6 +33,7 @@ Supports 3 execution modes:
                       Grounding DINO + DeBERTa-v3 locally on a 4GB laptop GPU.
 """
 
+import gc
 import json
 import os
 import re
@@ -593,6 +594,26 @@ class QwenVLDiagramEngine:
                             pass
 
         raise RuntimeError(f"Failed to load any live Qwen-VL model ({candidates}): {last_err}")
+
+    def unload_live_vlm(self) -> bool:
+        """Temporarily unloads the idle VLM from GPU VRAM so another large model can run."""
+        if self.vlm_model is None and self.vlm_processor is None:
+            return False
+        self.vlm_model = None
+        self.vlm_processor = None
+        gc.collect()
+        if torch.cuda.is_available():
+            try:
+                torch.cuda.empty_cache()
+                torch.cuda.ipc_collect()
+            except Exception:
+                pass
+        print(
+            f"[VLM] Temporarily unloaded {self.short_model_name} from VRAM "
+            "(will auto-reload on next document ingest).",
+            flush=True,
+        )
+        return True
 
     @staticmethod
     def _crop_letterbox_and_align28(img: Image.Image, stride: int = 28, high_res: bool = False):

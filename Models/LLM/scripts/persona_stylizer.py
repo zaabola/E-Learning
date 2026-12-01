@@ -22,6 +22,7 @@ Responsibilities:
 """
 
 import contextlib
+import gc
 import json
 import os
 import random
@@ -421,6 +422,23 @@ class PersonaStylizerLLM:
         self.load_error = str(last_err)
         self.mode = "fallback"
         print(f"[LLM-7 Stylizer] Falling back to retro-RPG persona templates ({last_err})", flush=True)
+
+    def unload_live(self) -> bool:
+        """Temporarily frees the Stylizer LLM (+ QLoRA adapter) from GPU VRAM while keeping config."""
+        if self.model is None and self.tokenizer is None:
+            return False
+        self.model = None
+        self.tokenizer = None
+        self.qlora_active = False
+        gc.collect()
+        if torch.cuda.is_available():
+            try:
+                torch.cuda.empty_cache()
+                torch.cuda.ipc_collect()
+            except Exception:
+                pass
+        print(f"[LLM-7 Stylizer] Temporarily unloaded {self.short_name} from VRAM.", flush=True)
+        return True
 
     def _fallback_battle_banter(self, persona_key: str, topic: str, lang: str) -> dict:
         pk = persona_key if persona_key in FALLBACK_BANTER_EN else "wild"

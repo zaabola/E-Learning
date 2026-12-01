@@ -631,6 +631,47 @@ def _free_cuda_gib_per_gpu() -> list[tuple[int, float]]:
     return out
 
 
+def _release_cuda_memory() -> None:
+    """Runs garbage collection and releases unused CUDA cache/IPC handles."""
+    gc.collect()
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            torch.cuda.ipc_collect()
+    except Exception:
+        pass
+
+
+def _apply_t4_sdpa_fix() -> None:
+    """Disables GQA-in-SDPA on pre-Ampere (T4 Turing) GPUs to prevent linear-memory SDPA kernels."""
+    try:
+        import torch
+
+        if not torch.cuda.is_available():
+            return
+        pre_ampere = any(
+            torch.cuda.get_device_properties(i).major < 8
+            for i in range(torch.cuda.device_count())
+        )
+        if pre_ampere:
+            import transformers.integrations.sdpa_attention as _sdpa
+
+            _sdpa.use_gqa_in_sdpa = lambda *args, **kwargs: False
+    except Exception:
+        pass
+
+
+def _build_gpu_max_mem(gpu_free: list[tuple[int, float]], reserve_gib: float) -> dict[int, str]:
+    """Builds `max_memory` excluding GPUs without meaningful headroom above `reserve_gib`."""
+    return {
+        i: f"{free - reserve_gib:.2f}GiB"
+        for i, free in gpu_free
+        if free > reserve_gib + 0.8
+    }
+
+
 class OralExplanationVerifierService:
     """Async job manager executing Gemma 4 E4B oral verification (with safe local fallback)."""
 
@@ -673,9 +714,9 @@ class OralExplanationVerifierService:
             "active_source_file": meta.get("source_file", ""),
             "active_total_pages": int(meta.get("source_total_pages") or 0),
             "mode_label": (
-                f"Gemma 4 E4B ({'4-bit NF4' if total_free_gib < 18.0 else 'bfloat16'})"
-                if (gemma_ok and gpu_free)
-                else "Local Text Verifier Fallback"
+                "Gemma 4 E4B (bfloat16)"
+                if (gemma_ok and gpu_free and total_free_gib >= 19.0)
+                else ("Gemma 4 E4B (Kaggle GPU)" if (gemma_ok and gpu_free) else "Local Text Verifier Fallback")
             ),
         }
 
@@ -750,10 +791,15 @@ class OralExplanationVerifierService:
         import torch
         from transformers import AutoProcessor, Gemma4ForConditionalGeneration
 
-        # Stop active webcam/mic trainer & pause Stage-4 prefetching cleanly
+        # Stop active webcam/mic trainer, wait for any Stage-4 reload, and pause background prefetching
         if self.oral_coach_service is not None:
             try:
                 self.oral_coach_service.stop_session()
+            except Exception:
+                pass
+        if self.llm_orchestrator is not None and hasattr(self.llm_orchestrator, "wait_for_reload"):
+            try:
+                self.llm_orchestrator.wait_for_reload()
             except Exception:
                 pass
         if self.llm_orchestrator is not None and hasattr(self.llm_orchestrator, "set_vlm_busy"):
@@ -767,68 +813,128 @@ class OralExplanationVerifierService:
 
         model = None
         processor = None
+        parked_stage4 = False
+        use_4bit = False
         t0 = time.perf_counter()
 
         try:
             with lock_cm:
+                # 1. Evict idle Qwen3-VL-8B first so GPU 1 gets maximum headroom immediately
+                vlm_eng = getattr(self.engine, "vlm_engine", None)
+                if vlm_eng is not None and hasattr(vlm_eng, "unload_live_vlm"):
+                    try:
+                        vlm_eng.unload_live_vlm()
+                    except Exception:
+                        pass
+                _release_cuda_memory()
+                _apply_t4_sdpa_fix()
+
                 self._update_job(job_id, progress=28, step="Rendering course slides & measuring Kaggle VRAM...")
                 pages, n_total = render_pdf_pages(
                     resolved_pdf_path, page_selection=page_selection, token_budget=280, max_pages=12
                 )
+                processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
+
+                def _load_model_4bit():
+                    from transformers import BitsAndBytesConfig
+
+                    cur_free = _free_cuda_gib_per_gpu()
+                    max_mem = _build_gpu_max_mem(cur_free, reserve_gib=1.6)
+                    budget_gib = sum(float(v[:-3]) for v in max_mem.values())
+                    if budget_gib < 10.2:
+                        raise RuntimeError(
+                            f"Insufficient GPU budget for 4-bit Gemma 4 E4B ({budget_gib:.2f} GiB < 10.2 GiB)"
+                        )
+                    bnb_cfg = BitsAndBytesConfig(
+                        load_in_4bit=True,
+                        bnb_4bit_quant_type="nf4",
+                        bnb_4bit_use_double_quant=True,
+                        bnb_4bit_compute_dtype=torch.bfloat16,
+                        llm_int8_skip_modules=[
+                            "vision_tower",
+                            "audio_tower",
+                            "embed_vision",
+                            "embed_audio",
+                            "lm_head",
+                        ],
+                    )
+                    return Gemma4ForConditionalGeneration.from_pretrained(
+                        DEFAULT_GEMMA4_MODEL_ID,
+                        device_map="auto",
+                        max_memory=max_mem,
+                        attn_implementation={
+                            "text_config": "sdpa",
+                            "vision_config": "sdpa",
+                            "audio_config": "eager",
+                        },
+                        quantization_config=bnb_cfg,
+                        dtype=torch.bfloat16,
+                    )
+
+                def _load_model_bf16():
+                    cur_free = _free_cuda_gib_per_gpu()
+                    max_mem = _build_gpu_max_mem(cur_free, reserve_gib=2.5)
+                    bf16_kwargs = {
+                        "device_map": "auto",
+                        "attn_implementation": {
+                            "text_config": "sdpa",
+                            "vision_config": "sdpa",
+                            "audio_config": "eager",
+                        },
+                        "dtype": torch.bfloat16,
+                    }
+                    if max_mem:
+                        bf16_kwargs["max_memory"] = max_mem
+                    return Gemma4ForConditionalGeneration.from_pretrained(
+                        DEFAULT_GEMMA4_MODEL_ID,
+                        **bf16_kwargs,
+                    )
 
                 gpu_free = _free_cuda_gib_per_gpu()
-                total_free = sum(g[1] for g in gpu_free)
-                use_4bit = total_free < 18.0
-                max_mem = {i: f"{max(0.5, free - 1.4):.2f}GiB" for i, free in gpu_free}
-
-                self._update_job(
-                    job_id,
-                    progress=42,
-                    step=f"Loading Gemma 4 E4B ({'4-bit NF4' if use_4bit else 'bfloat16'}, {total_free:.1f} GiB free)...",
+                total_free = sum(f for _, f in gpu_free)
+                print(
+                    f"[Gemma4] Free VRAM after unloading idle VLM: {total_free:.2f} GiB "
+                    f"{[(i, round(f, 2)) for i, f in gpu_free]}",
+                    flush=True,
                 )
-                processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
-                load_kwargs = {
-                    "device_map": "auto",
-                    "max_memory": max_mem,
-                    "attn_implementation": {
-                        "text_config": "sdpa",
-                        "vision_config": "sdpa",
-                        "audio_config": "eager",
-                    },
-                }
-                if use_4bit:
-                    try:
-                        from transformers import BitsAndBytesConfig
 
-                        load_kwargs["quantization_config"] = BitsAndBytesConfig(
-                            load_in_4bit=True,
-                            bnb_4bit_quant_type="nf4",
-                            bnb_4bit_use_double_quant=True,
-                            bnb_4bit_compute_dtype=torch.float16,
-                            llm_int8_skip_modules=[
-                                "vision_tower",
-                                "audio_tower",
-                                "embed_vision",
-                                "embed_audio",
-                                "lm_head",
-                            ],
-                        )
-                        load_kwargs["dtype"] = torch.float16
-                        model = Gemma4ForConditionalGeneration.from_pretrained(
-                            DEFAULT_GEMMA4_MODEL_ID, **load_kwargs
-                        )
-                    except Exception:
-                        load_kwargs.pop("quantization_config", None)
-                        load_kwargs["dtype"] = torch.bfloat16
-                        model = Gemma4ForConditionalGeneration.from_pretrained(
-                            DEFAULT_GEMMA4_MODEL_ID, **load_kwargs
-                        )
-                        use_4bit = False
-                else:
-                    load_kwargs["dtype"] = torch.bfloat16
-                    model = Gemma4ForConditionalGeneration.from_pretrained(
-                        DEFAULT_GEMMA4_MODEL_ID, **load_kwargs
+                if total_free >= 20.0:
+                    self._update_job(
+                        job_id,
+                        progress=42,
+                        step=f"Loading Gemma 4 E4B (bfloat16, {total_free:.1f} GiB free)...",
                     )
+                    model = _load_model_bf16()
+                    use_4bit = False
+                else:
+                    self._update_job(
+                        job_id,
+                        progress=42,
+                        step=f"Loading Gemma 4 E4B (4-bit NF4, {total_free:.1f} GiB free)...",
+                    )
+                    try:
+                        model = _load_model_4bit()
+                        use_4bit = True
+                    except Exception as exc_4bit:
+                        print(
+                            f"[Gemma4] 4-bit NF4 load failed ({exc_4bit}); temporarily parking Stage 4 LLMs "
+                            "to run native bfloat16...",
+                            flush=True,
+                        )
+                        model = None
+                        _release_cuda_memory()
+                        if self.llm_orchestrator is not None and hasattr(self.llm_orchestrator, "park_for_vram"):
+                            parked_stage4 = self.llm_orchestrator.park_for_vram()
+                        _release_cuda_memory()
+                        gpu_free = _free_cuda_gib_per_gpu()
+                        total_free = sum(f for _, f in gpu_free)
+                        self._update_job(
+                            job_id,
+                            progress=48,
+                            step=f"Reclaimed GPU VRAM ({total_free:.1f} GiB free) — loading Gemma 4 E4B (bfloat16)...",
+                        )
+                        model = _load_model_bf16()
+                        use_4bit = False
                 model.eval()
 
                 sys_prompt, inst, resp_prefix = build_gemma4_prompt(
@@ -884,19 +990,51 @@ class OralExplanationVerifierService:
                         text_kwargs={"add_special_tokens": False},
                         images_kwargs={"max_soft_tokens": budget},
                     )
-                    first_dev = next(model.parameters()).device
+                    input_dev = None
+                    try:
+                        input_dev = model.model.language_model.embed_tokens.weight.device
+                    except Exception:
+                        input_dev = None
+                    if input_dev is None or str(input_dev) == "meta":
+                        for p in model.parameters():
+                            if p.device.type == "cuda":
+                                input_dev = p.device
+                                break
+                    if input_dev is None:
+                        input_dev = next(model.parameters()).device
+
                     inputs = {
-                        k: (v.to(first_dev) if isinstance(v, torch.Tensor) else v)
+                        k: (
+                            v.to(device=input_dev, dtype=torch.bfloat16)
+                            if (isinstance(v, torch.Tensor) and v.is_floating_point())
+                            else (v.to(device=input_dev) if isinstance(v, torch.Tensor) else v)
+                        )
                         for k, v in inputs.items()
                     }
-                    with torch.no_grad():
-                        out_ids = model.generate(
-                            **inputs,
-                            max_new_tokens=1536,
-                            do_sample=False,
+                    gen_kwargs = {}
+                    try:
+                        gen_cfg = model.generation_config.__class__.from_dict(
+                            model.generation_config.to_dict()
                         )
-                    gen_ids = out_ids[0][inputs["input_ids"].shape[1] :]
-                    decoded = processor.tokenizer.decode(gen_ids, skip_special_tokens=True)
+                        gen_cfg.max_new_tokens = 1536
+                        gen_cfg.do_sample = False
+                        gen_cfg.repetition_penalty = 1.05
+                        gen_cfg.temperature = None
+                        gen_cfg.top_p = None
+                        gen_cfg.top_k = None
+                        gen_kwargs["generation_config"] = gen_cfg
+                    except Exception:
+                        gen_kwargs = {
+                            "max_new_tokens": 1536,
+                            "do_sample": False,
+                            "repetition_penalty": 1.05,
+                        }
+                    with torch.inference_mode():
+                        out_ids = model.generate(**inputs, **gen_kwargs)
+                    gen_ids = out_ids[:, inputs["input_ids"].shape[1]:]
+                    decoded = processor.batch_decode(
+                        gen_ids, skip_special_tokens=True, clean_up_tokenization_spaces=False
+                    )[0]
                     return resp_prefix + decoded
 
                 self._update_job(
@@ -907,20 +1045,43 @@ class OralExplanationVerifierService:
                 try:
                     raw_out = _run_generate(pages, 280)
                 except Exception as exc:
-                    if "out of memory" in str(exc).lower() or isinstance(exc, torch.cuda.OutOfMemoryError):
-                        self._update_job(
-                            job_id,
-                            progress=74,
-                            step="Retrying Gemma 4 E4B at 140 visual tokens/page for tight VRAM...",
-                        )
-                        gc.collect()
-                        torch.cuda.empty_cache()
-                        pages, n_total = render_pdf_pages(
-                            resolved_pdf_path, page_selection=page_selection, token_budget=140, max_pages=10
-                        )
-                        raw_out = _run_generate(pages, 140)
-                    else:
+                    is_oom = isinstance(exc, torch.cuda.OutOfMemoryError) or "out of memory" in str(exc).lower()
+                    if not is_oom:
                         raise
+                    _release_cuda_memory()
+                    self._update_job(
+                        job_id,
+                        progress=74,
+                        step="Retrying Gemma 4 E4B at 140 visual tokens/page for tight VRAM...",
+                    )
+                    pages, n_total = render_pdf_pages(
+                        resolved_pdf_path, page_selection=page_selection, token_budget=140, max_pages=10
+                    )
+                    try:
+                        raw_out = _run_generate(pages, 140)
+                    except Exception as exc2:
+                        is_oom2 = isinstance(exc2, torch.cuda.OutOfMemoryError) or "out of memory" in str(exc2).lower()
+                        if (
+                            is_oom2
+                            and not parked_stage4
+                            and self.llm_orchestrator is not None
+                            and hasattr(self.llm_orchestrator, "park_for_vram")
+                        ):
+                            self._update_job(
+                                job_id,
+                                progress=78,
+                                step="Temporarily parking Stage 4 LLMs and retrying Gemma 4 E4B (bfloat16)...",
+                            )
+                            model = None
+                            _release_cuda_memory()
+                            parked_stage4 = self.llm_orchestrator.park_for_vram()
+                            _release_cuda_memory()
+                            model = _load_model_bf16()
+                            model.eval()
+                            use_4bit = False
+                            raw_out = _run_generate(pages, 140)
+                        else:
+                            raise
 
                 parsed = parse_gemma4_response(raw_out, language=language)
                 parsed.update({
@@ -937,13 +1098,18 @@ class OralExplanationVerifierService:
         finally:
             model = None
             processor = None
-            gc.collect()
-            try:
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
-            except Exception:
-                pass
-            if self.llm_orchestrator is not None and hasattr(self.llm_orchestrator, "set_vlm_busy"):
+            _release_cuda_memory()
+            if (
+                parked_stage4
+                and self.llm_orchestrator is not None
+                and hasattr(self.llm_orchestrator, "reload_after_vram_async")
+            ):
+                try:
+                    self.llm_orchestrator.reload_after_vram_async()
+                except Exception:
+                    if hasattr(self.llm_orchestrator, "set_vlm_busy"):
+                        self.llm_orchestrator.set_vlm_busy(False)
+            elif self.llm_orchestrator is not None and hasattr(self.llm_orchestrator, "set_vlm_busy"):
                 try:
                     self.llm_orchestrator.set_vlm_busy(False)
                 except Exception:

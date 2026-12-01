@@ -1,0 +1,1192 @@
+{
+  "configs": [
+    {
+      "config": "cascade(no LLM, fallback=uncertain):all-MiniLM-L6-v2 + nli:nli-deberta-v3-small",
+      "params": {
+        "entail_threshold": 0.5,
+        "contradiction_threshold": 0.5,
+        "partial_similarity": 0.6,
+        "llm_min_similarity": 0.3,
+        "retrieval_floor": 0.1,
+        "top_k": 5
+      },
+      "dev": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 1.0,
+            "recall": 0.714,
+            "f1": 0.833,
+            "support": 42
+          },
+          "partial": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 7
+          },
+          "contradiction": {
+            "precision": 0.5,
+            "recall": 0.667,
+            "f1": 0.571,
+            "support": 3
+          },
+          "not_detected": {
+            "precision": 0.419,
+            "recall": 1.0,
+            "f1": 0.591,
+            "support": 13
+          },
+          "macro_f1": 0.499,
+          "accuracy": 0.692
+        },
+        "confusion": {
+          "contradiction": {
+            "contradiction": 2,
+            "equivalent": 0,
+            "not_detected": 1,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 1,
+            "equivalent": 30,
+            "not_detected": 11,
+            "partial": 0
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 13,
+            "partial": 0
+          },
+          "partial": {
+            "contradiction": 1,
+            "equivalent": 0,
+            "not_detected": 6,
+            "partial": 0
+          }
+        },
+        "additional": {
+          "precision": 0.714,
+          "recall": 0.714,
+          "f1": 0.714,
+          "support": 7
+        },
+        "alignment_accuracy": 1.0,
+        "coverage_mae": 0.185,
+        "n_labels": 65,
+        "n_uncertain": 30,
+        "per_variant": [
+          {
+            "variant": "c01_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c01_mixed",
+            "gold_covered": 0.4,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c01_contra",
+            "gold_covered": 0.6,
+            "pred_covered": 0.6,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c02_verbatim",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Closely follows the prepared script"
+          },
+          {
+            "variant": "c02_l2",
+            "gold_covered": 0.8,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c02_add",
+            "gold_covered": 0.4,
+            "pred_covered": 0.2,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c03_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c03_partial",
+            "gold_covered": 0.2,
+            "pred_covered": 0.0,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c03_reorder",
+            "gold_covered": 0.8,
+            "pred_covered": 0.2,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c04_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c04_mixed",
+            "gold_covered": 0.0,
+            "pred_covered": 0.0,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c05_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c05_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.0,
+            "label": "Substantial content variation"
+          }
+        ]
+      },
+      "test": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.97,
+            "recall": 0.842,
+            "f1": 0.901,
+            "support": 38
+          },
+          "partial": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 3
+          },
+          "not_detected": {
+            "precision": 0.474,
+            "recall": 1.0,
+            "f1": 0.643,
+            "support": 9
+          },
+          "macro_f1": 0.636,
+          "accuracy": 0.8
+        },
+        "confusion": {
+          "contradiction": {
+            "contradiction": 3,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 32,
+            "not_detected": 6,
+            "partial": 0
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 9,
+            "partial": 0
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 1,
+            "not_detected": 4,
+            "partial": 0
+          }
+        },
+        "additional": {
+          "precision": 0.5,
+          "recall": 0.25,
+          "f1": 0.333,
+          "support": 4
+        },
+        "alignment_accuracy": 1.0,
+        "coverage_mae": 0.127,
+        "n_labels": 55,
+        "n_uncertain": 17,
+        "per_variant": [
+          {
+            "variant": "c06_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c06_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.2,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c06_l2reorder",
+            "gold_covered": 0.8,
+            "pred_covered": 0.6,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c07_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c07_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.2,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c08_verbatim",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Closely follows the prepared script"
+          },
+          {
+            "variant": "c08_para",
+            "gold_covered": 0.8,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c09_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c09_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c10_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c10_l2mixed",
+            "gold_covered": 0.4,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          }
+        ]
+      },
+      "seconds": 45.1,
+      "test_routing": {
+        "units": 55,
+        "nli_decided": 36,
+        "llm_calls": 0,
+        "llm_failed": 0,
+        "fallback": 17
+      }
+    },
+    {
+      "config": "cascade(no LLM, fallback=partial):all-MiniLM-L6-v2 + nli:nli-deberta-v3-small",
+      "params": {
+        "entail_threshold": 0.7,
+        "contradiction_threshold": 0.5,
+        "partial_similarity": 0.6,
+        "llm_min_similarity": 0.5,
+        "retrieval_floor": 0.1,
+        "top_k": 5
+      },
+      "dev": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 1.0,
+            "recall": 0.714,
+            "f1": 0.833,
+            "support": 42
+          },
+          "partial": {
+            "precision": 0.222,
+            "recall": 0.857,
+            "f1": 0.353,
+            "support": 7
+          },
+          "contradiction": {
+            "precision": 0.5,
+            "recall": 0.667,
+            "f1": 0.571,
+            "support": 3
+          },
+          "not_detected": {
+            "precision": 1.0,
+            "recall": 0.308,
+            "f1": 0.471,
+            "support": 13
+          },
+          "macro_f1": 0.557,
+          "accuracy": 0.646
+        },
+        "confusion": {
+          "contradiction": {
+            "contradiction": 2,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 1
+          },
+          "equivalent": {
+            "contradiction": 1,
+            "equivalent": 30,
+            "not_detected": 0,
+            "partial": 11
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 4,
+            "partial": 9
+          },
+          "partial": {
+            "contradiction": 1,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 6
+          }
+        },
+        "additional": {
+          "precision": 0.625,
+          "recall": 0.714,
+          "f1": 0.667,
+          "support": 7
+        },
+        "alignment_accuracy": 1.0,
+        "coverage_mae": 0.185,
+        "n_labels": 65,
+        "n_uncertain": 0,
+        "per_variant": [
+          {
+            "variant": "c01_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c01_mixed",
+            "gold_covered": 0.4,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c01_contra",
+            "gold_covered": 0.6,
+            "pred_covered": 0.6,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c02_verbatim",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Closely follows the prepared script"
+          },
+          {
+            "variant": "c02_l2",
+            "gold_covered": 0.8,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c02_add",
+            "gold_covered": 0.4,
+            "pred_covered": 0.2,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c03_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c03_partial",
+            "gold_covered": 0.2,
+            "pred_covered": 0.0,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c03_reorder",
+            "gold_covered": 0.8,
+            "pred_covered": 0.2,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c04_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c04_mixed",
+            "gold_covered": 0.0,
+            "pred_covered": 0.0,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c05_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c05_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.0,
+            "label": "Partially follows the script"
+          }
+        ]
+      },
+      "test": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.969,
+            "recall": 0.816,
+            "f1": 0.886,
+            "support": 38
+          },
+          "partial": {
+            "precision": 0.308,
+            "recall": 0.8,
+            "f1": 0.444,
+            "support": 5
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 3
+          },
+          "not_detected": {
+            "precision": 1.0,
+            "recall": 0.778,
+            "f1": 0.875,
+            "support": 9
+          },
+          "macro_f1": 0.801,
+          "accuracy": 0.818
+        },
+        "confusion": {
+          "contradiction": {
+            "contradiction": 3,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 31,
+            "not_detected": 0,
+            "partial": 7
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 7,
+            "partial": 2
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 1,
+            "not_detected": 0,
+            "partial": 4
+          }
+        },
+        "additional": {
+          "precision": 0.5,
+          "recall": 0.25,
+          "f1": 0.333,
+          "support": 4
+        },
+        "alignment_accuracy": 1.0,
+        "coverage_mae": 0.145,
+        "n_labels": 55,
+        "n_uncertain": 0,
+        "per_variant": [
+          {
+            "variant": "c06_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c06_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.2,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c06_l2reorder",
+            "gold_covered": 0.8,
+            "pred_covered": 0.6,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c07_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c07_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.2,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c08_verbatim",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Closely follows the prepared script"
+          },
+          {
+            "variant": "c08_para",
+            "gold_covered": 0.8,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c09_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c09_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c10_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c10_l2mixed",
+            "gold_covered": 0.4,
+            "pred_covered": 0.4,
+            "label": "Substantial content variation"
+          }
+        ]
+      },
+      "seconds": 1.2,
+      "test_routing": {
+        "units": 55,
+        "nli_decided": 35,
+        "llm_calls": 0,
+        "llm_failed": 0,
+        "fallback": 13
+      }
+    },
+    {
+      "config": "cascade:all-MiniLM-L6-v2 + nli:nli-deberta-v3-small + llm:qwen3-4b-instruct-2507",
+      "params": {
+        "entail_threshold": 0.7,
+        "contradiction_threshold": 0.7,
+        "partial_similarity": 0.5,
+        "llm_min_similarity": 0.4,
+        "retrieval_floor": 0.15,
+        "top_k": 5
+      },
+      "dev": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.867,
+            "recall": 0.929,
+            "f1": 0.897,
+            "support": 42
+          },
+          "partial": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 7
+          },
+          "contradiction": {
+            "precision": 0.333,
+            "recall": 1.0,
+            "f1": 0.5,
+            "support": 3
+          },
+          "not_detected": {
+            "precision": 0.857,
+            "recall": 0.462,
+            "f1": 0.6,
+            "support": 13
+          },
+          "macro_f1": 0.499,
+          "accuracy": 0.738
+        },
+        "confusion": {
+          "contradiction": {
+            "contradiction": 3,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 2,
+            "equivalent": 39,
+            "not_detected": 1,
+            "partial": 0
+          },
+          "not_detected": {
+            "contradiction": 2,
+            "equivalent": 1,
+            "not_detected": 6,
+            "partial": 4
+          },
+          "partial": {
+            "contradiction": 2,
+            "equivalent": 5,
+            "not_detected": 0,
+            "partial": 0
+          }
+        },
+        "additional": {
+          "precision": 0.333,
+          "recall": 0.286,
+          "f1": 0.308,
+          "support": 7
+        },
+        "alignment_accuracy": 1.0,
+        "coverage_mae": 0.138,
+        "n_labels": 65,
+        "n_uncertain": 2,
+        "per_variant": [
+          {
+            "variant": "c01_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c01_mixed",
+            "gold_covered": 0.4,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c01_contra",
+            "gold_covered": 0.6,
+            "pred_covered": 0.6,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c02_verbatim",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Closely follows the prepared script"
+          },
+          {
+            "variant": "c02_l2",
+            "gold_covered": 0.8,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c02_add",
+            "gold_covered": 0.4,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c03_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c03_partial",
+            "gold_covered": 0.2,
+            "pred_covered": 0.0,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c03_reorder",
+            "gold_covered": 0.8,
+            "pred_covered": 0.6,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c04_para",
+            "gold_covered": 1.0,
+            "pred_covered": 0.8,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c04_mixed",
+            "gold_covered": 0.0,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c05_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c05_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          }
+        ]
+      },
+      "test": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.844,
+            "recall": 1.0,
+            "f1": 0.916,
+            "support": 38
+          },
+          "partial": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 3
+          },
+          "not_detected": {
+            "precision": 1.0,
+            "recall": 0.667,
+            "f1": 0.8,
+            "support": 9
+          },
+          "macro_f1": 0.679,
+          "accuracy": 0.855
+        },
+        "confusion": {
+          "contradiction": {
+            "contradiction": 3,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 38,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 2,
+            "not_detected": 6,
+            "partial": 1
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 5,
+            "not_detected": 0,
+            "partial": 0
+          }
+        },
+        "additional": {
+          "precision": 0.667,
+          "recall": 0.5,
+          "f1": 0.571,
+          "support": 4
+        },
+        "alignment_accuracy": 0.976,
+        "coverage_mae": 0.127,
+        "n_labels": 55,
+        "n_uncertain": 0,
+        "per_variant": [
+          {
+            "variant": "c06_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c06_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c06_l2reorder",
+            "gold_covered": 0.8,
+            "pred_covered": 0.8,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c07_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c07_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c08_verbatim",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Closely follows the prepared script"
+          },
+          {
+            "variant": "c08_para",
+            "gold_covered": 0.8,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c09_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c09_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c10_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c10_l2mixed",
+            "gold_covered": 0.4,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          }
+        ]
+      },
+      "seconds": 257.0,
+      "test_routing": {
+        "units": 55,
+        "nli_decided": 35,
+        "llm_calls": 15,
+        "llm_failed": 0,
+        "fallback": 0
+      },
+      "llm_test_calls": {
+        "n": 15,
+        "valid_rate": 1.0,
+        "mean_seconds": 13.99
+      }
+    },
+    {
+      "config": "embedding:all-MiniLM-L6-v2 + llm-only:qwen3-4b-instruct-2507",
+      "params": {},
+      "dev": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.804,
+            "recall": 0.976,
+            "f1": 0.882,
+            "support": 42
+          },
+          "partial": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 7
+          },
+          "contradiction": {
+            "precision": 0.667,
+            "recall": 0.667,
+            "f1": 0.667,
+            "support": 3
+          },
+          "not_detected": {
+            "precision": 0.667,
+            "recall": 0.308,
+            "f1": 0.421,
+            "support": 13
+          },
+          "macro_f1": 0.492,
+          "accuracy": 0.723
+        },
+        "confusion": {
+          "contradiction": {
+            "contradiction": 2,
+            "equivalent": 0,
+            "not_detected": 1,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 41,
+            "not_detected": 1,
+            "partial": 0
+          },
+          "not_detected": {
+            "contradiction": 1,
+            "equivalent": 3,
+            "not_detected": 4,
+            "partial": 5
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 7,
+            "not_detected": 0,
+            "partial": 0
+          }
+        },
+        "additional": {
+          "precision": 0.333,
+          "recall": 0.143,
+          "f1": 0.2,
+          "support": 7
+        },
+        "alignment_accuracy": 1.0,
+        "coverage_mae": 0.169,
+        "n_labels": 65,
+        "n_uncertain": 0,
+        "per_variant": [
+          {
+            "variant": "c01_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c01_mixed",
+            "gold_covered": 0.4,
+            "pred_covered": 0.8,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c01_contra",
+            "gold_covered": 0.6,
+            "pred_covered": 0.6,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c02_verbatim",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Closely follows the prepared script"
+          },
+          {
+            "variant": "c02_l2",
+            "gold_covered": 0.8,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c02_add",
+            "gold_covered": 0.4,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c03_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c03_partial",
+            "gold_covered": 0.2,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c03_reorder",
+            "gold_covered": 0.8,
+            "pred_covered": 0.6,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c04_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c04_mixed",
+            "gold_covered": 0.0,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c05_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c05_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          }
+        ]
+      },
+      "test": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.8,
+            "recall": 0.947,
+            "f1": 0.867,
+            "support": 38
+          },
+          "partial": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5
+          },
+          "contradiction": {
+            "precision": 0.75,
+            "recall": 1.0,
+            "f1": 0.857,
+            "support": 3
+          },
+          "not_detected": {
+            "precision": 0.667,
+            "recall": 0.222,
+            "f1": 0.333,
+            "support": 9
+          },
+          "macro_f1": 0.514,
+          "accuracy": 0.745
+        },
+        "confusion": {
+          "contradiction": {
+            "contradiction": 3,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 36,
+            "not_detected": 1,
+            "partial": 1
+          },
+          "not_detected": {
+            "contradiction": 1,
+            "equivalent": 4,
+            "not_detected": 2,
+            "partial": 2
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 5,
+            "not_detected": 0,
+            "partial": 0
+          }
+        },
+        "additional": {
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5,
+          "support": 4
+        },
+        "alignment_accuracy": 0.974,
+        "coverage_mae": 0.127,
+        "n_labels": 55,
+        "n_uncertain": 0,
+        "per_variant": [
+          {
+            "variant": "c06_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c06_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.6,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c06_l2reorder",
+            "gold_covered": 0.8,
+            "pred_covered": 0.8,
+            "label": "Substantial content variation"
+          },
+          {
+            "variant": "c07_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c07_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.8,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c08_verbatim",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Closely follows the prepared script"
+          },
+          {
+            "variant": "c08_para",
+            "gold_covered": 0.8,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c09_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c09_mixed",
+            "gold_covered": 0.2,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          },
+          {
+            "variant": "c10_para",
+            "gold_covered": 1.0,
+            "pred_covered": 1.0,
+            "label": "Follows the script with paraphrasing"
+          },
+          {
+            "variant": "c10_l2mixed",
+            "gold_covered": 0.4,
+            "pred_covered": 0.4,
+            "label": "Partially follows the script"
+          }
+        ]
+      },
+      "seconds": 975.6
+    }
+  ],
+  "selected_by_dev": "cascade(no LLM, fallback=partial):all-MiniLM-L6-v2 + nli:nli-deberta-v3-small"
+}

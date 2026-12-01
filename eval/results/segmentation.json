@@ -1,0 +1,32 @@
+{
+  "dev": {
+    "script": {
+      "gold_units": 25,
+      "extracted_units": 25,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "spoken": {
+      "gold_units": 60,
+      "extracted_units": 60,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "misses": []
+  },
+  "test": {
+    "script": {
+      "gold_units": 25,
+      "extracted_units": 25,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "spoken": {
+      "gold_units": 50,
+      "extracted_units": 50,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "misses": []
+  }
+}

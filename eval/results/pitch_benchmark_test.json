@@ -1,0 +1,191 @@
+{
+  "split": "test",
+  "n_recordings": 4,
+  "text_only": {
+    "n_sections": 30,
+    "status_accuracy": 0.867,
+    "covered_accuracy": 0.933,
+    "contradiction_recall": 1.0,
+    "uncertain_predicted": 2,
+    "confusion": {
+      "covered": {
+        "covered": 19,
+        "partly": 1
+      },
+      "partly": {
+        "not_covered": 2
+      },
+      "contradicted": {
+        "contradicted": 2
+      },
+      "not_covered": {
+        "not_covered": 5,
+        "covered": 1
+      }
+    },
+    "per_case": [
+      {
+        "case": "p03",
+        "label": "Covers most sections of the presentation",
+        "covered": 6,
+        "n_sections": 8,
+        "sections": {
+          "The Challenge": "covered",
+          "Our Offer": "covered",
+          "Charging": "covered",
+          "Route Planning": "covered",
+          "Environmental Impact": "not_covered",
+          "Financials": "covered",
+          "Safety": "uncertain",
+          "Next Steps": "covered"
+        }
+      },
+      {
+        "case": "p03",
+        "label": "Covers most sections of the presentation",
+        "covered": 6,
+        "n_sections": 8,
+        "sections": {
+          "The Challenge": "covered",
+          "Our Offer": "covered",
+          "Charging": "covered",
+          "Route Planning": "covered",
+          "Environmental Impact": "not_covered",
+          "Financials": "covered",
+          "Safety": "uncertain",
+          "Next Steps": "covered"
+        }
+      },
+      {
+        "case": "p04",
+        "label": "Covers most sections of the presentation",
+        "covered": 5,
+        "n_sections": 7,
+        "sections": {
+          "The Problem": "covered",
+          "The Platform": "covered",
+          "Check In": "covered",
+          "Accessibility": "covered",
+          "Libraries Involved": "covered",
+          "Funding": "not_covered",
+          "Results So Far": "contradicted"
+        }
+      },
+      {
+        "case": "p04",
+        "label": "Covers several sections of the presentation",
+        "covered": 3,
+        "n_sections": 7,
+        "sections": {
+          "The Problem": "covered",
+          "The Platform": "covered",
+          "Check In": "partly",
+          "Accessibility": "not_covered",
+          "Libraries Involved": "covered",
+          "Funding": "not_covered",
+          "Results So Far": "contradicted"
+        }
+      }
+    ]
+  },
+  "fused": {
+    "n_sections": 30,
+    "status_accuracy": 0.867,
+    "covered_accuracy": 0.933,
+    "contradiction_recall": 1.0,
+    "uncertain_predicted": 2,
+    "confusion": {
+      "covered": {
+        "covered": 19,
+        "partly": 1
+      },
+      "partly": {
+        "not_covered": 2
+      },
+      "contradicted": {
+        "contradicted": 2
+      },
+      "not_covered": {
+        "not_covered": 5,
+        "covered": 1
+      }
+    },
+    "per_case": [
+      {
+        "case": "p03",
+        "label": "Covers most sections of the presentation",
+        "covered": 6,
+        "n_sections": 8,
+        "sections": {
+          "The Challenge": "covered",
+          "Our Offer": "covered",
+          "Charging": "covered",
+          "Route Planning": "covered",
+          "Environmental Impact": "not_covered",
+          "Financials": "covered",
+          "Safety": "uncertain",
+          "Next Steps": "covered"
+        }
+      },
+      {
+        "case": "p03",
+        "label": "Covers most sections of the presentation",
+        "covered": 6,
+        "n_sections": 8,
+        "sections": {
+          "The Challenge": "covered",
+          "Our Offer": "covered",
+          "Charging": "covered",
+          "Route Planning": "covered",
+          "Environmental Impact": "not_covered",
+          "Financials": "covered",
+          "Safety": "uncertain",
+          "Next Steps": "covered"
+        }
+      },
+      {
+        "case": "p04",
+        "label": "Covers most sections of the presentation",
+        "covered": 5,
+        "n_sections": 7,
+        "sections": {
+          "The Problem": "covered",
+          "The Platform": "covered",
+          "Check In": "covered",
+          "Accessibility": "covered",
+          "Libraries Involved": "covered",
+          "Funding": "not_covered",
+          "Results So Far": "contradicted"
+        }
+      },
+      {
+        "case": "p04",
+        "label": "Covers several sections of the presentation",
+        "covered": 3,
+        "n_sections": 7,
+        "sections": {
+          "The Problem": "covered",
+          "The Platform": "covered",
+          "Check In": "partly",
+          "Accessibility": "not_covered",
+          "Libraries Involved": "covered",
+          "Funding": "not_covered",
+          "Results So Far": "contradicted"
+        }
+      }
+    ]
+  },
+  "focus": {
+    "pitch_ratio_threshold": 3.5,
+    "pitch_recordings_detected": "4/4",
+    "pitch_ratio_range": [
+      5.4,
+      5.7
+    ],
+    "regular_recordings_kept_full": "96/96",
+    "regular_ratio_range": [
+      0.7,
+      2.3
+    ]
+  }
+}

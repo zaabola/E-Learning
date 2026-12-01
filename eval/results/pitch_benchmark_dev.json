@@ -1,0 +1,189 @@
+{
+  "split": "dev",
+  "n_recordings": 4,
+  "text_only": {
+    "n_sections": 30,
+    "status_accuracy": 0.767,
+    "covered_accuracy": 0.967,
+    "contradiction_recall": 0.0,
+    "uncertain_predicted": 6,
+    "confusion": {
+      "covered": {
+        "covered": 15,
+        "not_covered": 1
+      },
+      "partly": {
+        "not_covered": 2
+      },
+      "contradicted": {
+        "not_covered": 4
+      },
+      "not_covered": {
+        "not_covered": 8
+      }
+    },
+    "per_case": [
+      {
+        "case": "p01",
+        "label": "Covers several sections of the presentation",
+        "covered": 4,
+        "n_sections": 8,
+        "sections": {
+          "The Problem": "covered",
+          "Our Solution": "covered",
+          "Sensors": "not_covered",
+          "AI Scheduling": "covered",
+          "Mobile App": "uncertain",
+          "Business Model": "uncertain",
+          "Pilot Results": "covered",
+          "Roadmap": "uncertain"
+        }
+      },
+      {
+        "case": "p01",
+        "label": "Covers several sections of the presentation",
+        "covered": 4,
+        "n_sections": 8,
+        "sections": {
+          "The Problem": "covered",
+          "Our Solution": "covered",
+          "Sensors": "not_covered",
+          "AI Scheduling": "covered",
+          "Mobile App": "uncertain",
+          "Business Model": "uncertain",
+          "Pilot Results": "covered",
+          "Roadmap": "uncertain"
+        }
+      },
+      {
+        "case": "p02",
+        "label": "Covers several sections of the presentation",
+        "covered": 4,
+        "n_sections": 7,
+        "sections": {
+          "Context": "covered",
+          "How It Works": "covered",
+          "Rewards": "covered",
+          "Partners": "not_covered",
+          "Data Privacy": "not_covered",
+          "Costs": "not_covered",
+          "Timeline": "covered"
+        }
+      },
+      {
+        "case": "p02",
+        "label": "Covers several sections of the presentation",
+        "covered": 3,
+        "n_sections": 7,
+        "sections": {
+          "Context": "covered",
+          "How It Works": "not_covered",
+          "Rewards": "covered",
+          "Partners": "not_covered",
+          "Data Privacy": "not_covered",
+          "Costs": "not_covered",
+          "Timeline": "covered"
+        }
+      }
+    ]
+  },
+  "fused": {
+    "n_sections": 30,
+    "status_accuracy": 0.767,
+    "covered_accuracy": 0.967,
+    "contradiction_recall": 0.0,
+    "uncertain_predicted": 3,
+    "confusion": {
+      "covered": {
+        "covered": 15,
+        "not_covered": 1
+      },
+      "partly": {
+        "not_covered": 2
+      },
+      "contradicted": {
+        "not_covered": 4
+      },
+      "not_covered": {
+        "not_covered": 8
+      }
+    },
+    "per_case": [
+      {
+        "case": "p01",
+        "label": "Covers several sections of the presentation",
+        "covered": 4,
+        "n_sections": 8,
+        "sections": {
+          "The Problem": "covered",
+          "Our Solution": "covered",
+          "Sensors": "not_covered",
+          "AI Scheduling": "covered",
+          "Mobile App": "uncertain",
+          "Business Model": "uncertain",
+          "Pilot Results": "covered",
+          "Roadmap": "not_covered"
+        }
+      },
+      {
+        "case": "p01",
+        "label": "Covers several sections of the presentation",
+        "covered": 4,
+        "n_sections": 8,
+        "sections": {
+          "The Problem": "covered",
+          "Our Solution": "covered",
+          "Sensors": "not_covered",
+          "AI Scheduling": "covered",
+          "Mobile App": "uncertain",
+          "Business Model": "not_covered",
+          "Pilot Results": "covered",
+          "Roadmap": "not_covered"
+        }
+      },
+      {
+        "case": "p02",
+        "label": "Covers several sections of the presentation",
+        "covered": 4,
+        "n_sections": 7,
+        "sections": {
+          "Context": "covered",
+          "How It Works": "covered",
+          "Rewards": "covered",
+          "Partners": "not_covered",
+          "Data Privacy": "not_covered",
+          "Costs": "not_covered",
+          "Timeline": "covered"
+        }
+      },
+      {
+        "case": "p02",
+        "label": "Covers several sections of the presentation",
+        "covered": 3,
+        "n_sections": 7,
+        "sections": {
+          "Context": "covered",
+          "How It Works": "not_covered",
+          "Rewards": "covered",
+          "Partners": "not_covered",
+          "Data Privacy": "not_covered",
+          "Costs": "not_covered",
+          "Timeline": "covered"
+        }
+      }
+    ]
+  },
+  "focus": {
+    "pitch_ratio_threshold": 3.5,
+    "pitch_recordings_detected": "4/4",
+    "pitch_ratio_range": [
+      5.1,
+      5.4
+    ],
+    "regular_recordings_kept_full": "96/96",
+    "regular_ratio_range": [
+      0.7,
+      2.3
+    ]
+  }
+}

@@ -1,0 +1,107 @@
+[
+  {
+    "gate": "gate 0.60",
+    "dev_macro_f1": 0.742,
+    "dev_contradiction": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.857,
+      "support": 3
+    },
+    "pitch_dev": {
+      "contradiction_recall": "0/4",
+      "false_contradicted_sections": 0,
+      "covered_accuracy": 0.933
+    }
+  },
+  {
+    "gate": "gate 0.55",
+    "dev_macro_f1": 0.742,
+    "dev_contradiction": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.857,
+      "support": 3
+    },
+    "pitch_dev": {
+      "contradiction_recall": "0/4",
+      "false_contradicted_sections": 0,
+      "covered_accuracy": 0.933
+    }
+  },
+  {
+    "gate": "gate 0.50",
+    "dev_macro_f1": 0.742,
+    "dev_contradiction": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.857,
+      "support": 3
+    },
+    "pitch_dev": {
+      "contradiction_recall": "0/4",
+      "false_contradicted_sections": 0,
+      "covered_accuracy": 0.933
+    }
+  },
+  {
+    "gate": "gate 0.45",
+    "dev_macro_f1": 0.742,
+    "dev_contradiction": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.857,
+      "support": 3
+    },
+    "pitch_dev": {
+      "contradiction_recall": "4/4",
+      "false_contradicted_sections": 4,
+      "covered_accuracy": 0.933
+    }
+  },
+  {
+    "gate": "gate 0.40",
+    "dev_macro_f1": 0.722,
+    "dev_contradiction": {
+      "precision": 0.6,
+      "recall": 1.0,
+      "f1": 0.75,
+      "support": 3
+    },
+    "pitch_dev": {
+      "contradiction_recall": "4/4",
+      "false_contradicted_sections": 6,
+      "covered_accuracy": 0.933
+    }
+  },
+  {
+    "gate": "gate 0.35",
+    "dev_macro_f1": 0.656,
+    "dev_contradiction": {
+      "precision": 0.375,
+      "recall": 1.0,
+      "f1": 0.545,
+      "support": 3
+    },
+    "pitch_dev": {
+      "contradiction_recall": "4/4",
+      "false_contradicted_sections": 8,
+      "covered_accuracy": 0.933
+    }
+  },
+  {
+    "gate": "0.60 | 0.45 + >=2 shared words (default)",
+    "dev_macro_f1": 0.742,
+    "dev_contradiction": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.857,
+      "support": 3
+    },
+    "pitch_dev": {
+      "contradiction_recall": "4/4",
+      "false_contradicted_sections": 0,
+      "covered_accuracy": 0.933
+    }
+  }
+]

@@ -1,0 +1,123 @@
+{
+  "current": {
+    "pairs": 60,
+    "gold_contradictions": 8,
+    "found": 8,
+    "false_contradictions": 5,
+    "missed": 0,
+    "precision": 0.615,
+    "recall": 1.0,
+    "false_list": [
+      [
+        "trap",
+        "Study rooms in public libraries are often full at exam time.",
+        "At exam time, library study rooms are always full"
+      ],
+      [
+        "trap",
+        "A booking is released automatically if nobody checks in within fifteen minutes.",
+        "a booking is cancelled automatically when nobody checks in within 15 minutes."
+      ],
+      [
+        "trap",
+        "Tickets are usually sold out.",
+        "Tickets are always sold out."
+      ],
+      [
+        "trap",
+        "The battery lasts two days.",
+        "The battery lasts 48 hours, and it never overheats."
+      ],
+      [
+        "c07_para S4",
+        "One challenge is that the sun does not always shine.",
+        "A problem is that there is no sunshine at night or when it's cloudy."
+      ]
+    ],
+    "missed_list": []
+  },
+  "cue": {
+    "pairs": 60,
+    "gold_contradictions": 8,
+    "found": 6,
+    "false_contradictions": 1,
+    "missed": 2,
+    "precision": 0.857,
+    "recall": 0.75,
+    "false_list": [
+      [
+        "trap",
+        "The battery lasts two days.",
+        "The battery lasts 48 hours, and it never overheats."
+      ]
+    ],
+    "missed_list": [
+      [
+        "c06_mixed S3",
+        "However, spending too much time online can harm mental health.",
+        "Spending time online is good for mental health."
+      ],
+      [
+        "c07_mixed S3",
+        "The cost of solar panels has fallen sharply in the last ten years.",
+        "Solar panels have become more expensive recently."
+      ]
+    ]
+  },
+  "cue+gate45": {
+    "pairs": 60,
+    "gold_contradictions": 8,
+    "found": 6,
+    "false_contradictions": 1,
+    "missed": 2,
+    "precision": 0.857,
+    "recall": 0.75,
+    "false_list": [
+      [
+        "trap",
+        "The battery lasts two days.",
+        "The battery lasts 48 hours, and it never overheats."
+      ]
+    ],
+    "missed_list": [
+      [
+        "c06_mixed S3",
+        "However, spending too much time online can harm mental health.",
+        "Spending time online is good for mental health."
+      ],
+      [
+        "c07_mixed S3",
+        "The cost of solar panels has fallen sharply in the last ten years.",
+        "Solar panels have become more expensive recently."
+      ]
+    ]
+  },
+  "cue+gate40": {
+    "pairs": 60,
+    "gold_contradictions": 8,
+    "found": 6,
+    "false_contradictions": 1,
+    "missed": 2,
+    "precision": 0.857,
+    "recall": 0.75,
+    "false_list": [
+      [
+        "trap",
+        "The battery lasts two days.",
+        "The battery lasts 48 hours, and it never overheats."
+      ]
+    ],
+    "missed_list": [
+      [
+        "c06_mixed S3",
+        "However, spending too much time online can harm mental health.",
+        "Spending time online is good for mental health."
+      ],
+      [
+        "c07_mixed S3",
+        "The cost of solar panels has fallen sharply in the last ten years.",
+        "Solar panels have become more expensive recently."
+      ]
+    ]
+  }
+}

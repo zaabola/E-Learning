@@ -1,0 +1,1248 @@
+{
+  "prompt": "v3",
+  "n_recordings": {
+    "dev": 52,
+    "test": 44
+  },
+  "splits": {
+    "dev": {
+      "text (ASR + NLI)": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 1.0,
+            "recall": 0.714,
+            "f1": 0.833,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.343,
+            "recall": 0.857,
+            "f1": 0.49,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.828,
+            "recall": 0.923,
+            "f1": 0.873,
+            "support": 52
+          },
+          "macro_f1": 0.799,
+          "accuracy": 0.785
+        },
+        "answered_accuracy": 0.806,
+        "n_labels": 260,
+        "n_uncertain": 23,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 12,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 120,
+            "not_detected": 6,
+            "partial": 42
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 48,
+            "partial": 4
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 4,
+            "partial": 24
+          }
+        }
+      },
+      "voxtral-mini-3b-2507 | audio | guard 0.0": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.803,
+            "recall": 0.946,
+            "f1": 0.869,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.368,
+            "recall": 0.25,
+            "f1": 0.298,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 0.714,
+            "recall": 0.417,
+            "f1": 0.526,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.889,
+            "recall": 0.615,
+            "f1": 0.727,
+            "support": 52
+          },
+          "macro_f1": 0.605,
+          "accuracy": 0.781
+        },
+        "answered_accuracy": 0.781,
+        "n_labels": 260,
+        "n_uncertain": 0,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 5,
+            "equivalent": 4,
+            "not_detected": 3,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 1,
+            "equivalent": 159,
+            "not_detected": 1,
+            "partial": 7
+          },
+          "not_detected": {
+            "contradiction": 1,
+            "equivalent": 14,
+            "not_detected": 32,
+            "partial": 5
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 21,
+            "not_detected": 0,
+            "partial": 7
+          }
+        },
+        "agreement_rate": 0.562,
+        "audio_seconds_mean": 72.2,
+        "audio_rtf_mean": 4.38
+      },
+      "voxtral-mini-3b-2507 | audio | guard 0.5": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.846,
+            "recall": 0.946,
+            "f1": 0.893,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.368,
+            "recall": 0.25,
+            "f1": 0.298,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 0.8,
+            "recall": 0.333,
+            "f1": 0.471,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.896,
+            "recall": 0.827,
+            "f1": 0.86,
+            "support": 52
+          },
+          "macro_f1": 0.63,
+          "accuracy": 0.819
+        },
+        "answered_accuracy": 0.815,
+        "n_labels": 260,
+        "n_uncertain": 12,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 4,
+            "equivalent": 4,
+            "not_detected": 4,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 1,
+            "equivalent": 159,
+            "not_detected": 1,
+            "partial": 7
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 4,
+            "not_detected": 43,
+            "partial": 5
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 21,
+            "not_detected": 0,
+            "partial": 7
+          }
+        },
+        "agreement_rate": 0.562,
+        "audio_seconds_mean": 72.2,
+        "audio_rtf_mean": 4.38
+      },
+      "voxtral-mini-3b-2507 | agree | guard 0.0": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 1.0,
+            "recall": 0.667,
+            "f1": 0.8,
+            "support": 168
+          },
+          "partial": {
+            "precision": 1.0,
+            "recall": 0.179,
+            "f1": 0.303,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 0.417,
+            "f1": 0.588,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.377,
+            "recall": 1.0,
+            "f1": 0.547,
+            "support": 52
+          },
+          "macro_f1": 0.559,
+          "accuracy": 0.669
+        },
+        "answered_accuracy": 1.0,
+        "n_labels": 260,
+        "n_uncertain": 114,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 5,
+            "equivalent": 0,
+            "not_detected": 7,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 112,
+            "not_detected": 56,
+            "partial": 0
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 52,
+            "partial": 0
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 23,
+            "partial": 5
+          }
+        },
+        "agreement_rate": 0.562,
+        "audio_seconds_mean": 72.2,
+        "audio_rtf_mean": 4.38
+      },
+      "voxtral-mini-3b-2507 | agree | guard 0.5": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 1.0,
+            "recall": 0.667,
+            "f1": 0.8,
+            "support": 168
+          },
+          "partial": {
+            "precision": 1.0,
+            "recall": 0.179,
+            "f1": 0.303,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 0.333,
+            "f1": 0.5,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.374,
+            "recall": 1.0,
+            "f1": 0.545,
+            "support": 52
+          },
+          "macro_f1": 0.537,
+          "accuracy": 0.665
+        },
+        "answered_accuracy": 1.0,
+        "n_labels": 260,
+        "n_uncertain": 115,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 4,
+            "equivalent": 0,
+            "not_detected": 8,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 112,
+            "not_detected": 56,
+            "partial": 0
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 52,
+            "partial": 0
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 23,
+            "partial": 5
+          }
+        },
+        "agreement_rate": 0.562,
+        "audio_seconds_mean": 72.2,
+        "audio_rtf_mean": 4.38
+      },
+      "voxtral-mini-3b-2507 | audio_resolves | guard 0.0": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.962,
+            "recall": 0.75,
+            "f1": 0.843,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.351,
+            "recall": 0.929,
+            "f1": 0.51,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 0.923,
+            "recall": 1.0,
+            "f1": 0.96,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 1.0,
+            "recall": 0.808,
+            "f1": 0.894,
+            "support": 52
+          },
+          "macro_f1": 0.802,
+          "accuracy": 0.792
+        },
+        "answered_accuracy": 0.792,
+        "n_labels": 260,
+        "n_uncertain": 0,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 12,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 126,
+            "not_detected": 0,
+            "partial": 42
+          },
+          "not_detected": {
+            "contradiction": 1,
+            "equivalent": 3,
+            "not_detected": 42,
+            "partial": 6
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 2,
+            "not_detected": 0,
+            "partial": 26
+          }
+        },
+        "agreement_rate": 0.562,
+        "audio_seconds_mean": 72.2,
+        "audio_rtf_mean": 4.38
+      },
+      "voxtral-mini-3b-2507 | audio_resolves | guard 0.5": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.984,
+            "recall": 0.75,
+            "f1": 0.851,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.351,
+            "recall": 0.929,
+            "f1": 0.51,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 1.0,
+            "recall": 0.885,
+            "f1": 0.939,
+            "support": 52
+          },
+          "macro_f1": 0.825,
+          "accuracy": 0.808
+        },
+        "answered_accuracy": 0.805,
+        "n_labels": 260,
+        "n_uncertain": 4,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 12,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 126,
+            "not_detected": 0,
+            "partial": 42
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 46,
+            "partial": 6
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 2,
+            "not_detected": 0,
+            "partial": 26
+          }
+        },
+        "agreement_rate": 0.562,
+        "audio_seconds_mean": 72.2,
+        "audio_rtf_mean": 4.38
+      },
+      "gemma-4-e2b-it | audio | guard 0.0": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.839,
+            "recall": 0.964,
+            "f1": 0.898,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.105,
+            "recall": 0.143,
+            "f1": 0.121,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 1.0,
+            "recall": 0.558,
+            "f1": 0.716,
+            "support": 52
+          },
+          "macro_f1": 0.434,
+          "accuracy": 0.75
+        },
+        "answered_accuracy": 0.75,
+        "n_labels": 260,
+        "n_uncertain": 0,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 0,
+            "equivalent": 6,
+            "not_detected": 0,
+            "partial": 6
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 162,
+            "not_detected": 0,
+            "partial": 6
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 1,
+            "not_detected": 29,
+            "partial": 22
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 24,
+            "not_detected": 0,
+            "partial": 4
+          }
+        },
+        "agreement_rate": 0.577,
+        "audio_seconds_mean": 60.3,
+        "audio_rtf_mean": 3.6
+      },
+      "gemma-4-e2b-it | audio | guard 0.5": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.839,
+            "recall": 0.964,
+            "f1": 0.898,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.105,
+            "recall": 0.143,
+            "f1": 0.121,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 1.0,
+            "recall": 0.558,
+            "f1": 0.716,
+            "support": 52
+          },
+          "macro_f1": 0.434,
+          "accuracy": 0.75
+        },
+        "answered_accuracy": 0.75,
+        "n_labels": 260,
+        "n_uncertain": 0,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 0,
+            "equivalent": 6,
+            "not_detected": 0,
+            "partial": 6
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 162,
+            "not_detected": 0,
+            "partial": 6
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 1,
+            "not_detected": 29,
+            "partial": 22
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 24,
+            "not_detected": 0,
+            "partial": 4
+          }
+        },
+        "agreement_rate": 0.577,
+        "audio_seconds_mean": 60.3,
+        "audio_rtf_mean": 3.6
+      },
+      "gemma-4-e2b-it | agree | guard 0.0": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 1.0,
+            "recall": 0.714,
+            "f1": 0.833,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.364,
+            "recall": 0.923,
+            "f1": 0.522,
+            "support": 52
+          },
+          "macro_f1": 0.339,
+          "accuracy": 0.646
+        },
+        "answered_accuracy": 0.947,
+        "n_labels": 260,
+        "n_uncertain": 110,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 12,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 120,
+            "not_detected": 44,
+            "partial": 4
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 48,
+            "partial": 4
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 28,
+            "partial": 0
+          }
+        },
+        "agreement_rate": 0.577,
+        "audio_seconds_mean": 60.3,
+        "audio_rtf_mean": 3.6
+      },
+      "gemma-4-e2b-it | agree | guard 0.5": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 1.0,
+            "recall": 0.714,
+            "f1": 0.833,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.364,
+            "recall": 0.923,
+            "f1": 0.522,
+            "support": 52
+          },
+          "macro_f1": 0.339,
+          "accuracy": 0.646
+        },
+        "answered_accuracy": 0.947,
+        "n_labels": 260,
+        "n_uncertain": 110,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 12,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 120,
+            "not_detected": 44,
+            "partial": 4
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 48,
+            "partial": 4
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 28,
+            "partial": 0
+          }
+        },
+        "agreement_rate": 0.577,
+        "audio_seconds_mean": 60.3,
+        "audio_rtf_mean": 3.6
+      },
+      "gemma-4-e2b-it | audio_resolves | guard 0.0": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 1.0,
+            "recall": 0.738,
+            "f1": 0.849,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.341,
+            "recall": 1.0,
+            "f1": 0.509,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 1.0,
+            "recall": 0.808,
+            "f1": 0.894,
+            "support": 52
+          },
+          "macro_f1": 0.813,
+          "accuracy": 0.792
+        },
+        "answered_accuracy": 0.792,
+        "n_labels": 260,
+        "n_uncertain": 0,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 12,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 124,
+            "not_detected": 0,
+            "partial": 44
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 42,
+            "partial": 10
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 28
+          }
+        },
+        "agreement_rate": 0.577,
+        "audio_seconds_mean": 60.3,
+        "audio_rtf_mean": 3.6
+      },
+      "gemma-4-e2b-it | audio_resolves | guard 0.5": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 1.0,
+            "recall": 0.738,
+            "f1": 0.849,
+            "support": 168
+          },
+          "partial": {
+            "precision": 0.341,
+            "recall": 1.0,
+            "f1": 0.509,
+            "support": 28
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 1.0,
+            "recall": 0.808,
+            "f1": 0.894,
+            "support": 52
+          },
+          "macro_f1": 0.813,
+          "accuracy": 0.792
+        },
+        "answered_accuracy": 0.792,
+        "n_labels": 260,
+        "n_uncertain": 0,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 12,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 124,
+            "not_detected": 0,
+            "partial": 44
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 42,
+            "partial": 10
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 0,
+            "partial": 28
+          }
+        },
+        "agreement_rate": 0.577,
+        "audio_seconds_mean": 60.3,
+        "audio_rtf_mean": 3.6
+      }
+    },
+    "test": {
+      "text (ASR + NLI)": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.97,
+            "recall": 0.849,
+            "f1": 0.905,
+            "support": 152
+          },
+          "partial": {
+            "precision": 0.552,
+            "recall": 0.8,
+            "f1": 0.653,
+            "support": 20
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 0.667,
+            "f1": 0.8,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.72,
+            "recall": 1.0,
+            "f1": 0.837,
+            "support": 36
+          },
+          "macro_f1": 0.799,
+          "accuracy": 0.859
+        },
+        "answered_accuracy": 0.915,
+        "n_labels": 220,
+        "n_uncertain": 19,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 8,
+            "equivalent": 0,
+            "not_detected": 4,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 129,
+            "not_detected": 10,
+            "partial": 13
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 36,
+            "partial": 0
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 4,
+            "not_detected": 0,
+            "partial": 16
+          }
+        }
+      },
+      "voxtral-mini-3b-2507 | audio | guard 0.0": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.814,
+            "recall": 0.921,
+            "f1": 0.864,
+            "support": 152
+          },
+          "partial": {
+            "precision": 0.083,
+            "recall": 0.05,
+            "f1": 0.062,
+            "support": 20
+          },
+          "contradiction": {
+            "precision": 0.6,
+            "recall": 0.25,
+            "f1": 0.353,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.839,
+            "recall": 0.722,
+            "f1": 0.776,
+            "support": 36
+          },
+          "macro_f1": 0.514,
+          "accuracy": 0.773
+        },
+        "answered_accuracy": 0.773,
+        "n_labels": 220,
+        "n_uncertain": 0,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 3,
+            "equivalent": 8,
+            "not_detected": 0,
+            "partial": 1
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 140,
+            "not_detected": 4,
+            "partial": 8
+          },
+          "not_detected": {
+            "contradiction": 2,
+            "equivalent": 6,
+            "not_detected": 26,
+            "partial": 2
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 18,
+            "not_detected": 1,
+            "partial": 1
+          }
+        },
+        "agreement_rate": 0.682,
+        "audio_seconds_mean": 61.8,
+        "audio_rtf_mean": 3.61
+      },
+      "voxtral-mini-3b-2507 | audio | guard 0.5": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.857,
+            "recall": 0.908,
+            "f1": 0.882,
+            "support": 152
+          },
+          "partial": {
+            "precision": 0.083,
+            "recall": 0.05,
+            "f1": 0.062,
+            "support": 20
+          },
+          "contradiction": {
+            "precision": 0.6,
+            "recall": 0.25,
+            "f1": 0.353,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.762,
+            "recall": 0.889,
+            "f1": 0.821,
+            "support": 36
+          },
+          "macro_f1": 0.529,
+          "accuracy": 0.791
+        },
+        "answered_accuracy": 0.804,
+        "n_labels": 220,
+        "n_uncertain": 11,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 3,
+            "equivalent": 6,
+            "not_detected": 2,
+            "partial": 1
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 138,
+            "not_detected": 6,
+            "partial": 8
+          },
+          "not_detected": {
+            "contradiction": 2,
+            "equivalent": 0,
+            "not_detected": 32,
+            "partial": 2
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 17,
+            "not_detected": 2,
+            "partial": 1
+          }
+        },
+        "agreement_rate": 0.682,
+        "audio_seconds_mean": 61.8,
+        "audio_rtf_mean": 3.61
+      },
+      "voxtral-mini-3b-2507 | agree | guard 0.0": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.968,
+            "recall": 0.789,
+            "f1": 0.87,
+            "support": 152
+          },
+          "partial": {
+            "precision": 1.0,
+            "recall": 0.05,
+            "f1": 0.095,
+            "support": 20
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.391,
+            "recall": 1.0,
+            "f1": 0.562,
+            "support": 36
+          },
+          "macro_f1": 0.482,
+          "accuracy": 0.727
+        },
+        "answered_accuracy": 0.973,
+        "n_labels": 220,
+        "n_uncertain": 70,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 3,
+            "equivalent": 0,
+            "not_detected": 9,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 120,
+            "not_detected": 32,
+            "partial": 0
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 36,
+            "partial": 0
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 4,
+            "not_detected": 15,
+            "partial": 1
+          }
+        },
+        "agreement_rate": 0.682,
+        "audio_seconds_mean": 61.8,
+        "audio_rtf_mean": 3.61
+      },
+      "voxtral-mini-3b-2507 | agree | guard 0.5": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.967,
+            "recall": 0.776,
+            "f1": 0.861,
+            "support": 152
+          },
+          "partial": {
+            "precision": 1.0,
+            "recall": 0.05,
+            "f1": 0.095,
+            "support": 20
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.383,
+            "recall": 1.0,
+            "f1": 0.554,
+            "support": 36
+          },
+          "macro_f1": 0.478,
+          "accuracy": 0.718
+        },
+        "answered_accuracy": 0.973,
+        "n_labels": 220,
+        "n_uncertain": 72,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 3,
+            "equivalent": 0,
+            "not_detected": 9,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 118,
+            "not_detected": 34,
+            "partial": 0
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 36,
+            "partial": 0
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 4,
+            "not_detected": 15,
+            "partial": 1
+          }
+        },
+        "agreement_rate": 0.682,
+        "audio_seconds_mean": 61.8,
+        "audio_rtf_mean": 3.61
+      },
+      "voxtral-mini-3b-2507 | audio_resolves | guard 0.0": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.938,
+            "recall": 0.895,
+            "f1": 0.916,
+            "support": 152
+          },
+          "partial": {
+            "precision": 0.552,
+            "recall": 0.8,
+            "f1": 0.653,
+            "support": 20
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 0.667,
+            "f1": 0.8,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.921,
+            "recall": 0.972,
+            "f1": 0.946,
+            "support": 36
+          },
+          "macro_f1": 0.829,
+          "accuracy": 0.886
+        },
+        "answered_accuracy": 0.886,
+        "n_labels": 220,
+        "n_uncertain": 0,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 8,
+            "equivalent": 4,
+            "not_detected": 0,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 136,
+            "not_detected": 3,
+            "partial": 13
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 1,
+            "not_detected": 35,
+            "partial": 0
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 4,
+            "not_detected": 0,
+            "partial": 16
+          }
+        },
+        "agreement_rate": 0.682,
+        "audio_seconds_mean": 61.8,
+        "audio_rtf_mean": 3.61
+      },
+      "voxtral-mini-3b-2507 | audio_resolves | guard 0.5": {
+        "script_labels": {
+          "equivalent": {
+            "precision": 0.958,
+            "recall": 0.895,
+            "f1": 0.925,
+            "support": 152
+          },
+          "partial": {
+            "precision": 0.552,
+            "recall": 0.8,
+            "f1": 0.653,
+            "support": 20
+          },
+          "contradiction": {
+            "precision": 1.0,
+            "recall": 0.667,
+            "f1": 0.8,
+            "support": 12
+          },
+          "not_detected": {
+            "precision": 0.878,
+            "recall": 1.0,
+            "f1": 0.935,
+            "support": 36
+          },
+          "macro_f1": 0.828,
+          "accuracy": 0.891
+        },
+        "answered_accuracy": 0.899,
+        "n_labels": 220,
+        "n_uncertain": 3,
+        "confusion": {
+          "contradiction": {
+            "contradiction": 8,
+            "equivalent": 2,
+            "not_detected": 2,
+            "partial": 0
+          },
+          "equivalent": {
+            "contradiction": 0,
+            "equivalent": 136,
+            "not_detected": 3,
+            "partial": 13
+          },
+          "not_detected": {
+            "contradiction": 0,
+            "equivalent": 0,
+            "not_detected": 36,
+            "partial": 0
+          },
+          "partial": {
+            "contradiction": 0,
+            "equivalent": 4,
+            "not_detected": 0,
+            "partial": 16
+          }
+        },
+        "agreement_rate": 0.682,
+        "audio_seconds_mean": 61.8,
+        "audio_rtf_mean": 3.61
+      }
+    }
+  },
+  "dev_selected": "voxtral-mini-3b-2507 | audio_resolves | guard 0.5"
+}

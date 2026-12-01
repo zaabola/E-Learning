@@ -1,0 +1,76 @@
+{
+  "current": {
+    "pairs": 84,
+    "gold_contradictions": 11,
+    "found": 10,
+    "false_contradictions": 1,
+    "missed": 1,
+    "precision": 0.909,
+    "recall": 0.909,
+    "false_list": [
+      [
+        "trap",
+        "The app raised its first flood alert on 9 March.",
+        "An automatic flood alert fires on 9 March, with no gauge in the river."
+      ]
+    ],
+    "missed_list": [
+      [
+        "c01_contra S4",
+        "However, it may reduce direct interaction with teachers and classmates.",
+        "Online learning actually increases face-to-face interaction with teachers."
+      ]
+    ]
+  },
+  "cue": {
+    "pairs": 84,
+    "gold_contradictions": 11,
+    "found": 10,
+    "false_contradictions": 0,
+    "missed": 1,
+    "precision": 1.0,
+    "recall": 0.909,
+    "false_list": [],
+    "missed_list": [
+      [
+        "c01_contra S4",
+        "However, it may reduce direct interaction with teachers and classmates.",
+        "Online learning actually increases face-to-face interaction with teachers."
+      ]
+    ]
+  },
+  "cue+gate45": {
+    "pairs": 84,
+    "gold_contradictions": 11,
+    "found": 10,
+    "false_contradictions": 0,
+    "missed": 1,
+    "precision": 1.0,
+    "recall": 0.909,
+    "false_list": [],
+    "missed_list": [
+      [
+        "c01_contra S4",
+        "However, it may reduce direct interaction with teachers and classmates.",
+        "Online learning actually increases face-to-face interaction with teachers."
+      ]
+    ]
+  },
+  "cue+gate40": {
+    "pairs": 84,
+    "gold_contradictions": 11,
+    "found": 10,
+    "false_contradictions": 0,
+    "missed": 1,
+    "precision": 1.0,
+    "recall": 0.909,
+    "false_list": [],
+    "missed_list": [
+      [
+        "c01_contra S4",
+        "However, it may reduce direct interaction with teachers and classmates.",
+        "Online learning actually increases face-to-face interaction with teachers."
+      ]
+    ]
+  }
+}

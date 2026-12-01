@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+*.egg-info/
+
+# Secrets
+.env
+.streamlit/secrets.toml
+
+# Data: external corpora and generated audio are never committed
+data/external/
+data/synthetic/audio/
+data/uploads/
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.webm
+
+# Model caches
+models/
+.cache/
+
+# Eval scratch (results/*.json ARE committed)
+eval/results/raw/
+
+# LLM judgement cache (may contain transcript text)
+data/cache/
+
+# User test material at the project root (recordings of people): never committed or packaged
+/test_*/

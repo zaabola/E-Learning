@@ -1,0 +1,724 @@
+{
+  "date": "2026-11-22 22:08",
+  "llm": true,
+  "audio_model": "voxtral-mini-3b-2507",
+  "failed_checks": 0,
+  "scenarios": [
+    {
+      "scenario": "paraphrase_upload_llm",
+      "seconds": 228.1,
+      "status": "ok",
+      "warnings": [],
+      "report_source": "llm",
+      "labels": [
+        "equivalent",
+        "not_detected",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "additional"
+      ],
+      "audio_labels": [
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent"
+      ],
+      "crossmodal": {
+        "audio_model_id": "llama.cpp-mtmd/Voxtral-Mini-3B-2507-Q4_K_M.gguf [audio-judge-v3]",
+        "fusion_rule": "audio_resolves",
+        "n_ideas": 5,
+        "n_agree": 4,
+        "agreement_rate": 0.8,
+        "disagreements": [
+          "S2"
+        ],
+        "n_windows": 1,
+        "audio_seconds": 66.52,
+        "error": null
+      },
+      "checks": [
+        {
+          "check": "status is not insufficient",
+          "ok": true,
+          "detail": "ok "
+        },
+        {
+          "check": "audio path ran: the audio model labelled every script idea",
+          "ok": true,
+          "detail": "5/5 labelled, agreement 0.80, 67 s"
+        },
+        {
+          "check": "both modality labels recorded per script idea",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "adherence carries the framing note",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "no band on INSUFFICIENT dimensions",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "pronunciation has no band",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report produced",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report free of banned judgements",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "no 'confidence' wording",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "paraphrases matched (covered+partial >= 0.6)",
+          "ok": true,
+          "detail": "0.80"
+        },
+        {
+          "check": "fillers kept in transcript",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "scenario": "contradiction_detected",
+      "seconds": 83.0,
+      "status": "ok",
+      "warnings": [],
+      "report_source": "LLM not used (turned off or not available)",
+      "labels": [
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "contradiction",
+        "uncertain",
+        "additional",
+        "additional"
+      ],
+      "audio_labels": [
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "not_detected",
+        "equivalent"
+      ],
+      "crossmodal": {
+        "audio_model_id": "llama.cpp-mtmd/Voxtral-Mini-3B-2507-Q4_K_M.gguf [audio-judge-v3]",
+        "fusion_rule": "audio_resolves",
+        "n_ideas": 5,
+        "n_agree": 3,
+        "agreement_rate": 0.6,
+        "disagreements": [
+          "S4",
+          "S5"
+        ],
+        "n_windows": 1,
+        "audio_seconds": 58.49,
+        "error": null
+      },
+      "checks": [
+        {
+          "check": "status is not insufficient",
+          "ok": true,
+          "detail": "ok "
+        },
+        {
+          "check": "audio path ran: the audio model labelled every script idea",
+          "ok": true,
+          "detail": "5/5 labelled, agreement 0.60, 58 s"
+        },
+        {
+          "check": "both modality labels recorded per script idea",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "adherence carries the framing note",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "no band on INSUFFICIENT dimensions",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "pronunciation has no band",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report produced",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report free of banned judgements",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "no 'confidence' wording",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "a contradiction is found",
+          "ok": true,
+          "detail": "['equivalent', 'equivalent', 'equivalent', 'contradiction', 'uncertain', 'additional', 'additional']"
+        }
+      ]
+    },
+    {
+      "scenario": "mp3_upload_omission_addition",
+      "seconds": 63.6,
+      "status": "ok",
+      "warnings": [],
+      "report_source": "LLM not used (turned off or not available)",
+      "labels": [
+        "equivalent",
+        "not_detected",
+        "not_detected",
+        "partial",
+        "equivalent",
+        "additional"
+      ],
+      "audio_labels": [
+        "equivalent",
+        "not_detected",
+        "partial",
+        "equivalent",
+        "equivalent"
+      ],
+      "crossmodal": {
+        "audio_model_id": "llama.cpp-mtmd/Voxtral-Mini-3B-2507-Q4_K_M.gguf [audio-judge-v3]",
+        "fusion_rule": "audio_resolves",
+        "n_ideas": 5,
+        "n_agree": 3,
+        "agreement_rate": 0.6,
+        "disagreements": [
+          "S3",
+          "S4"
+        ],
+        "n_windows": 1,
+        "audio_seconds": 57.63,
+        "error": null
+      },
+      "checks": [
+        {
+          "check": "status is not insufficient",
+          "ok": true,
+          "detail": "ok "
+        },
+        {
+          "check": "audio path ran: the audio model labelled every script idea",
+          "ok": true,
+          "detail": "5/5 labelled, agreement 0.60, 58 s"
+        },
+        {
+          "check": "both modality labels recorded per script idea",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "adherence carries the framing note",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "no band on INSUFFICIENT dimensions",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "pronunciation has no band",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report produced",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report free of banned judgements",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "no 'confidence' wording",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "omission found (not_detected)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "addition found",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "scenario": "wrong_script",
+      "seconds": 57.8,
+      "status": "ok",
+      "warnings": [],
+      "report_source": "LLM not used (turned off or not available)",
+      "labels": [
+        "not_detected",
+        "not_detected",
+        "not_detected",
+        "not_detected",
+        "not_detected",
+        "additional",
+        "additional"
+      ],
+      "audio_labels": [
+        "not_detected",
+        "equivalent",
+        "not_detected",
+        "not_detected",
+        "not_detected"
+      ],
+      "crossmodal": {
+        "audio_model_id": "llama.cpp-mtmd/Voxtral-Mini-3B-2507-Q4_K_M.gguf [audio-judge-v3]",
+        "fusion_rule": "audio_resolves",
+        "n_ideas": 5,
+        "n_agree": 3,
+        "agreement_rate": 0.6,
+        "disagreements": [
+          "S2",
+          "S5"
+        ],
+        "n_windows": 1,
+        "audio_seconds": 54.13,
+        "error": null
+      },
+      "checks": [
+        {
+          "check": "status is not insufficient",
+          "ok": true,
+          "detail": "ok "
+        },
+        {
+          "check": "audio path ran: the audio model labelled every script idea",
+          "ok": true,
+          "detail": "5/5 labelled, agreement 0.60, 54 s"
+        },
+        {
+          "check": "both modality labels recorded per script idea",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "adherence carries the framing note",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "no band on INSUFFICIENT dimensions",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "pronunciation has no band",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report produced",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report free of banned judgements",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "no 'confidence' wording",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "unrelated talk: covered rate <= 0.2",
+          "ok": true,
+          "detail": "0.00"
+        }
+      ]
+    },
+    {
+      "scenario": "silence_gate",
+      "seconds": 0.2,
+      "status": "insufficient",
+      "warnings": [
+        "The recording is very short (6.0s); at least 10s is needed.",
+        "No speech was detected in the recording.",
+        "The recording volume is very low; move closer to the microphone.",
+        "No scores or report were produced. Please check the input and try again."
+      ],
+      "report_source": "llm",
+      "labels": [],
+      "audio_labels": [],
+      "crossmodal": null,
+      "checks": [
+        {
+          "check": "quality gate stops it (insufficient)",
+          "ok": true,
+          "detail": "insufficient"
+        },
+        {
+          "check": "no bands",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "no report",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "a warning explains why",
+          "ok": true,
+          "detail": "The recording is very short (6.0s); at least 10s is needed.; No speech was detected in the recording.; The recording volume is very low; move closer to the microphone.; No scores or report were produced. Please check the input and try again."
+        }
+      ]
+    },
+    {
+      "scenario": "noisy_playful_no_joke",
+      "seconds": 67.9,
+      "status": "warning",
+      "warnings": [
+        "There seems to be strong background noise."
+      ],
+      "report_source": "LLM not used (turned off or not available)",
+      "labels": [
+        "equivalent",
+        "not_detected",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "additional"
+      ],
+      "audio_labels": [
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent"
+      ],
+      "crossmodal": {
+        "audio_model_id": "llama.cpp-mtmd/Voxtral-Mini-3B-2507-Q4_K_M.gguf [audio-judge-v3]",
+        "fusion_rule": "audio_resolves",
+        "n_ideas": 5,
+        "n_agree": 4,
+        "agreement_rate": 0.8,
+        "disagreements": [
+          "S2"
+        ],
+        "n_windows": 1,
+        "audio_seconds": 61.81,
+        "error": null
+      },
+      "checks": [
+        {
+          "check": "status is not insufficient",
+          "ok": true,
+          "detail": "warning There seems to be strong background noise."
+        },
+        {
+          "check": "audio path ran: the audio model labelled every script idea",
+          "ok": true,
+          "detail": "5/5 labelled, agreement 0.80, 62 s"
+        },
+        {
+          "check": "both modality labels recorded per script idea",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "adherence carries the framing note",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "no band on INSUFFICIENT dimensions",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "pronunciation has no band",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report produced",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report free of banned judgements",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "no 'confidence' wording",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "noise produces a warning",
+          "ok": true,
+          "detail": "There seems to be strong background noise."
+        },
+        {
+          "check": "no joke when results carry warnings",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "scenario": "live_replay_microphone_path",
+      "seconds": 79.9,
+      "status": "ok",
+      "warnings": [],
+      "report_source": "LLM not used (turned off or not available)",
+      "labels": [
+        "equivalent",
+        "not_detected",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "additional"
+      ],
+      "audio_labels": [
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent"
+      ],
+      "crossmodal": {
+        "audio_model_id": "llama.cpp-mtmd/Voxtral-Mini-3B-2507-Q4_K_M.gguf [audio-judge-v3]",
+        "fusion_rule": "audio_resolves",
+        "n_ideas": 5,
+        "n_agree": 4,
+        "agreement_rate": 0.8,
+        "disagreements": [
+          "S2"
+        ],
+        "n_windows": 1,
+        "audio_seconds": 67.99,
+        "error": null
+      },
+      "checks": [
+        {
+          "check": "status is not insufficient",
+          "ok": true,
+          "detail": "ok "
+        },
+        {
+          "check": "audio path ran: the audio model labelled every script idea",
+          "ok": true,
+          "detail": "5/5 labelled, agreement 0.80, 68 s"
+        },
+        {
+          "check": "both modality labels recorded per script idea",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "adherence carries the framing note",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "no band on INSUFFICIENT dimensions",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "pronunciation has no band",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report produced",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report free of banned judgements",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "no 'confidence' wording",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "capture mode recorded as metadata",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "scenario": "real_l2_speech_edacc_llm",
+      "seconds": 619.7,
+      "status": "warning",
+      "warnings": [
+        "1 recognised word(s) outside the detected speech were removed as likely recognition errors."
+      ],
+      "report_source": "llm",
+      "labels": [
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "contradiction",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "partial",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "partial",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "additional"
+      ],
+      "audio_labels": [
+        "not_detected",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "partial",
+        "equivalent",
+        "partial",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "equivalent",
+        "not_detected",
+        "not_detected",
+        "not_detected",
+        "not_detected"
+      ],
+      "crossmodal": {
+        "audio_model_id": "llama.cpp-mtmd/Voxtral-Mini-3B-2507-Q4_K_M.gguf [audio-judge-v3]",
+        "fusion_rule": "audio_resolves",
+        "n_ideas": 22,
+        "n_agree": 11,
+        "agreement_rate": 0.5,
+        "disagreements": [
+          "S1",
+          "S4",
+          "S7",
+          "S12",
+          "S13",
+          "S14",
+          "S17",
+          "S19",
+          "S20",
+          "S21",
+          "S22"
+        ],
+        "n_windows": 1,
+        "audio_seconds": 299.65,
+        "error": null
+      },
+      "checks": [
+        {
+          "check": "status is not insufficient [EDACC-C05-A (L1 Romanian, 75 s)]",
+          "ok": true,
+          "detail": "warning 1 recognised word(s) outside the detected speech were removed as likely recognition errors."
+        },
+        {
+          "check": "audio path ran: the audio model labelled every script idea",
+          "ok": true,
+          "detail": "22/22 labelled, agreement 0.50, 300 s"
+        },
+        {
+          "check": "both modality labels recorded per script idea",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "adherence carries the framing note",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "no band on INSUFFICIENT dimensions",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "pronunciation has no band",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report produced",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "report free of banned judgements",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "check": "no 'confidence' wording",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "own transcript as script: covered+partial >= 0.5",
+          "ok": true,
+          "detail": "0.95"
+        }
+      ],
+      "rerun": "2026-11-22 22:39 after fix b419850 (audio grammar crash on talks > ~50 s)"
+    }
+  ],
+  "note": "7 scenarios from the full run of 2026-11-22 22:08; real_l2_speech_edacc_llm re-run after the fix (see 'rerun')."
+}

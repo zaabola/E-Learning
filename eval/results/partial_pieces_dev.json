@@ -1,0 +1,381 @@
+{
+  "split": "dev",
+  "grid": [
+    {
+      "params": {
+        "piece_check": false
+      },
+      "oracle": {
+        "macro_f1": 0.742,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.476,
+        "contradiction_f1": 0.857,
+        "not_detected_f1": 0.8,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 1,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 8,
+          "equivalent->uncertain": 2,
+          "equivalent->contradiction": 1,
+          "not_detected->partial": 1
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.72,
+        "accuracy": 0.754,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.476,
+        "contradiction_f1": 0.8,
+        "not_detected_f1": 0.787,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 6,
+        "errors": {
+          "equivalent->not_detected": 10,
+          "equivalent->partial": 32,
+          "not_detected->uncertain": 12,
+          "partial->uncertain": 6,
+          "equivalent->uncertain": 6,
+          "partial->contradiction": 2,
+          "equivalent->contradiction": 4,
+          "not_detected->partial": 4
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.633,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->uncertain": 2,
+          "not_covered->uncertain": 4,
+          "covered->not_covered": 1
+        }
+      }
+    },
+    {
+      "params": {
+        "piece_min_words": 2,
+        "piece_min_similarity": 0.3
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.773,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.48,
+        "contradiction_f1": 0.923,
+        "not_detected_f1": 0.873,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 2,
+        "errors": {
+          "equivalent->partial": 44,
+          "equivalent->not_detected": 2,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 2,
+          "partial->contradiction": 2,
+          "not_detected->partial": 4
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.633,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->uncertain": 2,
+          "not_covered->uncertain": 4,
+          "covered->not_covered": 1
+        }
+      }
+    },
+    {
+      "params": {
+        "piece_min_words": 2,
+        "piece_min_similarity": 0.4
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.773,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.48,
+        "contradiction_f1": 0.923,
+        "not_detected_f1": 0.873,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 2,
+        "errors": {
+          "equivalent->partial": 44,
+          "equivalent->not_detected": 2,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 2,
+          "partial->contradiction": 2,
+          "not_detected->partial": 4
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.633,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->uncertain": 2,
+          "not_covered->uncertain": 4,
+          "covered->not_covered": 1
+        }
+      }
+    },
+    {
+      "params": {
+        "piece_min_words": 2,
+        "piece_min_similarity": 0.5
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.77,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.511,
+        "contradiction_f1": 0.923,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 2,
+        "errors": {
+          "equivalent->not_detected": 8,
+          "equivalent->partial": 38,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 2,
+          "partial->contradiction": 2,
+          "not_detected->partial": 4
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.633,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->uncertain": 2,
+          "not_covered->uncertain": 4,
+          "covered->not_covered": 1
+        }
+      }
+    },
+    {
+      "params": {
+        "piece_min_words": 3,
+        "piece_min_similarity": 0.3
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.773,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.48,
+        "contradiction_f1": 0.923,
+        "not_detected_f1": 0.873,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 2,
+        "errors": {
+          "equivalent->partial": 44,
+          "equivalent->not_detected": 2,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 2,
+          "partial->contradiction": 2,
+          "not_detected->partial": 4
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.633,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->uncertain": 2,
+          "not_covered->uncertain": 4,
+          "covered->not_covered": 1
+        }
+      }
+    },
+    {
+      "params": {
+        "piece_min_words": 3,
+        "piece_min_similarity": 0.4
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.773,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.48,
+        "contradiction_f1": 0.923,
+        "not_detected_f1": 0.873,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 2,
+        "errors": {
+          "equivalent->partial": 44,
+          "equivalent->not_detected": 2,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 2,
+          "partial->contradiction": 2,
+          "not_detected->partial": 4
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.633,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->uncertain": 2,
+          "not_covered->uncertain": 4,
+          "covered->not_covered": 1
+        }
+      }
+    },
+    {
+      "params": {
+        "piece_min_words": 3,
+        "piece_min_similarity": 0.5
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.77,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.511,
+        "contradiction_f1": 0.923,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 2,
+        "errors": {
+          "equivalent->not_detected": 8,
+          "equivalent->partial": 38,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 2,
+          "partial->contradiction": 2,
+          "not_detected->partial": 4
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.633,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->uncertain": 2,
+          "not_covered->uncertain": 4,
+          "covered->not_covered": 1
+        }
+      }
+    }
+  ],
+  "best": {
+    "piece_min_words": 3,
+    "piece_min_similarity": 0.4
+  }
+}

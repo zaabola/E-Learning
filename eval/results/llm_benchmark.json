@@ -1,0 +1,671 @@
+{
+  "speed": {
+    "rows": [
+      {
+        "model": "qwen3-4b-instruct-2507",
+        "threads": 4,
+        "n_ctx": 2048,
+        "load_s": 7.6,
+        "prompt_tokens": 167,
+        "prompt_tok_per_s": 39.4,
+        "gen_tokens": 61,
+        "gen_tok_per_s": 7.13
+      },
+      {
+        "model": "qwen3-4b-instruct-2507",
+        "threads": 8,
+        "n_ctx": 2048,
+        "load_s": 4.0,
+        "prompt_tokens": 167,
+        "prompt_tok_per_s": 28.7,
+        "gen_tokens": 61,
+        "gen_tok_per_s": 5.46
+      },
+      {
+        "model": "llama-3.2-3b-instruct",
+        "threads": 4,
+        "n_ctx": 2048,
+        "load_s": 5.2,
+        "prompt_tokens": 188,
+        "prompt_tok_per_s": 33.9,
+        "gen_tokens": 75,
+        "gen_tok_per_s": 8.18
+      },
+      {
+        "model": "llama-3.2-3b-instruct",
+        "threads": 8,
+        "n_ctx": 2048,
+        "load_s": 2.9,
+        "prompt_tokens": 188,
+        "prompt_tok_per_s": 41.0,
+        "gen_tokens": 75,
+        "gen_tok_per_s": 5.85
+      },
+      {
+        "model": "phi-4-mini-instruct",
+        "threads": 4,
+        "n_ctx": 2048,
+        "load_s": 5.1,
+        "prompt_tokens": 159,
+        "prompt_tok_per_s": 33.2,
+        "gen_tokens": 64,
+        "gen_tok_per_s": 8.15
+      },
+      {
+        "model": "phi-4-mini-instruct",
+        "threads": 8,
+        "n_ctx": 2048,
+        "load_s": 4.5,
+        "prompt_tokens": 159,
+        "prompt_tok_per_s": 30.2,
+        "gen_tokens": 64,
+        "gen_tok_per_s": 7.58
+      }
+    ],
+    "machine_at_start": {
+      "cpu_percent": 30.3,
+      "free_ram_gb": 9.7
+    },
+    "date": "2026-11-21 22:37"
+  },
+  "selection": {
+    "ranking": [
+      "qwen3-4b-instruct-2507",
+      "phi-4-mini-instruct"
+    ],
+    "selected": "qwen3-4b-instruct-2507",
+    "rule": "dev verifier macro-F1, then report first-attempt pass rate, then valid-JSON rate, then latency"
+  },
+  "verifier": {
+    "n_units": 30,
+    "gold_distribution": {
+      "equivalent": 11,
+      "partial": 6,
+      "contradiction": 1,
+      "not_detected": 12
+    },
+    "models": {
+      "qwen3-4b-instruct-2507": {
+        "model_id": "llama.cpp/Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+        "licence": "apache-2.0",
+        "labels": {
+          "equivalent": {
+            "precision": 0.526,
+            "recall": 0.909,
+            "f1": 0.667,
+            "support": 11
+          },
+          "partial": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 6
+          },
+          "contradiction": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.667,
+            "support": 1
+          },
+          "not_detected": {
+            "precision": 0.8,
+            "recall": 0.333,
+            "f1": 0.471,
+            "support": 12
+          },
+          "macro_f1": 0.451,
+          "accuracy": 0.5
+        },
+        "valid_rate": 0.933,
+        "alignment_accuracy": 1.0,
+        "mean_seconds": 22.75,
+        "n_timed_calls": 30,
+        "gen_tok_per_s": 1.47,
+        "predictions": [
+          {
+            "variant": "c01_para",
+            "script": "They can study from home.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c01_mixed",
+            "script": "They can study from home.",
+            "gold": "not_detected",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c01_mixed",
+            "script": "However, it may reduce direct interaction with teachers and classmates.",
+            "gold": "partial",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c01_contra",
+            "script": "However, it may reduce direct interaction with teachers and classmates.",
+            "gold": "contradiction",
+            "pred": "contradiction"
+          },
+          {
+            "variant": "c01_contra",
+            "script": "In conclusion, online learning works best when it is combined with some face-to-face classes.",
+            "gold": "not_detected",
+            "pred": "not_detected"
+          },
+          {
+            "variant": "c02_l2",
+            "script": "Individuals can help by carrying reusable bottles and bags.",
+            "gold": "partial",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c02_add",
+            "script": "Plastic pollution is one of the biggest threats to our oceans.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c02_add",
+            "script": "Every year, millions of tonnes of plastic end up in the sea.",
+            "gold": "not_detected",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c02_add",
+            "script": "Sea animals often mistake plastic bags for food.",
+            "gold": "not_detected",
+            "pred": "not_detected"
+          },
+          {
+            "variant": "c02_add",
+            "script": "Governments should ban single-use plastics.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c03_para",
+            "script": "Schools could start later in the morning to help students.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_partial",
+            "script": "Lack of sleep makes it harder to concentrate in class.",
+            "gold": "partial",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_partial",
+            "script": "Using phones late at night delays sleep.",
+            "gold": "not_detected",
+            "pred": "not_detected"
+          },
+          {
+            "variant": "c03_partial",
+            "script": "Schools could start later in the morning to help students.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_reorder",
+            "script": "Teenagers need between eight and ten hours of sleep every night.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_reorder",
+            "script": "Most students sleep much less than that during the school week.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c03_reorder",
+            "script": "Using phones late at night delays sleep.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_reorder",
+            "script": "Schools could start later in the morning to help students.",
+            "gold": "equivalent",
+            "pred": "not_detected"
+          },
+          {
+            "variant": "c04_para",
+            "script": "However, buses and trains are often late or crowded.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c04_mixed",
+            "script": "Public transport reduces traffic in big cities.",
+            "gold": "partial",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c04_mixed",
+            "script": "One bus can replace around forty cars.",
+            "gold": "not_detected",
+            "pred": "contradiction"
+          },
+          {
+            "variant": "c04_mixed",
+            "script": "It also produces less pollution per passenger.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c04_mixed",
+            "script": "Cities should invest more money in reliable public transport.",
+            "gold": "partial",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_para",
+            "script": "Watching films in the target language is an easy way to practise.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_para",
+            "script": "The most important thing is to practise a little every day.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "Learning a second language opens many career opportunities.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "Companies prefer employees who can speak with international clients.",
+            "gold": "not_detected",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "It also improves memory and problem-solving skills.",
+            "gold": "not_detected",
+            "pred": "not_detected"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "Watching films in the target language is an easy way to practise.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "The most important thing is to practise a little every day.",
+            "gold": "partial",
+            "pred": "equivalent"
+          }
+        ]
+      },
+      "phi-4-mini-instruct": {
+        "model_id": "llama.cpp/microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+        "licence": "MIT",
+        "labels": {
+          "equivalent": {
+            "precision": 0.688,
+            "recall": 1.0,
+            "f1": 0.815,
+            "support": 11
+          },
+          "partial": {
+            "precision": 0.364,
+            "recall": 0.667,
+            "f1": 0.471,
+            "support": 6
+          },
+          "contradiction": {
+            "precision": 0.333,
+            "recall": 1.0,
+            "f1": 0.5,
+            "support": 1
+          },
+          "not_detected": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 12
+          },
+          "macro_f1": 0.447,
+          "accuracy": 0.533
+        },
+        "valid_rate": 1.0,
+        "alignment_accuracy": 0.938,
+        "mean_seconds": 21.94,
+        "n_timed_calls": 30,
+        "gen_tok_per_s": 1.73,
+        "predictions": [
+          {
+            "variant": "c01_para",
+            "script": "They can study from home.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c01_mixed",
+            "script": "They can study from home.",
+            "gold": "not_detected",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c01_mixed",
+            "script": "However, it may reduce direct interaction with teachers and classmates.",
+            "gold": "partial",
+            "pred": "partial"
+          },
+          {
+            "variant": "c01_contra",
+            "script": "However, it may reduce direct interaction with teachers and classmates.",
+            "gold": "contradiction",
+            "pred": "contradiction"
+          },
+          {
+            "variant": "c01_contra",
+            "script": "In conclusion, online learning works best when it is combined with some face-to-face classes.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c02_l2",
+            "script": "Individuals can help by carrying reusable bottles and bags.",
+            "gold": "partial",
+            "pred": "partial"
+          },
+          {
+            "variant": "c02_add",
+            "script": "Plastic pollution is one of the biggest threats to our oceans.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c02_add",
+            "script": "Every year, millions of tonnes of plastic end up in the sea.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c02_add",
+            "script": "Sea animals often mistake plastic bags for food.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c02_add",
+            "script": "Governments should ban single-use plastics.",
+            "gold": "not_detected",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_para",
+            "script": "Schools could start later in the morning to help students.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_partial",
+            "script": "Lack of sleep makes it harder to concentrate in class.",
+            "gold": "partial",
+            "pred": "partial"
+          },
+          {
+            "variant": "c03_partial",
+            "script": "Using phones late at night delays sleep.",
+            "gold": "not_detected",
+            "pred": "contradiction"
+          },
+          {
+            "variant": "c03_partial",
+            "script": "Schools could start later in the morning to help students.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_reorder",
+            "script": "Teenagers need between eight and ten hours of sleep every night.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_reorder",
+            "script": "Most students sleep much less than that during the school week.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c03_reorder",
+            "script": "Using phones late at night delays sleep.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c03_reorder",
+            "script": "Schools could start later in the morning to help students.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c04_para",
+            "script": "However, buses and trains are often late or crowded.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c04_mixed",
+            "script": "Public transport reduces traffic in big cities.",
+            "gold": "partial",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c04_mixed",
+            "script": "One bus can replace around forty cars.",
+            "gold": "not_detected",
+            "pred": "contradiction"
+          },
+          {
+            "variant": "c04_mixed",
+            "script": "It also produces less pollution per passenger.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c04_mixed",
+            "script": "Cities should invest more money in reliable public transport.",
+            "gold": "partial",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_para",
+            "script": "Watching films in the target language is an easy way to practise.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_para",
+            "script": "The most important thing is to practise a little every day.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "Learning a second language opens many career opportunities.",
+            "gold": "equivalent",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "Companies prefer employees who can speak with international clients.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "It also improves memory and problem-solving skills.",
+            "gold": "not_detected",
+            "pred": "equivalent"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "Watching films in the target language is an easy way to practise.",
+            "gold": "not_detected",
+            "pred": "partial"
+          },
+          {
+            "variant": "c05_mixed",
+            "script": "The most important thing is to practise a little every day.",
+            "gold": "partial",
+            "pred": "partial"
+          }
+        ]
+      }
+    },
+    "prompt_version": "judge-v2",
+    "machine_at_start": {
+      "cpu_percent": 52.3,
+      "free_ram_gb": 9.0
+    },
+    "date": "2026-11-21 23:32"
+  },
+  "report": {
+    "n_payloads": 9,
+    "payload_source": "eval/fixtures.py (synthetic Stage 7)",
+    "models": {
+      "qwen3-4b-instruct-2507": {
+        "first_valid_json_rate": 1.0,
+        "first_attempt_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "grounding_violations": 0,
+        "mean_seconds": 84.7,
+        "rows": [
+          {
+            "variant": "c01_para",
+            "tone": "neutral",
+            "reliable": true,
+            "first_valid_json": true,
+            "first_pass": true,
+            "final_pass": true,
+            "fallback": null,
+            "errors": [],
+            "seconds": 93.6,
+            "completion_tokens": 332,
+            "joke": null
+          },
+          {
+            "variant": "c01_para",
+            "tone": "playful",
+            "reliable": true,
+            "first_valid_json": true,
+            "first_pass": true,
+            "final_pass": true,
+            "fallback": null,
+            "errors": [],
+            "seconds": 100.1,
+            "completion_tokens": 360,
+            "joke": "Your ideas made it to the stage, even if a few words took a different route!"
+          },
+          {
+            "variant": "c01_para",
+            "tone": "playful",
+            "reliable": false,
+            "first_valid_json": true,
+            "first_pass": true,
+            "final_pass": true,
+            "fallback": null,
+            "errors": [],
+            "seconds": 82.4,
+            "completion_tokens": 329,
+            "joke": null
+          },
+          {
+            "variant": "c01_mixed",
+            "tone": "neutral",
+            "reliable": true,
+            "first_valid_json": true,
+            "first_pass": true,
+            "final_pass": true,
+            "fallback": null,
+            "errors": [],
+            "seconds": 73.4,
+            "completion_tokens": 269,
+            "joke": null
+          },
+          {
+            "variant": "c01_mixed",
+            "tone": "playful",
+            "reliable": true,
+            "first_valid_json": true,
+            "first_pass": true,
+            "final_pass": true,
+            "fallback": null,
+            "errors": [],
+            "seconds": 79.1,
+            "completion_tokens": 280,
+            "joke": "Your ideas made it to the stage, even if a few words took a different route!"
+          },
+          {
+            "variant": "c01_mixed",
+            "tone": "playful",
+            "reliable": false,
+            "first_valid_json": true,
+            "first_pass": true,
+            "final_pass": true,
+            "fallback": null,
+            "errors": [],
+            "seconds": 76.0,
+            "completion_tokens": 287,
+            "joke": null
+          },
+          {
+            "variant": "c01_contra",
+            "tone": "neutral",
+            "reliable": true,
+            "first_valid_json": true,
+            "first_pass": true,
+            "final_pass": true,
+            "fallback": null,
+            "errors": [],
+            "seconds": 80.7,
+            "completion_tokens": 316,
+            "joke": null
+          },
+          {
+            "variant": "c01_contra",
+            "tone": "playful",
+            "reliable": true,
+            "first_valid_json": true,
+            "first_pass": true,
+            "final_pass": true,
+            "fallback": null,
+            "errors": [],
+            "seconds": 86.3,
+            "completion_tokens": 330,
+            "joke": "Your ideas made it to the stage, even if a few words took a different route!"
+          },
+          {
+            "variant": "c01_contra",
+            "tone": "playful",
+            "reliable": false,
+            "first_valid_json": true,
+            "first_pass": true,
+            "final_pass": true,
+            "fallback": null,
+            "errors": [],
+            "seconds": 90.6,
+            "completion_tokens": 364,
+            "joke": null
+          }
+        ]
+      }
+    },
+    "machine_at_start": {
+      "cpu_percent": 16.8,
+      "free_ram_gb": 12.3
+    },
+    "date": "2026-11-22 02:22"
+  }
+}

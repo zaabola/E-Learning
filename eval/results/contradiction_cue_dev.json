@@ -1,0 +1,318 @@
+{
+  "split": "dev",
+  "grid": [
+    {
+      "params": {
+        "contradiction_needs_cue": false
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        },
+        "contradiction": {
+          "found": 3,
+          "gold": 3,
+          "false": 0
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.773,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.48,
+        "contradiction_f1": 0.923,
+        "not_detected_f1": 0.873,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 2,
+        "errors": {
+          "equivalent->partial": 44,
+          "equivalent->not_detected": 2,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 2,
+          "partial->contradiction": 2,
+          "not_detected->partial": 4
+        },
+        "contradiction": {
+          "found": 12,
+          "gold": 12,
+          "false": 2
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.767,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->not_covered": 2,
+          "covered->not_covered": 1
+        },
+        "false_contradicted": 0,
+        "contradicted_missed": 4
+      }
+    },
+    {
+      "params": {
+        "contradiction_needs_cue": true
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        },
+        "contradiction": {
+          "found": 3,
+          "gold": 3,
+          "false": 0
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.788,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.48,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.857,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->partial": 44,
+          "equivalent->not_detected": 2,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 4,
+          "not_detected->partial": 4
+        },
+        "contradiction": {
+          "found": 12,
+          "gold": 12,
+          "false": 0
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.767,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->not_covered": 2,
+          "covered->not_covered": 1
+        },
+        "false_contradicted": 0,
+        "contradicted_missed": 4
+      }
+    },
+    {
+      "params": {
+        "contradiction_needs_cue": true,
+        "contradiction_min_similarity": 0.5
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        },
+        "contradiction": {
+          "found": 3,
+          "gold": 3,
+          "false": 0
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.788,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.48,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.857,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->partial": 44,
+          "equivalent->not_detected": 2,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 4,
+          "not_detected->partial": 4
+        },
+        "contradiction": {
+          "found": 12,
+          "gold": 12,
+          "false": 0
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.767,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "contradicted->not_covered": 4,
+          "partly->not_covered": 2,
+          "covered->not_covered": 1
+        },
+        "false_contradicted": 0,
+        "contradicted_missed": 4
+      }
+    },
+    {
+      "params": {
+        "contradiction_needs_cue": true,
+        "contradiction_min_similarity": 0.45
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        },
+        "contradiction": {
+          "found": 3,
+          "gold": 3,
+          "false": 0
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.788,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.48,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.857,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->partial": 44,
+          "equivalent->not_detected": 2,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 4,
+          "not_detected->partial": 4
+        },
+        "contradiction": {
+          "found": 12,
+          "gold": 12,
+          "false": 0
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.9,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "partly->not_covered": 2,
+          "covered->not_covered": 1
+        },
+        "false_contradicted": 0,
+        "contradicted_missed": 0
+      }
+    },
+    {
+      "params": {
+        "contradiction_needs_cue": true,
+        "contradiction_min_similarity": 0.4
+      },
+      "oracle": {
+        "macro_f1": 0.774,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.833,
+        "partial_f1": 0.435,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.828,
+        "false_partial_on_omitted": 1,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->not_detected": 1,
+          "not_detected->uncertain": 3,
+          "partial->uncertain": 2,
+          "equivalent->partial": 10,
+          "equivalent->uncertain": 1,
+          "not_detected->partial": 1
+        },
+        "contradiction": {
+          "found": 3,
+          "gold": 3,
+          "false": 0
+        }
+      },
+      "whisper": {
+        "macro_f1": 0.788,
+        "accuracy": 0.769,
+        "equivalent_f1": 0.817,
+        "partial_f1": 0.48,
+        "contradiction_f1": 1.0,
+        "not_detected_f1": 0.857,
+        "false_partial_on_omitted": 4,
+        "false_contradictions": 0,
+        "errors": {
+          "equivalent->partial": 44,
+          "equivalent->not_detected": 2,
+          "not_detected->uncertain": 12,
+          "equivalent->uncertain": 6,
+          "partial->uncertain": 4,
+          "not_detected->partial": 4
+        },
+        "contradiction": {
+          "found": 12,
+          "gold": 12,
+          "false": 0
+        }
+      },
+      "pitch": {
+        "status_accuracy": 0.833,
+        "covered_accuracy": 0.967,
+        "errors": {
+          "partly->not_covered": 2,
+          "not_covered->contradicted": 2,
+          "covered->not_covered": 1
+        },
+        "false_contradicted": 2,
+        "contradicted_missed": 0
+      }
+    }
+  ]
+}

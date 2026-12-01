@@ -63,7 +63,7 @@ def _start_cloudflare_tunnel(port: int = 8001):
             if m and not public_url:
                 public_url = m.group(0)
                 print("\n" + "=" * 88)
-                print("  NOTEBOOK 2 GEMMA 4 E4B WORKER READY (NATIVE BFLOAT16 ON 2x T4):")
+                print("  NOTEBOOK 2 GEMMA 4 E4B WORKER READY:")
                 print(f"  >>>  {public_url}  <<<")
                 print("=" * 88)
                 print("  How to connect Notebook 1 (Main RPG Server) to this Gemma 4 worker:")
@@ -188,6 +188,12 @@ def main():
     parser = argparse.ArgumentParser(description="Dedicated Notebook 2 Gemma 4 E4B Worker")
     parser.add_argument("--host", default="0.0.0.0", help="Bind host (default: 0.0.0.0)")
     parser.add_argument("--port", type=int, default=8001, help="HTTP port (default: 8001)")
+    parser.add_argument(
+        "--precision",
+        choices=["auto", "4bit", "bf16"],
+        default="auto",
+        help="Model precision: auto (4-bit NF4 on single T4 <19 GiB, bfloat16 on >=19 GiB), 4bit, or bf16",
+    )
     parser.add_argument("--no-preload", action="store_true", help="Lazy-load Gemma 4 on first request instead of at boot")
     parser.add_argument("--no-tunnel", action="store_true", help="Do not start cloudflared HTTPS tunnel")
     args = parser.parse_args()
@@ -196,16 +202,20 @@ def main():
     print("  BOOTING NOTEBOOK 2: DEDICATED GEMMA 4 E4B ORAL VERIFIER WORKER")
     print("=" * 88)
 
-    service = OralExplanationVerifierService(keep_model_loaded=True)
+    service = OralExplanationVerifierService(keep_model_loaded=True, precision_mode=args.precision)
     ov = service.get_status()
     print(f"  [Worker] Model ID     : {ov.get('model_id')}")
     print(f"  [Worker] Transformers : {ov.get('transformers_version')} | Gemma4={ov.get('gemma4_supported')}")
-    print(f"  [Worker] CUDA Free    : {ov.get('total_free_vram_gib')} GiB | PyMuPDF={ov.get('pymupdf_available')}")
+    print(f"  [Worker] CUDA Free    : {ov.get('total_free_vram_gib')} GiB | Precision={args.precision} | PyMuPDF={ov.get('pymupdf_available')}")
 
     if not args.no_preload:
-        print("  [Worker] Pre-loading google/gemma-4-E4B-it in native bfloat16...", flush=True)
-        info = service.preload_gemma4_bf16()
-        print(f"  [Worker] Ready: {info.get('precision')} on {info.get('devices')}", flush=True)
+        print(f"  [Worker] Pre-loading google/gemma-4-E4B-it (precision={args.precision})...", flush=True)
+        info = service.preload_gemma4()
+        print(
+            f"  [Worker] Ready: {info.get('precision')} on {info.get('devices')} "
+            f"(offloaded={info.get('offloaded_modules', 0)})",
+            flush=True,
+        )
 
     Gemma4WorkerHTTPHandler.verifier_service = service
     httpd = ThreadingHTTPServer((args.host, args.port), Gemma4WorkerHTTPHandler)

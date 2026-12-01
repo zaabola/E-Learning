@@ -675,6 +675,17 @@ def _build_gpu_max_mem(gpu_free: list[tuple[int, float]], reserve_gib: float) ->
     }
 
 
+def _resolve_preload_precision(precision_mode: str, gpu_free: list[tuple[int, float]]) -> str:
+    """Picks 4-bit NF4 on < 19 GiB total VRAM (e.g. single Colab T4) and native BF16 on 2x T4/A100."""
+    mode = str(precision_mode or "auto").strip().lower()
+    if mode in ("4bit", "4-bit", "nf4"):
+        return "4bit"
+    if mode in ("bf16", "bfloat16"):
+        return "bf16"
+    total_free = sum(f for _, f in (gpu_free or []))
+    return "4bit" if total_free < 19.0 else "bf16"
+
+
 def _normalize_worker_url(url: str | None) -> str:
     u = str(url or "").strip().rstrip("/")
     if not u:
@@ -722,6 +733,7 @@ class OralExplanationVerifierService:
         engine=None,
         remote_worker_url: str | None = None,
         keep_model_loaded: bool = False,
+        precision_mode: str = "auto",
     ):
         self.llm_orchestrator = llm_orchestrator
         self.oral_coach_service = oral_coach_service
@@ -733,9 +745,11 @@ class OralExplanationVerifierService:
             remote_worker_url or os.environ.get("GEMMA4_WORKER_URL", "")
         )
         self.keep_model_loaded = bool(keep_model_loaded)
+        self.precision_mode = str(precision_mode or "auto").strip().lower()
         self._cached_model = None
         self._cached_processor = None
         self._cached_precision = None
+        self._cached_offloaded = 0
 
     def set_remote_worker_url(self, url: str | None) -> str:
         norm = _normalize_worker_url(url)
@@ -743,12 +757,13 @@ class OralExplanationVerifierService:
             self.remote_worker_url = norm
         return norm
 
-    def _preload_gemma4_bf16_unlocked(self) -> dict:
+    def _preload_gemma4_unlocked(self, precision: str | None = None) -> dict:
         if self._cached_model is not None and self._cached_processor is not None:
             return {
                 "loaded": True,
                 "precision": self._cached_precision or "bfloat16",
                 "model_id": DEFAULT_GEMMA4_MODEL_ID,
+                "offloaded_modules": self._cached_offloaded,
                 "free_vram": _free_cuda_gib_per_gpu(),
             }
         import torch
@@ -756,51 +771,119 @@ class OralExplanationVerifierService:
 
         _apply_t4_sdpa_fix()
         _release_cuda_memory()
+        gpu_free = _free_cuda_gib_per_gpu()
+        chosen = _resolve_preload_precision(precision or self.precision_mode, gpu_free)
         processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
-        max_mem = _build_gpu_max_mem(_free_cuda_gib_per_gpu(), reserve_gib=2.5)
-        bf16_kwargs = {
-            "device_map": "auto",
-            "attn_implementation": {
-                "text_config": "sdpa",
-                "vision_config": "sdpa",
-                "audio_config": "eager",
-            },
-            "dtype": torch.bfloat16,
-        }
-        if max_mem:
-            bf16_kwargs["max_memory"] = max_mem
-        model = Gemma4ForConditionalGeneration.from_pretrained(
-            DEFAULT_GEMMA4_MODEL_ID,
-            **bf16_kwargs,
-        )
+
+        model = None
+        prec_label = "bfloat16"
+        if chosen == "4bit":
+            try:
+                from transformers import BitsAndBytesConfig
+
+                bnb_cfg = BitsAndBytesConfig(
+                    load_in_4bit=True,
+                    bnb_4bit_quant_type="nf4",
+                    bnb_4bit_use_double_quant=True,
+                    bnb_4bit_compute_dtype=torch.bfloat16,
+                    llm_int8_skip_modules=[
+                        "vision_tower",
+                        "audio_tower",
+                        "embed_vision",
+                        "embed_audio",
+                        "lm_head",
+                    ],
+                )
+                load_kwargs = {
+                    "quantization_config": bnb_cfg,
+                    "dtype": torch.bfloat16,
+                    "attn_implementation": {
+                        "text_config": "sdpa",
+                        "vision_config": "sdpa",
+                        "audio_config": "eager",
+                    },
+                }
+                if len(gpu_free) == 1:
+                    load_kwargs["device_map"] = {"": "cuda:0"}
+                else:
+                    load_kwargs["device_map"] = "auto"
+                    max_mem_4b = _build_gpu_max_mem(gpu_free, reserve_gib=1.6)
+                    if max_mem_4b:
+                        load_kwargs["max_memory"] = max_mem_4b
+                model = Gemma4ForConditionalGeneration.from_pretrained(
+                    DEFAULT_GEMMA4_MODEL_ID,
+                    **load_kwargs,
+                )
+                prec_label = "4-bit NF4"
+            except Exception as exc:
+                print(
+                    f"[Gemma4] WARNING: 4-bit NF4 preload failed ({exc}); install bitsandbytes "
+                    "for fast single-T4 inference! Falling back to bfloat16...",
+                    flush=True,
+                )
+                model = None
+                _release_cuda_memory()
+
+        if model is None:
+            max_mem = _build_gpu_max_mem(gpu_free, reserve_gib=2.5)
+            bf16_kwargs = {
+                "device_map": "auto",
+                "attn_implementation": {
+                    "text_config": "sdpa",
+                    "vision_config": "sdpa",
+                    "audio_config": "eager",
+                },
+                "dtype": torch.bfloat16,
+            }
+            if max_mem:
+                bf16_kwargs["max_memory"] = max_mem
+            model = Gemma4ForConditionalGeneration.from_pretrained(
+                DEFAULT_GEMMA4_MODEL_ID,
+                **bf16_kwargs,
+            )
+            prec_label = "bfloat16"
+
         model.eval()
         self._cached_model = model
         self._cached_processor = processor
-        self._cached_precision = "bfloat16"
+        self._cached_precision = prec_label
         dev_map = getattr(model, "hf_device_map", {}) or {}
         devs = (
             sorted({str(v) for v in dev_map.values()})
             if dev_map
             else [str(next(model.parameters()).device)]
         )
+        offloaded = sum(1 for v in dev_map.values() if str(v).lower() in ("cpu", "disk"))
+        self._cached_offloaded = offloaded
         free_after = _free_cuda_gib_per_gpu()
         print(
-            f"[Gemma4] Pre-loaded native bfloat16 on devices={devs} | "
+            f"[Gemma4] Pre-loaded {prec_label} on devices={devs} | "
             f"free VRAM={[(i, round(f, 2)) for i, f in free_after]}",
             flush=True,
         )
+        if offloaded > 0:
+            print(
+                f"[Gemma4] WARNING: {offloaded} module(s) offloaded to CPU/disk — inference will be slow! "
+                "Install bitsandbytes or pass --precision 4bit on single-GPU T4.",
+                flush=True,
+            )
         return {
             "loaded": True,
-            "precision": "bfloat16",
+            "precision": prec_label,
             "model_id": DEFAULT_GEMMA4_MODEL_ID,
             "devices": devs,
+            "offloaded_modules": offloaded,
             "free_vram": free_after,
         }
 
+    def preload_gemma4(self, precision: str | None = None) -> dict:
+        """Pre-loads Gemma 4 E4B (auto-selecting 4-bit on 1x T4 or BF16 on 2x T4) and keeps it resident."""
+        with self._infer_lock:
+            return self._preload_gemma4_unlocked(precision=precision)
+
     def preload_gemma4_bf16(self) -> dict:
         """Pre-loads Gemma 4 E4B in native bfloat16 and keeps it resident across requests."""
-        with self._infer_lock:
-            return self._preload_gemma4_bf16_unlocked()
+        return self.preload_gemma4(precision="bf16")
 
     def get_status(self, active_course_meta: dict | None = None) -> dict:
         meta = active_course_meta or {}
@@ -821,6 +904,13 @@ class OralExplanationVerifierService:
                 rem = _remote_request_json(f"{worker_url}/api/oral_verifier/status", timeout=4.5)
                 model_loaded = bool(rem.get("model_loaded", False))
                 gemma_rem = bool(rem.get("gemma4_supported", True))
+                rem_prec = str(rem.get("precision") or "")
+                if "4-bit" in rem_prec.lower():
+                    rem_label = "Gemma 4 E4B (NB2 Remote 4-bit)"
+                elif model_loaded or gemma_rem:
+                    rem_label = "Gemma 4 E4B (NB2 Remote BF16)"
+                else:
+                    rem_label = "NB2 Remote Worker"
                 return {
                     "model_id": rem.get("model_id") or DEFAULT_GEMMA4_MODEL_ID,
                     "gemma4_supported": gemma_rem,
@@ -828,15 +918,12 @@ class OralExplanationVerifierService:
                     "cuda_available": bool(rem.get("cuda_available", True)),
                     "total_free_vram_gib": rem.get("total_free_vram_gib", 0),
                     "model_loaded": model_loaded,
+                    "precision": rem_prec,
                     "pymupdf_available": bool(rem.get("pymupdf_available", True)),
                     **active_fields,
                     "remote_worker_url": worker_url,
                     "remote_online": True,
-                    "mode_label": (
-                        "Gemma 4 E4B (NB2 Remote BF16)"
-                        if (model_loaded or gemma_rem)
-                        else "NB2 Remote Worker"
-                    ),
+                    "mode_label": rem_label,
                 }
             except Exception as exc:
                 gemma_ok, tf_ver = has_gemma4_support()
@@ -861,6 +948,7 @@ class OralExplanationVerifierService:
                     "cuda_available": bool(gpu_free),
                     "total_free_vram_gib": total_free_gib,
                     "model_loaded": self._cached_model is not None,
+                    "precision": self._cached_precision or "",
                     "pymupdf_available": has_pdf_lib,
                     **active_fields,
                     "remote_worker_url": worker_url,
@@ -901,6 +989,7 @@ class OralExplanationVerifierService:
             "cuda_available": bool(gpu_free),
             "total_free_vram_gib": total_free_gib,
             "model_loaded": self._cached_model is not None,
+            "precision": self._cached_precision or "",
             "pymupdf_available": has_pdf_lib,
             **active_fields,
             "remote_worker_url": "",
@@ -1024,12 +1113,12 @@ class OralExplanationVerifierService:
                         self._update_job(
                             job_id,
                             progress=42,
-                            step="Loading resident Gemma 4 E4B (bfloat16)...",
+                            step="Loading resident Gemma 4 E4B...",
                         )
-                        self._preload_gemma4_bf16_unlocked()
+                        self._preload_gemma4_unlocked()
                     model = self._cached_model
                     processor = self._cached_processor
-                    use_4bit = False
+                    use_4bit = (self._cached_precision == "4-bit NF4")
                 else:
                     # 1. Evict idle Qwen3-VL-8B first so GPU 1 gets maximum headroom immediately
                     vlm_eng = getattr(self.engine, "vlm_engine", None)
@@ -1228,7 +1317,7 @@ class OralExplanationVerifierService:
                         gen_cfg = model.generation_config.__class__.from_dict(
                             model.generation_config.to_dict()
                         )
-                        gen_cfg.max_new_tokens = 1536
+                        gen_cfg.max_new_tokens = 1024
                         gen_cfg.do_sample = False
                         gen_cfg.repetition_penalty = 1.05
                         gen_cfg.temperature = None
@@ -1237,13 +1326,20 @@ class OralExplanationVerifierService:
                         gen_kwargs["generation_config"] = gen_cfg
                     except Exception:
                         gen_kwargs = {
-                            "max_new_tokens": 1536,
+                            "max_new_tokens": 1024,
                             "do_sample": False,
                             "repetition_penalty": 1.05,
                         }
+                    t_gen = time.perf_counter()
                     with torch.inference_mode():
                         out_ids = model.generate(**inputs, **gen_kwargs)
                     gen_ids = out_ids[:, inputs["input_ids"].shape[1]:]
+                    dt_gen = max(1e-6, time.perf_counter() - t_gen)
+                    n_tok = int(gen_ids.shape[1])
+                    print(
+                        f"[Gemma4] Generated {n_tok} tokens in {dt_gen:.1f}s ({n_tok / dt_gen:.1f} tok/s)",
+                        flush=True,
+                    )
                     decoded = processor.batch_decode(
                         gen_ids, skip_special_tokens=True, clean_up_tokenization_spaces=False
                     )[0]
@@ -1523,7 +1619,7 @@ class OralExplanationVerifierService:
             raise RuntimeError(f"Notebook 2 returned invalid job payload: {start_res}")
 
         errs = 0
-        for _ in range(300):
+        for _ in range(400):
             time.sleep(1.2)
             try:
                 q = urllib.parse.urlencode({"job_id": remote_job_id})
@@ -1549,7 +1645,7 @@ class OralExplanationVerifierService:
             if st == "error":
                 raise RuntimeError(poll.get("error") or poll.get("step") or "Notebook 2 verification failed")
 
-        raise RuntimeError("Notebook 2 Gemma 4 worker timed out after 360s.")
+        raise RuntimeError("Notebook 2 Gemma 4 worker timed out after 480s.")
 
     def _run_job_worker(
         self,

@@ -1309,7 +1309,7 @@ const AITutor = (() => {
     const tStart = performance.now();
     if (onProgress) onProgress(startData.progress || 5, startData.step || 'Starting verification...');
     let errs = 0;
-    for (let i = 0; i < 250; i++) {
+    for (let i = 0; i < 400; i++) {
       await new Promise(r => setTimeout(r, 1200));
       let poll = null;
       try {

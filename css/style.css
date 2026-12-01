@@ -1955,3 +1955,336 @@ body.touch #screen {
   font-size: 13.5px;
   color: #9ebce0;
 }
+
+/* ===== Unified Presentation Coach (`Models/PresentationCoach` inside OralCoach) ===== */
+.oral-coach-shell {
+  flex: 1;
+  min-height: 0;
+  margin-top: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.psa-sub-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #0f1724;
+  border: 1px solid #2b3f5a;
+  border-radius: 5px;
+  padding: 4px 7px;
+  flex-shrink: 0;
+}
+.psa-sub-btn {
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  padding: 4px 8px;
+  background: #172336;
+  color: #9bb8d8;
+  border: 1px solid #354e70;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.psa-sub-btn.active {
+  background: #1e4234;
+  border-color: #60e898;
+  color: #a4ffca;
+}
+.psa-live-take-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  background: #101928;
+  border: 1px solid #335072;
+  border-radius: 5px;
+  padding: 4px 7px;
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  color: #a8f0c4;
+}
+.psa-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+}
+.psa-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  background: #111926;
+  border: 1px solid #2e405a;
+  border-radius: 5px;
+  padding: 4px 7px;
+  flex-shrink: 0;
+}
+.psa-live-pill {
+  font-family: var(--px-font);
+  font-size: 6px;
+  padding: 2px 6px;
+  background: #16382c;
+  color: #78f8a8;
+  border: 1px solid #48c078;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.psa-audio-mini {
+  height: 22px;
+  width: 190px;
+  max-width: 210px;
+}
+.psa-status-txt {
+  font-family: var(--dialog-font);
+  font-size: 13px;
+  color: #b4cce6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.psa-input-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.psa-card {
+  background: #101722;
+  border: 1px solid #2e405a;
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.psa-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  color: #7cc8ff;
+}
+.psa-textarea {
+  width: 100%;
+  min-height: 68px;
+  resize: vertical;
+  background: #0b111a;
+  color: #eaf4ff;
+  border: 1px solid #354c6b;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-family: var(--dialog-font);
+  font-size: 13.5px;
+  line-height: 1.24;
+  box-sizing: border-box;
+  outline: none;
+}
+.psa-textarea:focus { border-color: #60d898; }
+.psa-opts-row, .psa-rec-row, .psa-run-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.psa-chk-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--dialog-font);
+  font-size: 12.5px;
+  color: #b6d0ec;
+  white-space: nowrap;
+}
+.psa-hint-box {
+  background: #0d1420;
+  border: 1px solid #26364c;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-family: var(--dialog-font);
+  font-size: 12.5px;
+  line-height: 1.22;
+  color: #9eb8d6;
+}
+.psa-results-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.psa-tabs-row {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.psa-tab-btn {
+  flex: 1;
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  padding: 5px 6px;
+  background: #141e2e;
+  color: #94b2d4;
+  border: 1px solid #2d425e;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.psa-tab-btn.active {
+  background: #1f3652;
+  border-color: #f8d048;
+  color: #ffe278;
+}
+.psa-tab-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: #0c121c;
+  border: 1px solid #2b3c54;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-family: var(--dialog-font);
+  font-size: 14px;
+  line-height: 1.25;
+  color: #e4f0fc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.psa-report-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.psa-section-box {
+  background: #131c2b;
+  border: 1px solid #2f435f;
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+.psa-challenge-box {
+  background: #142622;
+  border: 1px solid #3f8a66;
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+.psa-subhead {
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  color: #88c8ff;
+  margin-top: 2px;
+}
+.psa-bullet { padding-left: 4px; color: #e2f2ea; }
+.psa-id-tags {
+  font-family: var(--px-font);
+  font-size: 5.5px;
+  color: #7ea0c4;
+}
+.psa-impr-card, .psa-match-row {
+  background: #121a28;
+  border: 1px solid #2c3e56;
+  border-radius: 5px;
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.psa-match-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.psa-sec-heading {
+  font-family: var(--px-font);
+  font-size: 7px;
+  color: #ffe080;
+  background: #1a2436;
+  border-left: 3px solid #f8d048;
+  padding: 4px 7px;
+  border-radius: 3px;
+}
+.psa-excerpt {
+  background: #0d1420;
+  border-left: 2px solid #58a8f0;
+  padding: 3px 6px;
+  color: #cde6ff;
+  font-style: italic;
+}
+.psa-muted-note {
+  font-size: 12.5px;
+  color: #90aac8;
+}
+.psa-ev-item {
+  border-top: 1px dashed #293b52;
+  padding-top: 3px;
+  margin-top: 2px;
+}
+.psa-pill {
+  display: inline-block;
+  font-family: var(--px-font);
+  font-size: 5.5px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+.psa-pill.eq { background: #143624; border-color: #50d880; color: #9cffc0; }
+.psa-pill.pt { background: #362c14; border-color: #f0c048; color: #ffe698; }
+.psa-pill.ct { background: #3d181e; border-color: #f05868; color: #ffb4bc; }
+.psa-pill.nd { background: #1e2430; border-color: #546880; color: #a8bcd2; }
+.psa-pill.un { background: #26223c; border-color: #9e84e8; color: #dcd0ff; }
+.psa-pill.ad { background: #162e42; border-color: #58b8f8; color: #b8e4ff; }
+.psa-jump-btn {
+  font-family: var(--px-font);
+  font-size: 5.5px;
+  padding: 2px 6px;
+  background: #1c2c44;
+  color: #88e0ff;
+  border: 1px solid #4880b8;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.psa-jump-btn:hover { background: #263c5c; }
+.psa-pitch-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+.psa-pitch-chip {
+  background: #0d1420;
+  border: 1px solid #2e425e;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.psa-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.psa-table th, .psa-table td {
+  border: 1px solid #2c3e56;
+  padding: 4px 6px;
+  text-align: left;
+}
+.psa-table th {
+  font-family: var(--px-font);
+  font-size: 6px;
+  background: #141f30;
+  color: #8cc8ff;
+}
+.psa-warn-card {
+  background: #2b151a;
+  border: 1px solid #c84858;
+  border-radius: 5px;
+  padding: 8px 10px;
+  color: #ffd0d4;
+}

@@ -150,6 +150,12 @@ def main():
     if getattr(state, "educast", None) is not None:
         ec = state.educast.get_status()
         print(f"  [Model #10] {'EduCast AI Podcast':<25} | {ec.get('mode_label')} | House: EDUCAST RADIO (Willowbrook)")
+    if getattr(state, "presentation_coach", None) is not None:
+        ps = state.presentation_coach.get_status()
+        print(f"  [Model #11] {'Presentation Speech PSA':<25} | {ps.get('mode_label')} | Grammar={ps.get('grammar_ready')} | Voxtral={ps.get('voxtral_ready')}")
+        if ps.get("missing_packages"):
+            print(f"             Tip: Install PSA pkgs -> !{ps.get('install_cmd')}")
+        print("             UI: Bedroom PC -> [1] PRESENTATION TRAINING -> [B] SCRIPT & SPEECH REPORT")
     print("-" * 88)
     print("  Tip: Train custom RPG QLoRA adapter -> !python -u Models/LLM/scripts/train_persona_qlora.py")
     print("  Tip: Run Stage 4 LLM benchmark      -> !python -u Models/LLM/scripts/evaluate_stage4_llms.py")

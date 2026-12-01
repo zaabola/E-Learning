@@ -2224,45 +2224,65 @@ const UI = (() => {
           <span style="font-family:var(--px-font);font-size:7px;color:#8cc8f8" id="oc-backend-txt">checking...</span>
         </div>
 
-        <!-- MODE 1: Live Presentation Training (Iyed) -->
-        <div class="oral-layout" id="oc-coach-pane" style="${initialMode === 'verify' ? 'display:none' : ''}">
-          <div class="oral-left">
-            <div class="oral-cam-wrap">
-              <canvas class="oral-cam-canvas" id="oc-cam-canvas" width="320" height="196"></canvas>
+        <!-- MODE 1: Unified Presentation Training ([A] Live Delivery + [B] Prepared Script & Speech Report) -->
+        <div class="oral-coach-shell" id="oc-coach-pane" style="${initialMode === 'verify' ? 'display:none' : ''}">
+          <div class="psa-sub-bar">
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <button type="button" class="psa-sub-btn active" id="oc-sub-live">[A] LIVE DELIVERY (CAM + MIC)</button>
+              <button type="button" class="psa-sub-btn" id="oc-sub-report">[B] SCRIPT &amp; SPEECH REPORT</button>
             </div>
-            <div class="oral-subtitles" id="oc-subtitles">Waiting for speech... talk normally for 30s to calibrate.</div>
-            <div class="oral-tip-box" id="oc-tip-box">
-              <div class="oral-tip-head">
-                <span id="oc-tip-lvl">COACH READY</span>
-                <span id="oc-tip-strat">CALIBRATE 30S</span>
+            <span class="psa-status-txt" id="oc-sub-hint">Record live delivery, then finish &amp; compare with your prepared script!</span>
+          </div>
+
+          <div class="oral-layout" id="oc-live-subpane" style="margin-top:0;flex:1;min-height:0">
+            <div class="oral-left">
+              <div class="oral-cam-wrap">
+                <canvas class="oral-cam-canvas" id="oc-cam-canvas" width="320" height="196"></canvas>
               </div>
-              <div class="oral-tip-text" id="oc-tip-text">Speak naturally about ${escHtml(practiceTopic)} — the coach builds your voice &amp; gaze baseline first.</div>
-              <div class="oral-tip-why" id="oc-tip-why">Tips appear automatically with citations when stress spikes, pace rushes, or eye contact drops.</div>
-              <div class="oral-tip-cite" id="oc-tip-cite"></div>
-            </div>
-          </div>
-          <div class="oral-right">
-            <div class="oral-ctrl-strip">
-              <span><b id="oc-timer">00:00</b> &bull; <span id="oc-calib-txt">CAL 0%</span></span>
-              <span>MIC <span id="oc-mic-txt">--</span></span>
-              <button type="button" class="ai-btn-primary" style="padding:4px 9px;font-size:7.5px" id="oc-toggle-btn">RETRY CAM/MIC</button>
-            </div>
-            <div class="oral-bars-card" id="oc-bars-card">
-              ${BAR_SPEC.map(b => `
-                <div class="oral-bar-row" id="oc-row-${b.key}">
-                  <span>${b.label}</span>
-                  <div class="oral-bar-track"><div class="oral-bar-fill good" id="oc-fill-${b.key}" style="width:0%"></div></div>
-                  <span style="text-align:right" id="oc-val-${b.key}">--</span>
+              <div class="oral-subtitles" id="oc-subtitles">Waiting for speech... talk normally for 30s to calibrate.</div>
+              <div class="oral-tip-box" id="oc-tip-box">
+                <div class="oral-tip-head">
+                  <span id="oc-tip-lvl">COACH READY</span>
+                  <span id="oc-tip-strat">CALIBRATE 30S</span>
                 </div>
-              `).join('')}
+                <div class="oral-tip-text" id="oc-tip-text">Speak naturally about ${escHtml(practiceTopic)} &mdash; the coach builds your voice &amp; gaze baseline first.</div>
+                <div class="oral-tip-why" id="oc-tip-why">Tips appear automatically with citations when stress spikes, pace rushes, or eye contact drops.</div>
+                <div class="oral-tip-cite" id="oc-tip-cite"></div>
+              </div>
             </div>
-            <div class="oral-metrics-row">
-              <span id="oc-fillers-txt">FILLERS: --</span>
-              <span id="oc-feeling-txt">FEELING: --</span>
-              <span id="oc-popups-txt" style="color:#78f098"></span>
+            <div class="oral-right">
+              <div class="oral-ctrl-strip">
+                <span><b id="oc-timer">00:00</b> &bull; <span id="oc-calib-txt">CAL 0%</span></span>
+                <span>MIC <span id="oc-mic-txt">--</span></span>
+                <button type="button" class="ai-btn-primary" style="padding:4px 9px;font-size:7.5px" id="oc-toggle-btn">RETRY CAM/MIC</button>
+              </div>
+              <div class="oral-bars-card" id="oc-bars-card">
+                ${BAR_SPEC.map(b => `
+                  <div class="oral-bar-row" id="oc-row-${b.key}">
+                    <span>${b.label}</span>
+                    <div class="oral-bar-track"><div class="oral-bar-fill good" id="oc-fill-${b.key}" style="width:0%"></div></div>
+                    <span style="text-align:right" id="oc-val-${b.key}">--</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="oral-metrics-row">
+                <span id="oc-fillers-txt">FILLERS: --</span>
+                <span id="oc-feeling-txt">FEELING: --</span>
+                <span id="oc-popups-txt" style="color:#78f098"></span>
+              </div>
+              <div class="psa-live-take-bar">
+                <span id="oc-take-dur">TAKE 00:00</span>
+                <div style="display:flex;gap:4px">
+                  <button type="button" class="ai-btn-mini" id="oc-take-arm-btn" title="Load course outline as prepared script">ARM SCRIPT</button>
+                  <button type="button" class="ai-btn-mini off" id="oc-take-reset-btn">NEW TAKE</button>
+                  <button type="button" class="ai-btn-primary" style="padding:3px 7px;font-size:6.5px" id="oc-take-finish-btn">FINISH &amp; ANALYZE &#9654;</button>
+                </div>
+              </div>
+              <div class="oral-warn-box" id="oc-warn-box" style="display:none"></div>
             </div>
-            <div class="oral-warn-box" id="oc-warn-box" style="display:none"></div>
           </div>
+
+          <div id="oc-psa-subpane" style="display:none;flex:1;min-height:0;flex-direction:column"></div>
         </div>
 
         <!-- MODE 2: Oral Explanation Verifier (Eya — Gemma 4 E4B) -->
@@ -2318,6 +2338,15 @@ const UI = (() => {
       const tabVerifyBtn = card.querySelector('#oc-tab-verify');
       const coachPane = card.querySelector('#oc-coach-pane');
       const verifyPane = card.querySelector('#ov-verify-pane');
+      const subLiveBtn = card.querySelector('#oc-sub-live');
+      const subReportBtn = card.querySelector('#oc-sub-report');
+      const subHintEl = card.querySelector('#oc-sub-hint');
+      const liveSubPane = card.querySelector('#oc-live-subpane');
+      const psaSubPane = card.querySelector('#oc-psa-subpane');
+      const takeDurEl = card.querySelector('#oc-take-dur');
+      const takeArmBtn = card.querySelector('#oc-take-arm-btn');
+      const takeResetBtn = card.querySelector('#oc-take-reset-btn');
+      const takeFinishBtn = card.querySelector('#oc-take-finish-btn');
       const ovWorkerInp = card.querySelector('#ov-worker-inp');
       const ovWorkerBtn = card.querySelector('#ov-worker-btn');
       const ovPdfFile = card.querySelector('#ov-pdf-file');
@@ -2371,8 +2400,15 @@ const UI = (() => {
 
       let closed = false;
       let activeMode = (initialMode === 'verify') ? 'verify' : 'coach';
+      let activeSubMode = 'live'; // 'live' | 'report'
       let coachActive = false;
       let lastCoachSummary = null;
+      let psaPanel = null;
+      const liveRecChunks = [];
+      let liveRecLen = 0;
+      let liveTakeDirty = false;
+      const liveTranscriptParts = [];
+      let lastLiveSnapTranscript = '';
       const verifyStats = { runs: 0, claims: 0, correct: 0, incorrect: 0, xp: 0 };
       let ovPdfB64 = null;
       let ovPdfName = '';
@@ -2581,6 +2617,10 @@ const UI = (() => {
 
         if (snap && snap.transcript) {
           subEl.textContent = `"${snap.transcript}"`;
+          if (snap.transcript !== lastLiveSnapTranscript) {
+            lastLiveSnapTranscript = snap.transcript;
+            liveTranscriptParts.push(snap.transcript);
+          }
         } else if (pendingTranscript) {
           subEl.textContent = `"${pendingTranscript}"`;
         }
@@ -2717,6 +2757,10 @@ const UI = (() => {
         const bars = Math.min(5, Math.round(clientRms * 22));
         micEl.textContent = stream ? ('█'.repeat(bars) + '░'.repeat(5 - bars)) : 'OFF';
         micEl.style.color = bars >= 1 ? '#78f088' : '#8aa2bc';
+        if (takeDurEl) {
+          const ts = Math.floor(liveRecLen / 16000);
+          takeDurEl.textContent = `TAKE ${String(Math.floor(ts / 60)).padStart(2, '0')}:${String(ts % 60).padStart(2, '0')}`;
+        }
 
         rafId = requestAnimationFrame(renderLoop);
       }
@@ -2795,6 +2839,11 @@ const UI = (() => {
                 pcmQueue.push(pcm16);
                 pcmLen += pcm16.length;
               }
+              if (liveRecLen < 16000 * 600) {
+                liveRecChunks.push(pcm16);
+                liveRecLen += pcm16.length;
+                liveTakeDirty = true;
+              }
             };
             srcNode.connect(scriptNode);
             scriptNode.connect(muteGain);
@@ -2819,7 +2868,13 @@ const UI = (() => {
               const txt = String(ev.results[i][0].transcript || '').trim();
               if (txt) {
                 subEl.textContent = `"${txt}"`;
-                if (ev.results[i].isFinal) pendingTranscript = txt;
+                if (ev.results[i].isFinal) {
+                  pendingTranscript = txt;
+                  if (txt !== lastLiveSnapTranscript) {
+                    lastLiveSnapTranscript = txt;
+                    liveTranscriptParts.push(txt);
+                  }
+                }
               }
             }
           };
@@ -3092,6 +3147,69 @@ const UI = (() => {
         }
       }
 
+      function captureLiveMetrics() {
+        const snap = (latestState && latestState.snap) || {};
+        const ch = snap.channels || {};
+        const feel = (latestState && latestState.feel) || {};
+        return {
+          duration_s: Number((liveRecLen / 16000).toFixed(1)),
+          eye_contact_pct: ch.eye_contact != null ? Math.round(ch.eye_contact * 100) : null,
+          pace_wpm: ch.pace_wpm != null ? Math.round(ch.pace_wpm) : null,
+          fillers_per_min: ch.fillers_per_min != null ? Number(ch.fillers_per_min) : null,
+          level: feel.level || 1,
+          xp_earned: feel.total_xp_earned || 0,
+        };
+      }
+
+      if (typeof PresentationCoachPanel !== 'undefined' && psaSubPane) {
+        psaPanel = PresentationCoachPanel.mount(psaSubPane, {
+          courseTitle,
+          concepts,
+          practiceTopic,
+          isFr,
+          readFileAsDataUrl,
+          encodeWavBlob,
+          downsampleToInt16,
+          onRequireMicPause: async () => { await stopCoachCapture(); },
+          onStatusLabel: (txt) => {
+            if (activeSubMode === 'report' && txt) backendTxt.textContent = txt;
+          },
+          onResultStats: () => {
+            if (subReportBtn) subReportBtn.textContent = '[B] SCRIPT & SPEECH REPORT \u2713';
+          },
+        });
+      }
+
+      async function switchSubMode(newSub, options = {}) {
+        if (closed) return;
+        if (newSub === activeSubMode && !options.attachTake) return;
+        Sfx.cursor();
+        activeSubMode = newSub;
+        if (subLiveBtn) subLiveBtn.classList.toggle('active', newSub === 'live');
+        if (subReportBtn) subReportBtn.classList.toggle('active', newSub === 'report');
+        if (liveSubPane) liveSubPane.style.display = newSub === 'live' ? '' : 'none';
+        if (psaSubPane) psaSubPane.style.display = newSub === 'report' ? 'flex' : 'none';
+
+        if (newSub === 'report') {
+          let takeWav = null;
+          let metrics = null;
+          let hintTxt = '';
+          if (liveRecLen >= 4000) {
+            takeWav = encodeWavBlob(liveRecChunks, liveRecLen, 16000);
+            metrics = captureLiveMetrics();
+            hintTxt = liveTranscriptParts.join(' ');
+          }
+          await stopCoachCapture();
+          if (psaPanel && takeWav && (options.attachTake || (liveTakeDirty && liveRecLen >= 32000))) {
+            liveTakeDirty = false;
+            await psaPanel.attachLiveTake(takeWav, metrics.duration_s, metrics, hintTxt, !!options.autoRun);
+          }
+        } else {
+          if (psaPanel) await psaPanel.stopLocalMedia();
+          if (activeMode === 'coach') await startCoachMode();
+        }
+      }
+
       async function switchMode(newMode) {
         if (newMode === activeMode || closed) return;
         Sfx.cursor();
@@ -3103,9 +3221,10 @@ const UI = (() => {
         verifyPane.style.display = newMode === 'verify' ? '' : 'none';
         if (newMode === 'verify') {
           await stopCoachCapture();
+          if (psaPanel) await psaPanel.stopLocalMedia();
           await refreshVerifierStatus();
         } else {
-          await startCoachMode();
+          if (activeSubMode === 'live') await startCoachMode();
         }
       }
 
@@ -3113,7 +3232,7 @@ const UI = (() => {
         updateSoundVoiceBtns();
         if (activeMode === 'verify') {
           await refreshVerifierStatus();
-        } else {
+        } else if (activeSubMode === 'live') {
           await startCoachMode();
         }
       }
@@ -3130,10 +3249,12 @@ const UI = (() => {
         }
         await stopVerifyRecording(true);
         if (ovAudioObjUrl) { try { URL.revokeObjectURL(ovAudioObjUrl); } catch (e) { /* ignore */ } ovAudioObjUrl = null; }
+        if (psaPanel) await psaPanel.destroy();
         await stopCoachCapture();
         backdrop.remove();
         Input.clearPressed();
         const baseSum = lastCoachSummary || {};
+        const pStats = psaPanel ? psaPanel.getStats() : { runs: 0, xp: 0 };
         resolve({
           ...baseSum,
           mode: activeMode,
@@ -3142,6 +3263,8 @@ const UI = (() => {
           incorrect_claims: verifyStats.incorrect,
           verify_runs: verifyStats.runs,
           verify_xp: verifyStats.xp,
+          psa_runs: pStats.runs,
+          psa_xp: pStats.xp,
         });
       }
 
@@ -3182,6 +3305,38 @@ const UI = (() => {
 
       tabCoachBtn.onclick = () => switchMode('coach');
       tabVerifyBtn.onclick = () => switchMode('verify');
+      if (subLiveBtn) subLiveBtn.onclick = () => switchSubMode('live');
+      if (subReportBtn) subReportBtn.onclick = () => switchSubMode('report');
+      if (takeArmBtn) {
+        takeArmBtn.onclick = () => {
+          if (psaPanel) psaPanel.loadCourseScriptIfEmpty();
+          Sfx.select();
+          takeArmBtn.textContent = 'SCRIPT ARMED';
+          if (subHintEl) subHintEl.textContent = `Course script armed (${psaPanel ? psaPanel.getScriptPreview() : ''})`;
+        };
+      }
+      if (takeResetBtn) {
+        takeResetBtn.onclick = () => {
+          liveRecChunks.length = 0;
+          liveRecLen = 0;
+          liveTakeDirty = false;
+          liveTranscriptParts.length = 0;
+          lastLiveSnapTranscript = '';
+          if (takeDurEl) takeDurEl.textContent = 'TAKE 00:00';
+          if (subHintEl) subHintEl.textContent = 'New take started — speak into mic cleanly!';
+          Sfx.cursor();
+        };
+      }
+      if (takeFinishBtn) {
+        takeFinishBtn.onclick = () => {
+          if (liveRecLen < 4000) {
+            Sfx.cancel();
+            if (subHintEl) subHintEl.textContent = 'Speak first to capture audio (or switch to [B] to record/upload).';
+            return;
+          }
+          switchSubMode('report', { attachTake: true, autoRun: !!(psaPanel && psaPanel.hasScript()) });
+        };
+      }
       ovWorkerBtn.onclick = async () => {
         const urlVal = ovWorkerInp.value.trim();
         ovWorkerBtn.disabled = true;

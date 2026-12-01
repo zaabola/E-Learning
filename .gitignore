@@ -50,3 +50,7 @@ Models/OralVerifier/runs/
 # EduCast AI podcast audio segments & generated episode manifests
 Models/EduCast/audio/
 Models/EduCast/episodes/
+
+# Presentation Coach (PSA) temporary session audio, caches & optional local GGUFs
+Models/PresentationCoach/uploads/
+Models/PresentationCoach/models/

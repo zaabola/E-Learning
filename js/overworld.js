@@ -361,7 +361,8 @@ const Overworld = (() => {
     const f = Game.player.flags;
     const dur = Number(summary.duration_s || 0);
     const vRuns = Number(summary.verify_runs || 0);
-    if (dur >= 3 || vRuns > 0) {
+    const pRuns = Number(summary.psa_runs || 0);
+    if (dur >= 3 || vRuns > 0 || pRuns > 0) {
       if (dur >= 3) {
         f.oral_sessions = (f.oral_sessions || 0) + 1;
         f.oral_xp = (f.oral_xp || 0) + Number(summary.xp_earned || 0);
@@ -370,9 +371,16 @@ const Overworld = (() => {
         f.oral_verifications = (f.oral_verifications || 0) + vRuns;
         f.oral_xp = (f.oral_xp || 0) + Number(summary.verify_xp || 0);
       }
+      if (pRuns > 0) {
+        f.psa_sessions = (f.psa_sessions || 0) + pRuns;
+        f.oral_xp = (f.oral_xp || 0) + Number(summary.psa_xp || 0);
+      }
       const parts = [];
       if (dur >= 3) {
-        parts.push(`Coach: ${dur.toFixed(0)}s | Lv ${summary.level || 1} | +${summary.xp_earned || 0} XP`);
+        parts.push(`Live Delivery: ${dur.toFixed(0)}s | Lv ${summary.level || 1} | +${summary.xp_earned || 0} XP`);
+      }
+      if (pRuns > 0) {
+        parts.push(`Script & Speech Report: ${pRuns} run(s) (+${summary.psa_xp || 0} XP)`);
       }
       if (vRuns > 0) {
         parts.push(`Verifier: ${summary.correct_claims || 0}/${summary.verified_claims || 0} claims OK (+${summary.verify_xp || 0} XP)`);

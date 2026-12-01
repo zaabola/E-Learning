@@ -51,6 +51,11 @@ try:
 except Exception as _ec_imp_err:
     print(f"  [EduCast Warning] Bridge unavailable: {_ec_imp_err}", flush=True)
     EduCastPodcastService = None
+try:
+    from PresentationCoach.presentation_coach_service import PresentationCoachService
+except Exception as _psa_imp_err:
+    print(f"  [PresentationCoach Warning] Bridge unavailable: {_psa_imp_err}", flush=True)
+    PresentationCoachService = None
 
 mimetypes.add_type('audio/wav', '.wav')
 mimetypes.add_type('audio/mpeg', '.mp3')
@@ -101,6 +106,14 @@ class GameServerState:
                 engine=self.engine,
             )
             if EduCastPodcastService is not None
+            else None
+        )
+        self.presentation_coach = (
+            PresentationCoachService(
+                llm_orchestrator=self.engine.llm_orchestrator,
+                engine=self.engine,
+            )
+            if PresentationCoachService is not None
             else None
         )
 
@@ -283,6 +296,26 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
             job = st.educast.get_job(job_id)
             if not job:
                 self._send_json({'error': f'Unknown podcast job_id: {job_id}'}, status=404)
+                return
+            self._send_json(job)
+            return
+        if route == '/api/psa/status':
+            st = self.server_state
+            if getattr(st, 'presentation_coach', None) is None:
+                self._send_json({'online': False, 'error': 'PresentationCoachService unavailable'}, status=503)
+                return
+            self._send_json(st.presentation_coach.get_status())
+            return
+        if route == '/api/psa/job':
+            st = self.server_state
+            if getattr(st, 'presentation_coach', None) is None:
+                self._send_json({'error': 'PresentationCoachService unavailable'}, status=503)
+                return
+            qs = parse_qs(parsed.query)
+            job_id = (qs.get('job_id') or [''])[0]
+            job = st.presentation_coach.get_job(job_id)
+            if not job:
+                self._send_json({'error': f'Unknown PSA job_id: {job_id}'}, status=404)
                 return
             self._send_json(job)
             return
@@ -674,6 +707,61 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
                 source_pdf_path=pdf_path,
             )
             self._send_json(res)
+            return
+
+        if route == '/api/psa/analyze':
+            if getattr(st, 'presentation_coach', None) is None:
+                self._send_json({'error': 'PresentationCoachService unavailable'}, status=503)
+                return
+            job = st.presentation_coach.start_analyze_job(
+                script_text=str(body.get('script_text') or ''),
+                script_file_b64=body.get('script_file_b64') or None,
+                script_filename=body.get('script_filename') or None,
+                title=str(body.get('title') or ''),
+                audio_b64=body.get('audio_b64') or None,
+                audio_filename=str(body.get('audio_filename') or 'recording.wav'),
+                capture_mode=str(body.get('capture_mode') or 'upload'),
+                focus=str(body.get('focus') or 'auto'),
+                tone=str(body.get('tone') or 'neutral'),
+                use_audio_lm=bool(body.get('use_audio_lm', False)),
+                transcript_hint=str(body.get('transcript_hint') or ''),
+                live_delivery_summary=body.get('live_delivery_summary') or None,
+            )
+            print(
+                f"  [PSA COACH] Started job={job['job_id']} | mode={body.get('capture_mode') or 'upload'} "
+                f"| focus={body.get('focus') or 'auto'}",
+                flush=True,
+            )
+            self._send_json(job, status=202)
+            return
+
+        if route == '/api/psa/rerun':
+            if getattr(st, 'presentation_coach', None) is None:
+                self._send_json({'error': 'PresentationCoachService unavailable'}, status=503)
+                return
+            sid = str(body.get('session_id') or '').strip()
+            job = st.presentation_coach.start_rerun_job(
+                session_id=sid,
+                corrected_transcript=body.get('corrected_transcript'),
+                script_text=body.get('script_text'),
+                title=body.get('title'),
+                focus=str(body.get('focus') or 'auto'),
+                tone=str(body.get('tone') or 'neutral'),
+                use_audio_lm=bool(body.get('use_audio_lm', False)),
+            )
+            if job is None:
+                self._send_json({'error': f'Unknown or expired PSA session: {sid}'}, status=404)
+                return
+            print(f"  [PSA COACH] Started rerun job={job['job_id']} | session={sid}", flush=True)
+            self._send_json(job, status=202)
+            return
+
+        if route == '/api/psa/delete':
+            if getattr(st, 'presentation_coach', None) is None:
+                self._send_json({'error': 'PresentationCoachService unavailable'}, status=503)
+                return
+            sid = str(body.get('session_id') or '').strip()
+            self._send_json(st.presentation_coach.delete_session(sid))
             return
 
         self._send_json({'error': f'Unknown API route: {route}'}, status=404)

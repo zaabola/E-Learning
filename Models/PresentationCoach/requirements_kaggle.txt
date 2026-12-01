@@ -1,0 +1,9 @@
+# Additional dependencies for Module SO-PSA-01 (Presentation Coach / `psa`) on Kaggle.
+# Already installed by main / OralCoach setup: faster-whisper, silero-vad, soundfile,
+# python-docx, numpy, scipy, torch, transformers, pymupdf.
+# Optional CPU extras: llama-cpp-python (for local Voxtral-Mini-3B audio-LM),
+# Java 17+ (for LanguageTool grammar checks; skips gracefully if Java is absent).
+pydantic>=2.9.0
+sentence-transformers>=3.0.0
+pypdf>=4.0.0
+language-tool-python>=2.8.0

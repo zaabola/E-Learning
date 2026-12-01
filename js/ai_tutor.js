@@ -1541,6 +1541,327 @@ const AITutor = (() => {
     }
   }
 
+  // ----- Presentation Speech Coach (`Models/PresentationCoach` — Module SO-PSA-01) -----
+  const offlinePsaSessions = {};
+
+  function buildOfflinePsaResult(payload = {}, existingSid = null) {
+    const rawScript = String(payload.script_text || '').trim();
+    const trText = String(payload.corrected_transcript || payload.transcript_hint || '').trim();
+    const durS = Math.max(12, Number(payload.duration_s || (trText ? trText.split(/\s+/).length * 0.45 : 24)));
+    const focusReq = String(payload.focus || 'auto');
+    const stopSet = new Set(['the', 'and', 'for', 'that', 'with', 'this', 'from', 'are', 'was', 'were', 'have', 'has', 'had', 'not', 'but', 'you', 'your', 'our', 'their', 'can', 'will', 'into', 'about', 'they', 'them', 'then', 'than', 'also']);
+    const fillers = new Set(['um', 'umm', 'uh', 'uhh', 'erm', 'er', 'ah', 'hmm', 'hm']);
+    const negs = new Set(['no', 'not', 'never', 'neither', 'without', 'cannot', 'dont', 'doesnt', 'didnt', 'isnt', 'arent', 'wont']);
+
+    const blocks = rawScript.replace(/\r\n/g, '\n').split(/\n\s*\n+/).map(s => s.trim()).filter(Boolean);
+    const ideas = [];
+    const sections = [];
+    let secIdx = -1;
+    for (const blk of blocks) {
+      for (const rawLn of blk.split('\n')) {
+        const clean = rawLn.trim().replace(/^[-*\u2022]+\s+/, '').replace(/^#+\s*/, '').trim();
+        if (!clean) continue;
+        const numMatch = clean.match(/^\d+(?:\.\d+)*\.?\s+(?=\S)/);
+        const body = numMatch ? clean.slice(numMatch[0].length).trim() : clean;
+        const isHead = !!numMatch || (body.split(/\s+/).length <= 7 && !/[.!?:]$/.test(body));
+        if (isHead) {
+          secIdx += 1;
+          sections.push(body);
+          ideas.push({
+            id: `S${ideas.length + 1}`, source: 'script', text: body, idea_type: 'heading',
+            position: ideas.length, sentence_index: ideas.length, sentence_text: body,
+            weight: 0.0, start: null, end: null, section: Math.max(0, secIdx),
+          });
+        } else {
+          if (secIdx < 0) { secIdx = 0; sections.push(body.split(/\s+/).slice(0, 5).join(' ')); }
+          const sents = body.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(x => x.split(/\s+/).length >= 3);
+          for (const s of (sents.length ? sents : [body])) {
+            ideas.push({
+              id: `S${ideas.length + 1}`, source: 'script', text: s, idea_type: 'other',
+              position: ideas.length, sentence_index: ideas.length, sentence_text: s,
+              weight: 1.0, start: null, end: null, section: secIdx,
+            });
+          }
+        }
+      }
+    }
+
+    const weighted = ideas.filter(u => u.weight > 0);
+    const sid = existingSid || `offline_psa_${Date.now()}`;
+    offlinePsaSessions[sid] = {
+      script_text: rawScript,
+      title: payload.title || '',
+      duration_s: durS,
+      transcript_hint: trText,
+      live_delivery_summary: payload.live_delivery_summary || null,
+    };
+
+    const trToks = trText ? trText.split(/\s+/).filter(Boolean) : [];
+    const contentToks = trToks.filter(w => !fillers.has(w.toLowerCase().replace(/[^\w']/g, '')));
+    const warnMsg = 'Offline Browser Mode: Start python server.py (with requirements_kaggle.txt) for full Whisper + MiniLM + DeBERTa NLI verification.';
+
+    if (weighted.length < 3) {
+      return {
+        session_id: sid, engine_mode: 'offline_js', status: 'insufficient',
+        warnings: [`The script contains only ${weighted.length} idea(s); at least 3 are needed.`, warnMsg],
+        notes: [], script_ideas: ideas, spoken_ideas: [], matches: [], evidence: [], dimensions: [],
+        report: null, audio: { duration_s: durS, validation_status: 'warning' },
+        models: { engine: 'offline-js' }, timings_s: { total: 0.01 },
+        live_delivery_summary: payload.live_delivery_summary || null,
+      };
+    }
+
+    if (contentToks.length < 30) {
+      return {
+        session_id: sid, engine_mode: 'offline_js', status: 'insufficient',
+        warnings: [`Only ${contentToks.length} recognised words available offline (at least 30 needed).`, warnMsg],
+        notes: ['Tip: Connect to python server.py for Whisper transcription, or speak longer in Chrome/Edge with speech recognition enabled.'],
+        transcript: { language: 'en', text: trText, words: [], model_id: 'browser-speech-offline', corrected_by_user: false },
+        script_ideas: ideas, spoken_ideas: [], matches: [], evidence: [], dimensions: [],
+        report: null, audio: { duration_s: durS, validation_status: 'warning' },
+        models: { engine: 'offline-js' }, timings_s: { total: 0.01 },
+        live_delivery_summary: payload.live_delivery_summary || null,
+      };
+    }
+
+    const step = durS / Math.max(1, trToks.length);
+    const wordObjs = trToks.map((t, i) => ({
+      text: t, start: Number((i * step).toFixed(2)), end: Number(((i + 1) * step).toFixed(2)),
+      raw_probability: 0.85, is_filler: fillers.has(t.toLowerCase().replace(/[^\w']/g, '')),
+    }));
+    let spChunks = trText.split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(s => s.split(/\s+/).length >= 3);
+    if (!spChunks.length) {
+      for (let i = 0; i < trToks.length; i += 14) spChunks.push(trToks.slice(i, i + 14).join(' '));
+    }
+    let cursor = 0;
+    const spokenIdeas = spChunks.map((txt, j) => {
+      const nw = txt.split(/\s+/).length;
+      const s0 = Number((cursor * step).toFixed(2));
+      const e0 = Number(Math.min(durS, (cursor + nw) * step).toFixed(2));
+      cursor += nw;
+      return { id: `O${j + 1}`, source: 'speech', text: txt, idea_type: 'other', position: j, sentence_index: j, sentence_text: txt, weight: 1.0, start: s0, end: e0 };
+    });
+
+    const contentSet = t => new Set((t.toLowerCase().match(/[a-z0-9']+/g) || []).filter(w => w.length > 2 && !stopSet.has(w)));
+    const hasNeg = t => (t.toLowerCase().match(/[a-z']+/g) || []).some(w => negs.has(w.replace(/'/g, '')));
+    const used = new Set();
+    const counts = { equivalent: 0, partial: 0, contradiction: 0, not_detected: 0, additional: 0, uncertain: 0 };
+    const matches = [];
+
+    for (const su of weighted) {
+      const sc = contentSet(su.text);
+      let bestJ = -1;
+      let bestOv = 0;
+      spokenIdeas.forEach((ou, j) => {
+        const oc = contentSet(ou.text);
+        if (!sc.size || !oc.size) return;
+        let hit = 0;
+        for (const w of sc) if (oc.has(w)) hit += 1;
+        const ov = hit / Math.max(1, Math.min(sc.size, oc.size));
+        if (ov > bestOv) { bestOv = ov; bestJ = j; }
+      });
+      let label = 'not_detected';
+      let spIds = [];
+      let rat = 'No reliable offline overlap found.';
+      if (bestJ >= 0 && bestOv >= 0.45) {
+        used.add(bestJ);
+        spIds = [spokenIdeas[bestJ].id];
+        if (hasNeg(su.text) !== hasNeg(spokenIdeas[bestJ].text) && bestOv >= 0.55) {
+          label = 'contradiction'; rat = 'Offline lexical check spotted opposite polarity.';
+        } else if (bestOv >= 0.68) {
+          label = 'equivalent'; rat = 'Strong offline lexical match.';
+        } else {
+          label = 'partial'; rat = 'Partial offline lexical match.';
+        }
+      } else if (bestJ >= 0 && bestOv >= 0.25) {
+        label = 'uncertain'; spIds = [spokenIdeas[bestJ].id]; rat = 'Uncertain match in offline mode.';
+      }
+      counts[label] += 1;
+      matches.push({ script_id: su.id, spoken_ids: spIds, label, similarity: Number(bestOv.toFixed(3)), verifier_id: 'offline-lexical', rationale: rat, text_label: label, audio_label: null });
+    }
+    spokenIdeas.forEach((ou, j) => {
+      if (!used.has(j)) {
+        counts.additional += 1;
+        matches.push({ script_id: null, spoken_ids: [ou.id], label: 'additional', similarity: 0, verifier_id: 'offline-lexical', rationale: 'Additional point not in the script.' });
+      }
+    });
+
+    const wpm = Number(((60 * contentToks.length) / Math.max(1, durS)).toFixed(1));
+    const scriptWords = weighted.reduce((acc, u) => acc + u.text.split(/\s+/).length, 0);
+    const ratio = Number(((scriptWords / 130) / Math.max(0.1, durS / 60)).toFixed(1));
+    const effFocus = (focusReq === 'full' || focusReq === 'pitch') ? focusReq : (ratio >= 3.5 ? 'pitch' : 'full');
+    let pitch = null;
+    if (effFocus === 'pitch' && sections.length) {
+      const byId = Object.fromEntries(matches.filter(m => m.script_id).map(m => [m.script_id, m]));
+      const secCards = sections.map((stTitle, sIdx) => {
+        const units = weighted.filter(u => u.section === sIdx);
+        const lbls = units.map(u => byId[u.id] && byId[u.id].label);
+        const st = lbls.includes('equivalent') ? 'covered' : (lbls.includes('contradiction') ? 'contradicted' : (lbls.includes('partial') ? 'partly' : (lbls.includes('uncertain') ? 'uncertain' : 'not_covered')));
+        return { section: sIdx, title: stTitle, status: st, n_ideas: units.length, matched_ids: units.filter(u => ['equivalent', 'partial', 'contradiction'].includes((byId[u.id] || {}).label)).map(u => u.id) };
+      });
+      const cov = secCards.filter(x => x.status === 'covered').length;
+      const covRate = Number((cov / Math.max(1, secCards.length)).toFixed(3));
+      pitch = {
+        n_sections: secCards.length, covered: cov,
+        partly: secCards.filter(x => x.status === 'partly').length,
+        contradicted: secCards.filter(x => x.status === 'contradicted').length,
+        uncertain: secCards.filter(x => x.status === 'uncertain').length,
+        not_covered: secCards.filter(x => x.status === 'not_covered').length,
+        covered_rate: covRate,
+        label: covRate >= 0.7 ? 'Covers most sections of the presentation' : (covRate >= 0.4 ? 'Covers several sections of the presentation' : 'Covers few sections of the presentation'),
+        sections: secCards,
+        framing_note: 'Compared as a pitch: each section counts as covered when at least one idea in that section is communicated.',
+      };
+    }
+
+    const totalW = Math.max(1, weighted.length);
+    const covR = Number((counts.equivalent / totalW).toFixed(3));
+    const partR = Number((counts.partial / totalW).toFixed(3));
+    const flBand = (wpm >= 125 && wpm <= 190) ? 4 : ((wpm >= 100 && wpm <= 210) ? 3 : (wpm >= 80 ? 2 : 1));
+    const evidence = [
+      { id: 'E1', dimension: 'fluency', kind: 'speech_rate', description: 'Estimated speech rate (offline browser fallback)', value: wpm, unit: 'words per minute', excerpt: spokenIdeas[0] ? spokenIdeas[0].text : null, start: 0, end: durS, source: 'transcript', model_id: 'offline-wpm', uncertain: true, human_review: false, observed: true },
+    ];
+    const dimensions = [
+      { dimension: 'fluency', band: flBand, band_label: ['', 'emerging', 'developing', 'secure', 'strong'][flBand], reliability: 'limited', calibrated: false, evidence_ids: ['E1'], notes: ['Offline estimate only.'] },
+      { dimension: 'grammar_accuracy', band: null, band_label: null, reliability: 'insufficient', calibrated: false, evidence_ids: [], notes: ['Requires live server with LanguageTool.'] },
+      { dimension: 'vocabulary_range', band: null, band_label: null, reliability: 'insufficient', calibrated: false, evidence_ids: [], notes: ['Requires live server for MTLD analysis.'] },
+      { dimension: 'coherence_organisation', band: 2, band_label: 'developing', reliability: 'limited', calibrated: false, evidence_ids: ['E1'], notes: ['Offline estimate only.'] },
+      { dimension: 'pronunciation_intelligibility', band: null, band_label: null, reliability: 'limited', calibrated: false, evidence_ids: [], notes: ['Pronunciation is not scored automatically; flagged words need teacher review.'] },
+    ];
+
+    return {
+      session_id: sid,
+      engine_mode: 'offline_js',
+      status: 'warning',
+      warnings: [warnMsg],
+      notes: ['Offline JS fallback mode active.'],
+      audio: { duration_s: Number(durS.toFixed(1)), capture_mode: payload.capture_mode || 'upload', validation_status: 'warning' },
+      transcript: { language: 'en', text: trText, words: wordObjs, model_id: 'browser-speech-offline', corrected_by_user: !!payload.corrected_transcript },
+      script_ideas: ideas,
+      spoken_ideas: spokenIdeas,
+      matches,
+      audio_judgements: [],
+      crossmodal: null,
+      adherence: {
+        n_script_ideas: weighted.length, n_spoken_ideas: spokenIdeas.length, label_counts: counts,
+        covered_rate: covR, partial_rate: partR,
+        not_detected_rate: Number((counts.not_detected / totalW).toFixed(3)),
+        contradiction_rate: Number((counts.contradiction / totalW).toFixed(3)),
+        uncertain_rate: Number((counts.uncertain / totalW).toFixed(3)),
+        additional_count: counts.additional, organisation: 'not assessable',
+        adherence_label: covR >= 0.7 ? 'Follows the script with paraphrasing' : (covR + partR >= 0.4 ? 'Partially follows the script' : 'Substantial content variation'),
+        reliability: 'limited',
+        framing_note: 'These indicators describe how the recording relates to the submitted script. They do not measure effort, honesty, memorisation or how much the student prepared.',
+      },
+      evidence,
+      dimensions,
+      report: {
+        headline: 'Offline Presentation Check (Start Server for Full Whisper + NLI).',
+        script_comparison: { text: `${counts.equivalent} of ${weighted.length} ideas matched lexically (${counts.partial} partial, ${counts.not_detected} not detected).`, evidence_ids: weighted.slice(0, 3).map(u => u.id) },
+        strengths: [{ text: `Estimated pace around ${Math.round(wpm)} WPM across ${contentToks.length} words.`, evidence_ids: ['E1'] }],
+        improvements: counts.not_detected > 0 ? [{ issue: `${counts.not_detected} script idea(s) were not matched in offline mode.`, example: spokenIdeas[0] ? spokenIdeas[0].text : null, why_it_matters: 'Review omitted key points so listeners hear every core idea.', hint: 'Check your main bullet points aloud before concluding.', evidence_ids: matches.filter(m => m.label === 'not_detected').slice(0, 3).map(m => m.script_id) }] : [],
+        mini_challenge: 'Summarise your opening thesis and one example aloud without notes.',
+        encouragement: 'Keep practising: every rehearsal sharpens clarity and flow.',
+        joke: null,
+        limitations: [warnMsg, 'Bands are a project rubric, not an official proficiency level.'],
+        generator_id: 'offline-js/v1',
+      },
+      script_structure: { structured: sections.length >= 2, sections, counts: {} },
+      focus: { mode: effFocus, chosen_by: (focusReq === 'full' || focusReq === 'pitch') ? 'user' : 'auto', script_minutes: Number((scriptWords / 130).toFixed(1)), recording_minutes: Number((durS / 60).toFixed(1)), ratio },
+      pitch,
+      timings_s: { total: 0.02 },
+      models: { engine: 'offline-js' },
+      live_delivery_summary: payload.live_delivery_summary || null,
+    };
+  }
+
+  async function psaStatus() {
+    try {
+      const res = await apiFetch('/api/psa/status', { method: 'GET' }, 4500);
+      online = true;
+      return res;
+    } catch (e) {
+      return {
+        online: false,
+        psa_ready: false,
+        voxtral_ready: false,
+        grammar_ready: false,
+        report_llm_label: 'Offline JS Fallback',
+        mode_label: 'Offline Browser Fallback (Web Speech + Lexical Check)',
+      };
+    }
+  }
+
+  async function pollPsaJob(startData, onProgress = null) {
+    if (!startData || !startData.job_id) throw new Error('Invalid PSA job response.');
+    if (startData.job_status === 'done' && startData.result) return startData.result;
+    const tStart = performance.now();
+    if (onProgress) onProgress(startData.progress || 8, startData.step || 'Starting speech analysis...');
+    let errs = 0;
+    for (let i = 0; i < 300; i++) {
+      await new Promise(r => setTimeout(r, 900));
+      let poll = null;
+      try {
+        poll = await apiFetch(`/api/psa/job?job_id=${encodeURIComponent(startData.job_id)}`, { method: 'GET' }, 10000);
+        errs = 0;
+      } catch (e) {
+        errs += 1;
+        if (errs >= 8) throw new Error(`Lost connection while polling PSA job (${(e && e.message) || 'network'})`);
+        continue;
+      }
+      const elapsedSec = Math.round((performance.now() - tStart) / 1000);
+      if (onProgress) onProgress(poll.progress || 15, `[${elapsedSec}s] ${poll.step || 'Analysing presentation...'}`);
+      if (poll.job_status === 'done' && poll.result) return poll.result;
+      if (poll.job_status === 'error') return { error: poll.error || poll.step || 'Presentation analysis failed.' };
+    }
+    return { error: 'Presentation analysis timed out.' };
+  }
+
+  async function psaAnalyze(payload = {}, onProgress = null) {
+    try {
+      const start = await apiFetch('/api/psa/analyze', {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      }, 45000);
+      online = true;
+      return await pollPsaJob(start, onProgress);
+    } catch (e) {
+      if (onProgress) onProgress(75, 'Server unreachable — running offline lexical check...');
+      return buildOfflinePsaResult(payload);
+    }
+  }
+
+  async function psaRerun(payload = {}, onProgress = null) {
+    const sid = payload.session_id || '';
+    try {
+      const start = await apiFetch('/api/psa/rerun', {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      }, 30000);
+      online = true;
+      return await pollPsaJob(start, onProgress);
+    } catch (e) {
+      const cached = offlinePsaSessions[sid];
+      if (cached) {
+        return buildOfflinePsaResult({ ...cached, ...payload }, sid);
+      }
+      return { error: String((e && e.message) || 'Re-run unavailable offline.') };
+    }
+  }
+
+  async function psaDelete(sessionId = '') {
+    if (!sessionId) return { deleted: true };
+    delete offlinePsaSessions[sessionId];
+    try {
+      return await apiFetch('/api/psa/delete', {
+        method: 'POST',
+        body: JSON.stringify({ session_id: sessionId }),
+      }, 4500);
+    } catch (e) {
+      return { deleted: true, offline: true };
+    }
+  }
+
   return {
     init,
     syncFromPlayerSave,
@@ -1569,6 +1890,10 @@ const AITutor = (() => {
     podcastAsk,
     playPodcast,
     stopPodcast,
+    psaStatus,
+    psaAnalyze,
+    psaRerun,
+    psaDelete,
     isOnline: () => online,
     getStatus: () => statusCache || buildOfflineStatus(),
     getUploadedCourse: () => uploadedCourseInfo,

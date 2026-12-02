@@ -2448,6 +2448,10 @@ body.touch #screen {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  font-family: var(--dialog-font);
+  font-size: 13px;
+  line-height: 1.42;
+  color: #e6effa;
 }
 .n2k-cite-row {
   display: flex;

@@ -428,9 +428,6 @@ class NotesToKnowledgeService:
         return self.get_status()
 
     def get_status(self, active_course_meta: dict | None = None) -> dict:
-        if active_course_meta and active_course_meta.get("course_id"):
-            self.ensure_active_course_notebook(active_course_meta)
-
         key = self._effective_api_key()
         has_key = bool(key)
         key_hint = (key[:6] + "***" + key[-4:]) if len(key) >= 12 else ("set" if has_key else "")
@@ -504,13 +501,13 @@ class NotesToKnowledgeService:
                 row = con.execute("SELECT id FROM notebooks WHERE id=?", (nb_id,)).fetchone()
                 if not row:
                     con.execute(
-                        "INSERT INTO notebooks (id, title, owner_id, course_id, created_at) VALUES (?, ?, ?, ?, ?)",
+                        "INSERT OR IGNORE INTO notebooks (id, title, owner_id, course_id, created_at) VALUES (?, ?, ?, ?, ?)",
                         (nb_id, title[:64], "student", cid, time.time()),
                     )
                 src_id = f"src_{nb_id}_course"
                 srow = con.execute("SELECT content_hash FROM sources WHERE id=?", (src_id,)).fetchone()
+                con.commit()
                 if srow and srow["content_hash"] == chash and not force:
-                    con.commit()
                     return nb_id
             finally:
                 con.close()
@@ -581,6 +578,29 @@ class NotesToKnowledgeService:
         except Exception:
             pass
         return []
+
+    def _ensure_notebook_exists(self, notebook_id: str | None, fallback_title: str = "Study Notebook") -> str:
+        req = str(notebook_id or "").strip()
+        with self._db_lock:
+            con = self._conn()
+            try:
+                if not req or req == "nb_offline_course":
+                    first = con.execute(
+                        "SELECT id FROM notebooks ORDER BY created_at DESC LIMIT 1"
+                    ).fetchone()
+                    if first:
+                        return str(first["id"])
+                    req = f"nb_{uuid.uuid4().hex[:10]}"
+                exists = con.execute("SELECT id FROM notebooks WHERE id=?", (req,)).fetchone()
+                if not exists:
+                    con.execute(
+                        "INSERT OR IGNORE INTO notebooks (id, title, owner_id, course_id, created_at) VALUES (?, ?, 'student', NULL, ?)",
+                        (req, fallback_title[:64], time.time()),
+                    )
+                    con.commit()
+                return req
+            finally:
+                con.close()
 
     def create_notebook(self, title: str, owner_id: str = "student") -> dict:
         clean = re.sub(r"\s+", " ", str(title or "")).strip()[:64] or "Nouvelle matière"
@@ -704,7 +724,28 @@ class NotesToKnowledgeService:
     # ------------------------------------------------------------------ OCR / Vision / Parsing
     def _ocr_image_bytes(self, img_bytes: bytes, prompt_hint: str = "") -> tuple[str, str]:
         """Transcribes handwritten or scanned page images: NVIDIA Super-VL -> Qwen3-VL -> RapidOCR."""
-        b64_url = "data:image/png;base64," + base64.b64encode(img_bytes).decode("ascii")
+        nim_mime = "image/png"
+        nim_bytes = img_bytes
+        if _has_module("PIL"):
+            try:
+                from PIL import Image
+
+                im = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+                w, h = im.size
+                max_dim = max(w, h)
+                if max_dim > 1600:
+                    scale = 1600.0 / float(max_dim)
+                    resamp = getattr(Image, "Resampling", Image).LANCZOS
+                    im = im.resize((max(1, int(round(w * scale))), max(1, int(round(h * scale)))), resamp)
+                out_buf = io.BytesIO()
+                im.save(out_buf, format="JPEG", quality=88, optimize=True)
+                nim_bytes = out_buf.getvalue()
+                nim_mime = "image/jpeg"
+            except Exception:
+                nim_bytes = img_bytes
+                nim_mime = "image/png"
+
+        b64_url = f"data:{nim_mime};base64," + base64.b64encode(nim_bytes).decode("ascii")
         ocr_prompt = (
             "Transcribe ALL visible handwritten and printed text from this study document image faithfully. "
             "Preserve headings, bullet lists, formulas, and underlined key points. "
@@ -715,17 +756,19 @@ class NotesToKnowledgeService:
 
         key = self._effective_api_key()
         if key:
-            txt = self._call_nvidia_chat(
-                NVIDIA_VISION_MODEL,
-                [{"role": "user", "content": [
-                    {"type": "text", "text": ocr_prompt},
-                    {"type": "image_url", "image_url": {"url": b64_url}},
-                ]}],
-                max_tokens=1600,
-                temperature=0.1,
-            )
-            if txt and len(txt.strip()) >= 8:
-                return txt.strip(), f"nvidia/{NVIDIA_VISION_MODEL.split('/')[-1]}"
+            for mid in (NVIDIA_VISION_MODEL, NVIDIA_JUDGE_ALT_MODEL):
+                txt = self._call_nvidia_chat(
+                    mid,
+                    [{"role": "user", "content": [
+                        {"type": "text", "text": ocr_prompt},
+                        {"type": "image_url", "image_url": {"url": b64_url}},
+                    ]}],
+                    max_tokens=1600,
+                    temperature=0.1,
+                    timeout_s=30.0,
+                )
+                if txt and len(txt.strip()) >= 8:
+                    return txt.strip(), f"nvidia/{mid.split('/')[-1]}"
 
         # Local Kaggle Qwen3-VL-8B fallback (if loaded / live)
         vlm = getattr(self.engine, "vlm_engine", None) if self.engine else None
@@ -900,6 +943,7 @@ class NotesToKnowledgeService:
         file_b64: str | None = None,
         pasted_text: str = "",
     ) -> dict:
+        notebook_id = self._ensure_notebook_exists(notebook_id)
         job_id = f"n2kjob_{uuid.uuid4().hex[:12]}"
         initial = {
             "job_id": job_id,
@@ -1115,9 +1159,13 @@ class NotesToKnowledgeService:
 
     def _call_writer(self, messages: list[dict], max_tokens: int = 1100, use_vision_model: bool = False) -> tuple[str | None, str]:
         if self._effective_api_key():
-            order = [NVIDIA_VISION_MODEL, NVIDIA_WRITER_MODEL] if use_vision_model else [NVIDIA_WRITER_MODEL, NVIDIA_VISION_MODEL]
+            order = (
+                [NVIDIA_VISION_MODEL, NVIDIA_WRITER_MODEL, NVIDIA_JUDGE_ALT_MODEL]
+                if use_vision_model
+                else [NVIDIA_WRITER_MODEL, NVIDIA_VISION_MODEL, NVIDIA_JUDGE_ALT_MODEL]
+            )
             for mid in order:
-                txt = self._call_nvidia_chat(mid, messages, max_tokens=max_tokens, temperature=0.2)
+                txt = self._call_nvidia_chat(mid, messages, max_tokens=max_tokens, temperature=0.2, timeout_s=28.0)
                 if txt:
                     return txt, mid
         txt, mid = self._call_local_gpu("stylizer", messages, max_tokens=max_tokens)
@@ -1271,6 +1319,7 @@ class NotesToKnowledgeService:
         language: str = "auto",
         history: list[dict] | None = None,
     ) -> dict:
+        notebook_id = self._ensure_notebook_exists(notebook_id)
         q = str(question or "").strip()
         lang = detect_lang(q, language)
         if not q:
@@ -1512,6 +1561,7 @@ class NotesToKnowledgeService:
         }
 
     def start_generate_job(self, *, notebook_id: str, kind: str = "revision", language: str = "auto") -> dict:
+        notebook_id = self._ensure_notebook_exists(notebook_id)
         job_id = f"n2kjob_{uuid.uuid4().hex[:12]}"
         initial = {
             "job_id": job_id,
@@ -1773,6 +1823,7 @@ class NotesToKnowledgeService:
 
     # ------------------------------------------------------------------ Independent LLM Judge
     def judge_artifact(self, *, notebook_id: str, target: str = "chat", msg_id: str | None = None) -> dict:
+        notebook_id = self._ensure_notebook_exists(notebook_id)
         with self._db_lock:
             con = self._conn()
             try:

@@ -828,7 +828,7 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
                 return
             if route == '/api/notes/source/upload':
                 nb_id = str(body.get('notebook_id') or '').strip()
-                if not nb_id:
+                if not nb_id or nb_id == 'nb_offline_course':
                     nb_id = st.notes_studio.ensure_active_course_notebook(st.active_course_meta())
                 job = st.notes_studio.start_upload_source_job(
                     notebook_id=nb_id,
@@ -849,12 +849,14 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
                 return
             if route == '/api/notes/sync_course':
                 req_nb = body.get('notebook_id') or None
+                if req_nb == 'nb_offline_course':
+                    req_nb = None
                 nb_id = st.notes_studio.ensure_active_course_notebook(st.active_course_meta(), target_notebook_id=req_nb, force=True)
                 self._send_json(st.notes_studio.list_notebooks(active_notebook_id=nb_id))
                 return
             if route == '/api/notes/chat':
                 nb_id = str(body.get('notebook_id') or '').strip()
-                if not nb_id:
+                if not nb_id or nb_id == 'nb_offline_course':
                     nb_id = st.notes_studio.ensure_active_course_notebook(st.active_course_meta())
                 res = st.notes_studio.chat(
                     notebook_id=nb_id,
@@ -866,7 +868,7 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
                 return
             if route == '/api/notes/generate':
                 nb_id = str(body.get('notebook_id') or '').strip()
-                if not nb_id:
+                if not nb_id or nb_id == 'nb_offline_course':
                     nb_id = st.notes_studio.ensure_active_course_notebook(st.active_course_meta())
                 job = st.notes_studio.start_generate_job(
                     notebook_id=nb_id,
@@ -878,6 +880,8 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
                 return
             if route == '/api/notes/judge':
                 nb_id = str(body.get('notebook_id') or '').strip()
+                if not nb_id or nb_id == 'nb_offline_course':
+                    nb_id = st.notes_studio.ensure_active_course_notebook(st.active_course_meta())
                 self._send_json(st.notes_studio.judge_artifact(
                     notebook_id=nb_id,
                     target=str(body.get('target') or 'chat'),

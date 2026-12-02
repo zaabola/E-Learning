@@ -434,7 +434,11 @@ const NotesStudio = (() => {
       }
 
       async function reloadNotebook(nbId = null) {
-        const [st, nbs] = await Promise.all([AITutor.notesStatus(), AITutor.notesListNotebooks(nbId || activeNbId)]);
+        const [st, nbs0] = await Promise.all([AITutor.notesStatus(), AITutor.notesListNotebooks(nbId || activeNbId)]);
+        let nbs = nbs0;
+        if (st && st.online && nbs && nbs.offline) {
+          nbs = await AITutor.notesListNotebooks(nbId || activeNbId);
+        }
         statusInfo = st;
         renderStatus();
         if (nbs) {
@@ -537,8 +541,16 @@ const NotesStudio = (() => {
         srcProg.textContent = 'Active RPG course synced!';
         playSfx('select');
       };
-      upCourseInp.onchange = () => { if (upCourseInp.files && upCourseInp.files[0]) handleUpload(upCourseInp.files[0], 'course'); };
-      upNotesInp.onchange = () => { if (upNotesInp.files && upNotesInp.files[0]) handleUpload(upNotesInp.files[0], 'notes'); };
+      upCourseInp.onchange = () => {
+        const f = upCourseInp.files && upCourseInp.files[0];
+        upCourseInp.value = '';
+        if (f) handleUpload(f, 'course');
+      };
+      upNotesInp.onchange = () => {
+        const f = upNotesInp.files && upNotesInp.files[0];
+        upNotesInp.value = '';
+        if (f) handleUpload(f, 'notes');
+      };
       pasteToggle.onclick = () => { pasteBox.style.display = pasteBox.style.display === 'none' ? 'flex' : 'none'; };
       pasteAdd.onclick = async () => {
         const txt = pasteTa.value.trim();
@@ -556,6 +568,9 @@ const NotesStudio = (() => {
         if (res && res.detail) {
           detail = res.detail; pasteTa.value = ''; pasteBox.style.display = 'none';
           srcProg.textContent = 'Added pasted source!'; playSfx('heal'); renderAll();
+        } else {
+          srcProg.textContent = (res && res.error) || 'Failed to add pasted text.';
+          playSfx('statDown');
         }
       };
 

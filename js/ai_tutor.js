@@ -371,7 +371,17 @@ const AITutor = (() => {
         headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
         signal: ctrl ? ctrl.signal : undefined,
       });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (!res.ok) {
+        let errMsg = 'HTTP ' + res.status;
+        try {
+          const errObj = await res.json();
+          if (errObj && errObj.error) errMsg = String(errObj.error);
+        } catch (_parseErr) { /* ignore non-JSON body */ }
+        const httpErr = new Error(errMsg);
+        httpErr.isHttpError = true;
+        httpErr.status = res.status;
+        throw httpErr;
+      }
       return await res.json();
     } finally {
       if (timer) clearTimeout(timer);
@@ -1946,7 +1956,7 @@ const AITutor = (() => {
   async function notesListNotebooks(notebookId = null) {
     try {
       const q = notebookId ? `?notebook_id=${encodeURIComponent(notebookId)}` : '';
-      const res = await apiFetch(`/api/notes/notebooks${q}`, { method: 'GET' }, 5500);
+      const res = await apiFetch(`/api/notes/notebooks${q}`, { method: 'GET' }, 30000);
       online = true;
       return res;
     } catch (e) {
@@ -1978,9 +1988,14 @@ const AITutor = (() => {
       online = true;
       return await pollNotesJob(start, onProgress);
     } catch (e) {
+      const msg = String((e && e.message) || '');
+      const hasHttpCtx = online || (typeof location !== 'undefined' && location.protocol.startsWith('http'));
+      if (hasHttpCtx && ((e && e.isHttpError) || /HTTP |Lost connection|Invalid Notes|timed out|abort/i.test(msg))) {
+        return { error: msg || 'Server upload error.' };
+      }
       const store = ensureOfflineNotesStore();
-      const nbId = payload.notebook_id || store.active_notebook_id;
-      const d = store.details[nbId] || store.details[store.active_notebook_id];
+      const nbId = (payload.notebook_id && store.details[payload.notebook_id]) ? payload.notebook_id : store.active_notebook_id;
+      const d = store.details[nbId];
       const txt = String(payload.pasted_text || `[Offline mode] Uploaded ${payload.filename || 'source'}`).trim();
       const src = {
         id: `src_off_${Date.now()}`, notebook_id: nbId, role: payload.role === 'course' ? 'course' : 'notes',
@@ -2013,7 +2028,7 @@ const AITutor = (() => {
 
   async function notesSyncCourse(notebookId = null) {
     try {
-      const res = await apiFetch('/api/notes/sync_course', { method: 'POST', body: JSON.stringify({ notebook_id: notebookId }) }, 10000);
+      const res = await apiFetch('/api/notes/sync_course', { method: 'POST', body: JSON.stringify({ notebook_id: notebookId }) }, 30000);
       online = true;
       return res;
     } catch (e) {
@@ -2028,7 +2043,7 @@ const AITutor = (() => {
       return res;
     } catch (e) {
       const store = ensureOfflineNotesStore();
-      const d = store.details[payload.notebook_id || store.active_notebook_id];
+      const d = store.details[payload.notebook_id] || store.details[store.active_notebook_id];
       const q = String(payload.question || '').trim();
       const isFr = (payload.language === 'fr') || (payload.language !== 'en' && /[éèêëàâçùûîï]|(\b(est|les|des|dans|pour|cours|notes)\b)/i.test(q));
       const qToks = n2kTokens(q);
@@ -2068,8 +2083,13 @@ const AITutor = (() => {
       online = true;
       return await pollNotesJob(start, onProgress);
     } catch (e) {
+      const msg = String((e && e.message) || '');
+      const hasHttpCtx = online || (typeof location !== 'undefined' && location.protocol.startsWith('http'));
+      if (hasHttpCtx && ((e && e.isHttpError) || /HTTP |Lost connection|Invalid Notes|timed out|abort/i.test(msg))) {
+        return { error: msg || 'Server generation error.' };
+      }
       const store = ensureOfflineNotesStore();
-      const d = store.details[payload.notebook_id || store.active_notebook_id];
+      const d = store.details[payload.notebook_id] || store.details[store.active_notebook_id];
       const selected = (d.sources || []).filter(s => s.selected);
       const courseSrcs = selected.filter(s => s.role === 'course');
       const noteSrcs = selected.filter(s => s.role === 'notes');
@@ -2128,7 +2148,7 @@ const AITutor = (() => {
       return res;
     } catch (e) {
       const store = ensureOfflineNotesStore();
-      const d = store.details[payload.notebook_id || store.active_notebook_id];
+      const d = store.details[payload.notebook_id] || store.details[store.active_notebook_id];
       if (payload.target === 'revision' && d.revision) {
         const pts = d.revision.payload.chapters.flatMap(ch => ch.essentiel || []);
         const j = {

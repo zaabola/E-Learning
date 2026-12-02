@@ -1,0 +1,5 @@
+# Optional local OCR & fuzzy cleanup extras for Notes to Knowledge (Model #12).
+# Core deps (pymupdf, python-docx, pillow, numpy, sentence-transformers, torch, transformers)
+# are already installed by the main / OralCoach / PresentationCoach Kaggle steps.
+rapidfuzz>=3.9.0
+rapidocr>=3.10.0

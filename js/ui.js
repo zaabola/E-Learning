@@ -108,6 +108,8 @@ const UI = (() => {
     'RIVAL_MOM': { name: "Rex's Mother", portrait: 'assets/portraits/rival_mom.png' },
     'MOTHER': { name: "Rex's Mother", portrait: 'assets/portraits/rival_mom.png' },
     'DAISY': { name: "Rex's Mother", portrait: 'assets/portraits/rival_mom.png' },
+    'CLARA': { name: 'Librarian Clara', portrait: 'assets/portraits/rival_mom.png' },
+    'SAM': { name: 'Scholar Sam', portrait: 'assets/portraits/nia.png' },
   };
 
   // Creature thumbnail: real front sprite if loaded, else the drawn fallback.

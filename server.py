@@ -56,6 +56,11 @@ try:
 except Exception as _psa_imp_err:
     print(f"  [PresentationCoach Warning] Bridge unavailable: {_psa_imp_err}", flush=True)
     PresentationCoachService = None
+try:
+    from NotesToKnowledge.notes_to_knowledge_service import NotesToKnowledgeService
+except Exception as _n2k_imp_err:
+    print(f"  [NotesToKnowledge Warning] Bridge unavailable: {_n2k_imp_err}", flush=True)
+    NotesToKnowledgeService = None
 
 mimetypes.add_type('audio/wav', '.wav')
 mimetypes.add_type('audio/mpeg', '.mp3')
@@ -116,6 +121,24 @@ class GameServerState:
             if PresentationCoachService is not None
             else None
         )
+        self.notes_studio = (
+            NotesToKnowledgeService(
+                llm_orchestrator=self.engine.llm_orchestrator,
+                engine=self.engine,
+            )
+            if NotesToKnowledgeService is not None
+            else None
+        )
+
+    def active_course_meta(self) -> dict:
+        with self.lock:
+            return {
+                'course_id': getattr(self.session, 'course_id', 'vision_yolo_ocr'),
+                'course_title': getattr(self.session, 'course_title', 'Course'),
+                'concepts': list(getattr(self.session, 'curriculum', []) or []),
+                'source_file': getattr(self.session, 'source_file', ''),
+                'source_pdf_path': getattr(self.session, 'source_pdf_path', None),
+            }
 
     def reset_session(self, course_id: str = 'vision_yolo_ocr', profile: str = 'average') -> dict:
         with self.lock:
@@ -316,6 +339,35 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
             job = st.presentation_coach.get_job(job_id)
             if not job:
                 self._send_json({'error': f'Unknown PSA job_id: {job_id}'}, status=404)
+                return
+            self._send_json(job)
+            return
+        if route == '/api/notes/status':
+            st = self.server_state
+            if getattr(st, 'notes_studio', None) is None:
+                self._send_json({'online': False, 'error': 'NotesToKnowledgeService unavailable'}, status=503)
+                return
+            self._send_json(st.notes_studio.get_status(active_course_meta=st.active_course_meta()))
+            return
+        if route == '/api/notes/notebooks':
+            st = self.server_state
+            if getattr(st, 'notes_studio', None) is None:
+                self._send_json({'online': False, 'error': 'NotesToKnowledgeService unavailable'}, status=503)
+                return
+            qs = parse_qs(parsed.query)
+            nb_id = (qs.get('notebook_id') or [''])[0] or None
+            self._send_json(st.notes_studio.list_notebooks(active_notebook_id=nb_id, active_course_meta=st.active_course_meta()))
+            return
+        if route == '/api/notes/job':
+            st = self.server_state
+            if getattr(st, 'notes_studio', None) is None:
+                self._send_json({'error': 'NotesToKnowledgeService unavailable'}, status=503)
+                return
+            qs = parse_qs(parsed.query)
+            job_id = (qs.get('job_id') or [''])[0]
+            job = st.notes_studio.get_job(job_id)
+            if not job:
+                self._send_json({'error': f'Unknown Notes job_id: {job_id}'}, status=404)
                 return
             self._send_json(job)
             return
@@ -763,6 +815,78 @@ class KnowledgeQuestHTTPHandler(SimpleHTTPRequestHandler):
             sid = str(body.get('session_id') or '').strip()
             self._send_json(st.presentation_coach.delete_session(sid))
             return
+
+        if route.startswith('/api/notes/'):
+            if getattr(st, 'notes_studio', None) is None:
+                self._send_json({'error': 'NotesToKnowledgeService unavailable'}, status=503)
+                return
+            if route == '/api/notes/notebooks':
+                self._send_json(st.notes_studio.create_notebook(
+                    title=str(body.get('title') or 'Nouvelle matière'),
+                    owner_id=str(body.get('owner_id') or 'student'),
+                ))
+                return
+            if route == '/api/notes/source/upload':
+                nb_id = str(body.get('notebook_id') or '').strip()
+                if not nb_id:
+                    nb_id = st.notes_studio.ensure_active_course_notebook(st.active_course_meta())
+                job = st.notes_studio.start_upload_source_job(
+                    notebook_id=nb_id,
+                    role=str(body.get('role') or 'notes'),
+                    filename=str(body.get('filename') or 'notes.txt'),
+                    file_b64=body.get('file_b64') or None,
+                    pasted_text=str(body.get('pasted_text') or ''),
+                )
+                print(f"  [NOTES STUDIO] Upload job={job['job_id']} | nb={nb_id} | role={body.get('role') or 'notes'}", flush=True)
+                self._send_json(job, status=202)
+                return
+            if route == '/api/notes/source/toggle':
+                self._send_json(st.notes_studio.toggle_source(
+                    source_id=str(body.get('source_id') or ''),
+                    selected=body.get('selected'),
+                    delete=bool(body.get('delete', False)),
+                ))
+                return
+            if route == '/api/notes/sync_course':
+                req_nb = body.get('notebook_id') or None
+                nb_id = st.notes_studio.ensure_active_course_notebook(st.active_course_meta(), target_notebook_id=req_nb, force=True)
+                self._send_json(st.notes_studio.list_notebooks(active_notebook_id=nb_id))
+                return
+            if route == '/api/notes/chat':
+                nb_id = str(body.get('notebook_id') or '').strip()
+                if not nb_id:
+                    nb_id = st.notes_studio.ensure_active_course_notebook(st.active_course_meta())
+                res = st.notes_studio.chat(
+                    notebook_id=nb_id,
+                    question=str(body.get('question') or ''),
+                    language=str(body.get('language') or 'auto'),
+                    history=body.get('history') or None,
+                )
+                self._send_json(res)
+                return
+            if route == '/api/notes/generate':
+                nb_id = str(body.get('notebook_id') or '').strip()
+                if not nb_id:
+                    nb_id = st.notes_studio.ensure_active_course_notebook(st.active_course_meta())
+                job = st.notes_studio.start_generate_job(
+                    notebook_id=nb_id,
+                    kind=str(body.get('kind') or 'revision'),
+                    language=str(body.get('language') or 'auto'),
+                )
+                print(f"  [NOTES STUDIO] Generate {body.get('kind') or 'revision'} job={job['job_id']} | nb={nb_id}", flush=True)
+                self._send_json(job, status=202)
+                return
+            if route == '/api/notes/judge':
+                nb_id = str(body.get('notebook_id') or '').strip()
+                self._send_json(st.notes_studio.judge_artifact(
+                    notebook_id=nb_id,
+                    target=str(body.get('target') or 'chat'),
+                    msg_id=body.get('msg_id') or None,
+                ))
+                return
+            if route == '/api/notes/set_api_key':
+                self._send_json(st.notes_studio.set_api_key(body.get('api_key') or ''))
+                return
 
         self._send_json({'error': f'Unknown API route: {route}'}, status=404)
 

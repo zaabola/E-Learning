@@ -153,6 +153,8 @@ const Overworld = (() => {
     await UI.fadeIn(280);
     if (warp.map === 'radio_studio' && !Game.player.flags.radio_intro_done) {
       await radioWelcomeScenario();
+    } else if (warp.map === 'study_library' && !Game.player.flags.library_intro_done) {
+      await libraryWelcomeScenario();
     }
   }
 
@@ -205,6 +207,14 @@ const Overworld = (() => {
       await openPodcastStudio('player', "BROADCAST CONSOLE: Tuning into EDUCAST RADIO 16-Bit Podcast Studio...");
       return;
     }
+    if (Game.player.map === 'bedroom' && ch === 'b') {
+      await openNotesStudio('chat', "YOUR BOOKSHELF: Opening NOTES TO KNOWLEDGE Study Notebook...");
+      return;
+    }
+    if (Game.player.map === 'study_library' && (ch === 'k' || ch === 'b')) {
+      await openNotesStudio('chat', "STUDY ARCHIVE TERMINAL: Opening NOTES TO KNOWLEDGE Studio...");
+      return;
+    }
     if (Game.player.map === 'bedroom' && ch === 'k' && ty === 4 && (tx === 6 || tx === 7)) {
       await UI.say("RETRO CONSOLE: Ready for study breaks! Use the PC desk in the top-left corner of your room (Z) to open the Oral Studio (Coach + Gemma 4 Verifier).");
       return;
@@ -241,6 +251,8 @@ const Overworld = (() => {
     mason:      { key: 'tr_mason',   speaker: 'LEADER MASON' },
     dj_ella:    { key: 'dj_ella',    speaker: 'HOST ELLA' },
     cohost_leo: { key: 'cohost_leo', speaker: 'CO-HOST LEO' },
+    librarian_clara: { key: 'librarian_clara', speaker: 'LIBRARIAN CLARA' },
+    scholar_sam:     { key: 'scholar_sam',     speaker: 'SCHOLAR SAM' },
   };
 
   function getStoryGreeting(npcKey, fallbackText) {
@@ -267,6 +279,8 @@ const Overworld = (() => {
     if (npc.special === 'parent') return parentFlow();
     if (npc.special === 'radio_host') return radioHostFlow();
     if (npc.special === 'radio_cohost') return radioCohostFlow();
+    if (npc.special === 'librarian') return librarianFlow();
+    if (npc.special === 'library_student') return libraryStudentFlow();
     if (npc.trainer) return trainerFlow(npc);
     const meta = NPC_PERSONA_MAP[npc.id] || { key: 'villager', speaker: 'TOWNIE' };
     const fallbackGreet = (npc.dialog && npc.dialog[0]) || `${meta.speaker}: Lovely day for studying!`;
@@ -503,6 +517,120 @@ const Overworld = (() => {
       await UI.npcChatModal({ npcKey: 'cohost_leo', speaker: 'CO-HOST LEO', greeting: greet });
     } else {
       await UI.say("LEO: Catch you on the next live episode!");
+    }
+  }
+
+  async function openNotesStudio(initialTab = 'chat', introText = '') {
+    Sfx.select();
+    if (introText) await UI.say(introText);
+    const summary = (typeof NotesStudio !== 'undefined' && NotesStudio.open)
+      ? await NotesStudio.open(initialTab)
+      : null;
+    if (!summary) return;
+    const f = Game.player.flags;
+    const chats = Number(summary.chats || 0);
+    const gens = Number(summary.generated || 0);
+    const judged = Number(summary.judged || 0);
+    if (chats > 0 || gens > 0 || judged > 0) {
+      f.notes_sessions = (f.notes_sessions || 0) + 1;
+      const parts = [];
+      if (chats > 0) parts.push(`${chats} cited RAG answer(s)`);
+      if (gens > 0) parts.push(`${gens} course/revision sheet(s)`);
+      if (judged > 0) parts.push(`${judged} judge eval(s)`);
+      await UI.say(`NOTES TO KNOWLEDGE SESSION COMPLETE!\n${parts.join(' | ')}`);
+    }
+  }
+
+  async function libraryWelcomeScenario() {
+    UI.toast('STUDY LIBRARY');
+    const st = (typeof AITutor !== 'undefined' && AITutor.getStatus) ? AITutor.getStatus() : null;
+    const courseTitle = (st && st.course_title) ? st.course_title : 'your active course';
+    const clara = npcAt(6, 4);
+    const sam = npcAt(9, 5);
+    const canWalkOut = !!(clara && (Game.player.x !== clara.x || Game.player.y >= 7));
+
+    if (clara) {
+      clara.alert = 1;
+      Sfx.encounter();
+      await wait(550);
+      clara.alert = 0;
+      if (canWalkOut) {
+        await stepNpc(clara, 'down');
+        await stepNpc(clara, 'down');
+      }
+      clara.facing = 'down';
+    }
+    Game.player.facing = 'up';
+
+    await UI.sayLines([
+      "CLARA: Welcome to the STONEGATE STUDY LIBRARY! I'm CLARA, the head archivist.",
+      `CLARA: I've already linked your "${courseTitle}" materials into our hybrid RAG catalog!`,
+    ]);
+    if (sam) sam.facing = 'down';
+    await UI.sayLines([
+      "SAM: Hey! Upload handwritten lecture photos or PDFs of your notes — we align them semantically to every chapter of the course!",
+      "CLARA: Ask anything in French or English with verified [file, p. X] citations, build a structured chapter course, or compare your notes vs the course (Noted / Partial / Missing) and check them with an independent LLM Judge!",
+    ]);
+
+    if (clara) {
+      if (canWalkOut && clara.y === 6) {
+        await stepNpc(clara, 'up');
+        await stepNpc(clara, 'up');
+      }
+      clara.facing = 'down';
+    }
+    if (sam) sam.facing = 'left';
+    Game.player.flags.library_intro_done = true;
+
+    const pick = await askNpcChoice(
+      'CLARA: Which study bench would you like to open first?',
+      ['OPEN STUDY NOTEBOOK (CHAT)', 'REVISION SHEET (NOTES VS COURSE)', 'EXPLORE LIBRARY']
+    );
+    if (pick === 0) {
+      await openNotesStudio('chat');
+    } else if (pick === 1) {
+      await openNotesStudio('revision');
+    } else {
+      await UI.say("CLARA: Every shelf and archive desk opens Notes to Knowledge — and you can also open your own bookshelf back in YOUR ROOM!");
+    }
+  }
+
+  async function librarianFlow() {
+    const greet = getStoryGreeting(
+      'librarian_clara',
+      'CLARA: Welcome to the STONEGATE STUDY LIBRARY! Ready to turn your lecture notes into verified knowledge?'
+    );
+    await UI.say(greet);
+    const pick = await askNpcChoice(
+      'CLARA: What would you like to open?',
+      ['RAG CHAT & SOURCES', 'STRUCTURED COURSE', 'REVISION SHEET (NOTES VS COURSE)', 'REPLAY INTRO', 'BYE']
+    );
+    if (pick === 0) await openNotesStudio('chat');
+    else if (pick === 1) await openNotesStudio('course');
+    else if (pick === 2) await openNotesStudio('revision');
+    else if (pick === 3) {
+      Game.player.flags.library_intro_done = false;
+      await libraryWelcomeScenario();
+    } else {
+      await UI.say('CLARA: Study smart — cite every fact and verify every claim!');
+    }
+  }
+
+  async function libraryStudentFlow() {
+    const greet = getStoryGreeting(
+      'scholar_sam',
+      'SAM: Comparing my handwritten pages against the PDF caught three formulas I completely missed! Wanna try?'
+    );
+    await UI.say(greet);
+    const pick = await askNpcChoice(
+      'SAM: Check my Revision Sheet or chat about the active course?',
+      ['OPEN REVISION SHEET', 'CHAT WITH SAM', 'BYE']
+    );
+    if (pick === 0) await openNotesStudio('revision');
+    else if (pick === 1 && UI.npcChatModal) {
+      await UI.npcChatModal({ npcKey: 'scholar_sam', speaker: 'SCHOLAR SAM', greeting: greet });
+    } else {
+      await UI.say('SAM: Good luck mastering every badge in Stonegate!');
     }
   }
 
@@ -799,6 +927,14 @@ const Overworld = (() => {
     I: ['111', '010', '010', '010', '111'],
     O: ['111', '101', '101', '101', '111'],
     N: ['101', '111', '111', '111', '101'],
+    S: ['011', '100', '010', '001', '110'],
+    T: ['111', '010', '010', '010', '010'],
+    U: ['101', '101', '101', '101', '111'],
+    Y: ['101', '101', '010', '010', '010'],
+    L: ['100', '100', '100', '100', '111'],
+    B: ['110', '101', '110', '101', '110'],
+    K: ['101', '101', '110', '101', '101'],
+    E: ['111', '100', '110', '100', '111'],
     ' ': ['000', '000', '000', '000', '000'],
   };
 
@@ -974,6 +1110,123 @@ const Overworld = (() => {
     }
   }
 
+  function drawStudyLibraryExterior(ctx, camX, camY) {
+    const snap = v => Math.round(v * 2) / 2;
+    const bx = snap(14 * TILE - camX);
+    const by = snap(3 * TILE - camY);
+    const pulse = Math.floor(performance.now() / 460) % 2 === 0;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(bx + 2, by + 62, 76, 4);
+
+    // Emerald-teal gabled roof (x=14..18, y=3..4 => 80x32)
+    ctx.fillStyle = '#0e2824';
+    ctx.fillRect(bx, by + 2, 80, 31);
+    ctx.fillStyle = '#185c4c';
+    ctx.fillRect(bx + 1, by + 3, 78, 28);
+    ctx.fillStyle = '#247c66';
+    for (let ry = 0; ry < 24; ry += 5) {
+      ctx.fillRect(bx + 2, by + 5 + ry, 76, 2);
+    }
+    ctx.fillStyle = '#123e34';
+    ctx.fillRect(bx + 2, by + 30, 76, 3);
+
+    // Golden "STUDY" bookish marquee
+    ctx.fillStyle = '#101822';
+    ctx.fillRect(bx + 16, by + 9, 48, 12);
+    ctx.fillStyle = '#d8a430';
+    ctx.fillRect(bx + 17, by + 10, 46, 10);
+    ctx.fillStyle = '#142a3a';
+    ctx.fillRect(bx + 18, by + 11, 44, 8);
+    drawPixelText3x5(ctx, 'STUDY', bx + 30, by + 12, pulse ? '#fff098' : '#78f0b8', 1);
+
+    // Cream/stone walls + emerald trim (y=5..6 => by+32..64)
+    ctx.fillStyle = '#1c2430';
+    ctx.fillRect(bx + 2, by + 32, 76, 32);
+    ctx.fillStyle = '#eef0e4';
+    ctx.fillRect(bx + 3, by + 33, 74, 25);
+    ctx.fillStyle = '#3c886c';
+    ctx.fillRect(bx + 3, by + 33, 74, 3);
+    ctx.fillStyle = '#8e9688';
+    ctx.fillRect(bx + 3, by + 58, 74, 5);
+
+    // Arched stained-glass library windows (left & right)
+    for (const wx of [bx + 7, bx + 53]) {
+      ctx.fillStyle = '#243038';
+      ctx.fillRect(wx, by + 37, 19, 13);
+      ctx.fillStyle = '#48b8d0';
+      ctx.fillRect(wx + 2, by + 39, 7, 9);
+      ctx.fillStyle = '#f8d060';
+      ctx.fillRect(wx + 10, by + 39, 7, 9);
+      ctx.fillStyle = '#fff8d4';
+      ctx.fillRect(wx + 11, by + 40, 2, 4);
+    }
+
+    // Center entrance door at tile (16, 6) -> bx + 32..48
+    ctx.fillStyle = '#1c202a';
+    ctx.fillRect(bx + 32, by + 44, 16, 20);
+    ctx.fillStyle = '#7c4820';
+    ctx.fillRect(bx + 34, by + 46, 12, 18);
+    ctx.fillStyle = '#a46430';
+    ctx.fillRect(bx + 35, by + 47, 10, 16);
+    ctx.fillStyle = '#68d898';
+    ctx.fillRect(bx + 36, by + 49, 8, 5);
+    ctx.fillStyle = '#f8d048';
+    ctx.fillRect(bx + 43, by + 56, 2, 2);
+
+    // Emerald & gold signpost at (14, 7)
+    const sgx = snap(14 * TILE - camX);
+    const sgy = snap(7 * TILE - camY);
+    ctx.fillStyle = '#503418';
+    ctx.fillRect(sgx + 7, sgy + 10, 2, 5);
+    ctx.fillStyle = '#122820';
+    ctx.fillRect(sgx + 1, sgy + 2, 14, 9);
+    ctx.fillStyle = '#e8b838';
+    ctx.fillRect(sgx + 2, sgy + 3, 12, 7);
+    ctx.fillStyle = '#1c5844';
+    ctx.fillRect(sgx + 3, sgy + 4, 10, 5);
+    ctx.fillStyle = pulse ? '#fff8b8' : '#80f4b8';
+    ctx.fillRect(sgx + 4, sgy + 6, 8, 1);
+  }
+
+  function drawStudyLibraryInterior(ctx, camX, camY) {
+    const snap = v => Math.round(v * 2) / 2;
+    const pulse = Math.floor(performance.now() / 460) % 2 === 0;
+
+    // Emerald & gold study carpet runner covering center floor tiles (5..7, 4..7)
+    const cx = snap(5 * TILE - camX);
+    const cy = snap(4 * TILE - camY);
+    ctx.fillStyle = '#18543c';
+    ctx.fillRect(cx - 2, cy, 52, 58);
+    ctx.fillStyle = '#247454';
+    ctx.fillRect(cx, cy + 2, 48, 54);
+    ctx.fillStyle = '#e8c048';
+    ctx.fillRect(cx + 2, cy + 4, 44, 1);
+    ctx.fillRect(cx + 2, cy + 53, 44, 1);
+
+    // "NOTES" golden crest on top center wall
+    const ax = snap(5 * TILE + 8 - camX);
+    const ay = snap(0 * TILE + 3 - camY);
+    ctx.fillStyle = '#141820';
+    ctx.fillRect(ax, ay, 32, 10);
+    ctx.fillStyle = '#1c5c44';
+    ctx.fillRect(ax + 1, ay + 1, 30, 8);
+    drawPixelText3x5(ctx, 'NOTES', ax + 6, ay + 2, pulse ? '#ffe888' : '#90f8c0', 1);
+
+    // Warm desk lamps on library archive counter (x=4..8, y=3)
+    for (const tx of [4, 8]) {
+      const lx = snap(tx * TILE + 5 - camX);
+      const ly = snap(3 * TILE - 3 - camY);
+      ctx.fillStyle = '#382a18';
+      ctx.fillRect(lx + 2, ly + 5, 2, 3);
+      ctx.fillStyle = pulse ? '#ffe478' : '#e0b848';
+      ctx.fillRect(lx, ly + 1, 6, 4);
+      ctx.fillStyle = '#fff8c8';
+      ctx.fillRect(lx + 1, ly + 2, 4, 2);
+    }
+  }
+
   function playerRenderPos() {
     const p = Game.player;
     let px = p.x * TILE, py = p.y * TILE;
@@ -1044,6 +1297,12 @@ const Overworld = (() => {
         ctx.fillRect(gx, gy, 4, 2);
         ctx.fillStyle = pulse ? '#d8ffff' : '#68c8e8';
         ctx.fillRect(gx + 1, gy, 2, 1);
+
+        // Golden study glint on the bedroom bookshelf at tile (4, 1) for Notes to Knowledge
+        const bx = Math.round((4 * TILE + 4 - camX) * 2) / 2;
+        const by = Math.round((1 * TILE + 2 - camY) * 2) / 2;
+        ctx.fillStyle = pulse ? '#ffe260' : '#40d890';
+        ctx.fillRect(bx, by, 5, 2);
       }
     } else {
       const x0 = Math.floor(Math.max(0, camX) / TILE) - 1;
@@ -1063,6 +1322,8 @@ const Overworld = (() => {
     }
     if (mapId === 'hometown') drawRadioHouseExterior(ctx, camX, camY);
     if (mapId === 'radio_studio') drawRadioStudioInterior(ctx, camX, camY);
+    if (mapId === 'stonegate') drawStudyLibraryExterior(ctx, camX, camY);
+    if (mapId === 'study_library') drawStudyLibraryInterior(ctx, camX, camY);
 
     // entities sorted by y so lower ones draw in front
     const ents = [];

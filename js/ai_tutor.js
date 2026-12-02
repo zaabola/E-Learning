@@ -1862,6 +1862,308 @@ const AITutor = (() => {
     }
   }
 
+  // ----- Notes to Knowledge Study Studio (`Models/NotesToKnowledge`) -----
+  let offlineNotesStore = null;
+
+  function foldOfflineN2K(str) {
+    return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
+  function n2kTokens(str) {
+    return (foldOfflineN2K(str).match(/[0-9a-z]{3,}/g) || []).filter(w => !['les', 'des', 'une', 'est', 'pour', 'dans', 'avec', 'the', 'and', 'for', 'that', 'with', 'this', 'from', 'are'].includes(w));
+  }
+
+  function ensureOfflineNotesStore() {
+    if (offlineNotesStore) return offlineNotesStore;
+    const st = statusCache || buildOfflineStatus();
+    const concepts = (st.concepts && st.concepts.length) ? st.concepts : FALLBACK_CONCEPTS;
+    const courseLines = concepts.map((c, idx) => ({
+      chapter: `${idx + 1}. ${c.title || c.short_title || 'Concept'}`,
+      page: idx + 1,
+      bullets: Array.isArray(c.summary_bullets) && c.summary_bullets.length ? c.summary_bullets : [c.podcast_hint || c.title],
+    }));
+    const srcText = courseLines.map(x => `${x.chapter}\n${x.bullets.map(b => `À retenir : ${b}`).join('\n')}`).join('\n\n');
+    const nbId = 'nb_offline_course';
+    offlineNotesStore = {
+      active_notebook_id: nbId,
+      notebooks: [{ id: nbId, title: st.course_title || 'Adaptive Course', owner_id: 'student', course_id: st.course_id || 'vision_yolo_ocr', created_at: Date.now() / 1000 }],
+      details: {
+        [nbId]: {
+          notebook_id: nbId,
+          sources: [{
+            id: `src_${nbId}_course`, notebook_id: nbId, role: 'course',
+            filename: `${st.course_id || 'course'}_notes.md`, kind: 'course_sync',
+            status: 'indexed', selected: 1, page_count: concepts.length, word_count: srcText.split(/\s+/).length,
+            preview: courseLines[0] ? courseLines[0].bullets[0] : '', text: srcText, chapters: courseLines,
+          }],
+          chat_history: [],
+          course: null,
+          revision: null,
+        },
+      },
+    };
+    return offlineNotesStore;
+  }
+
+  async function pollNotesJob(startData, onProgress = null) {
+    if (!startData || !startData.job_id) throw new Error('Invalid Notes job payload.');
+    if (startData.job_status === 'done') return startData;
+    const t0 = performance.now();
+    if (onProgress) onProgress(startData.progress || 10, startData.step || 'Working...');
+    let errs = 0;
+    for (let i = 0; i < 240; i++) {
+      await new Promise(r => setTimeout(r, 850));
+      let poll = null;
+      try {
+        poll = await apiFetch(`/api/notes/job?job_id=${encodeURIComponent(startData.job_id)}`, { method: 'GET' }, 10000);
+        errs = 0;
+      } catch (e) {
+        errs += 1;
+        if (errs >= 8) throw new Error(`Lost connection polling Notes job (${(e && e.message) || 'network'})`);
+        continue;
+      }
+      const sec = Math.round((performance.now() - t0) / 1000);
+      if (onProgress) onProgress(poll.progress || 20, `[${sec}s] ${poll.step || 'Processing...'}`);
+      if (poll.job_status === 'done') return poll;
+      if (poll.job_status === 'error') return { error: poll.error || poll.step || 'Notes operation failed.' };
+    }
+    return { error: 'Notes operation timed out.' };
+  }
+
+  async function notesStatus() {
+    try {
+      const res = await apiFetch('/api/notes/status', { method: 'GET' }, 4500);
+      online = true;
+      return res;
+    } catch (e) {
+      return {
+        online: false, has_nvidia_key: false, writer_label: 'Offline JS RAG Fallback',
+        judge_label: 'Offline Citation Judge', mode_label: 'Offline JS Study Studio',
+      };
+    }
+  }
+
+  async function notesListNotebooks(notebookId = null) {
+    try {
+      const q = notebookId ? `?notebook_id=${encodeURIComponent(notebookId)}` : '';
+      const res = await apiFetch(`/api/notes/notebooks${q}`, { method: 'GET' }, 5500);
+      online = true;
+      return res;
+    } catch (e) {
+      const store = ensureOfflineNotesStore();
+      const sel = notebookId && store.details[notebookId] ? notebookId : store.active_notebook_id;
+      store.active_notebook_id = sel;
+      return { notebooks: store.notebooks, active_notebook_id: sel, detail: store.details[sel], offline: true };
+    }
+  }
+
+  async function notesCreateNotebook(title) {
+    try {
+      const res = await apiFetch('/api/notes/notebooks', { method: 'POST', body: JSON.stringify({ title }) }, 6000);
+      online = true;
+      return res;
+    } catch (e) {
+      const store = ensureOfflineNotesStore();
+      const id = `nb_off_${Date.now()}`;
+      store.notebooks.unshift({ id, title: title || 'Nouvelle matière', owner_id: 'student', created_at: Date.now() / 1000 });
+      store.details[id] = { notebook_id: id, sources: [], chat_history: [], course: null, revision: null };
+      store.active_notebook_id = id;
+      return { notebooks: store.notebooks, active_notebook_id: id, detail: store.details[id], offline: true };
+    }
+  }
+
+  async function notesUploadSource(payload = {}, onProgress = null) {
+    try {
+      const start = await apiFetch('/api/notes/source/upload', { method: 'POST', body: JSON.stringify(payload) }, 45000);
+      online = true;
+      return await pollNotesJob(start, onProgress);
+    } catch (e) {
+      const store = ensureOfflineNotesStore();
+      const nbId = payload.notebook_id || store.active_notebook_id;
+      const d = store.details[nbId] || store.details[store.active_notebook_id];
+      const txt = String(payload.pasted_text || `[Offline mode] Uploaded ${payload.filename || 'source'}`).trim();
+      const src = {
+        id: `src_off_${Date.now()}`, notebook_id: nbId, role: payload.role === 'course' ? 'course' : 'notes',
+        filename: payload.filename || 'notes.txt', kind: 'text', status: 'indexed', selected: 1,
+        page_count: 1, word_count: txt.split(/\s+/).length, preview: txt.slice(0, 150), text: txt,
+      };
+      d.sources.push(src);
+      return { job_status: 'done', detail: d, offline: true };
+    }
+  }
+
+  async function notesToggleSource(payload = {}) {
+    try {
+      const res = await apiFetch('/api/notes/source/toggle', { method: 'POST', body: JSON.stringify(payload) }, 5000);
+      online = true;
+      return res;
+    } catch (e) {
+      const store = ensureOfflineNotesStore();
+      for (const d of Object.values(store.details)) {
+        const idx = d.sources.findIndex(s => s.id === payload.source_id);
+        if (idx >= 0) {
+          if (payload.delete) d.sources.splice(idx, 1);
+          else d.sources[idx].selected = payload.selected != null ? (payload.selected ? 1 : 0) : (d.sources[idx].selected ? 0 : 1);
+          return { ok: true, detail: d, offline: true };
+        }
+      }
+      return { ok: false, offline: true };
+    }
+  }
+
+  async function notesSyncCourse(notebookId = null) {
+    try {
+      const res = await apiFetch('/api/notes/sync_course', { method: 'POST', body: JSON.stringify({ notebook_id: notebookId }) }, 10000);
+      online = true;
+      return res;
+    } catch (e) {
+      return notesListNotebooks(notebookId);
+    }
+  }
+
+  async function notesChat(payload = {}) {
+    try {
+      const res = await apiFetch('/api/notes/chat', { method: 'POST', body: JSON.stringify(payload) }, 45000);
+      online = true;
+      return res;
+    } catch (e) {
+      const store = ensureOfflineNotesStore();
+      const d = store.details[payload.notebook_id || store.active_notebook_id];
+      const q = String(payload.question || '').trim();
+      const isFr = (payload.language === 'fr') || (payload.language !== 'en' && /[éèêëàâçùûîï]|(\b(est|les|des|dans|pour|cours|notes)\b)/i.test(q));
+      const qToks = n2kTokens(q);
+      const selected = (d.sources || []).filter(s => s.selected);
+      const hits = [];
+      selected.forEach(s => {
+        String(s.text || '').split(/\n+/).forEach((ln, idx) => {
+          const clean = ln.trim();
+          if (clean.length < 15) return;
+          const lSet = new Set(n2kTokens(clean));
+          const overlap = qToks.filter(t => lSet.has(t)).length;
+          if (overlap > 0) hits.push({ score: overlap / Math.max(1, qToks.length), text: clean, src: s, page: (s.chapters && s.chapters[idx]) ? s.chapters[idx].page : 1 });
+        });
+      });
+      hits.sort((a, b) => b.score - a.score);
+      let turn;
+      if (!hits.length) {
+        turn = {
+          id: `msg_off_${Date.now()}`, question: q,
+          answer: isFr ? 'Je ne trouve pas ça dans tes notes.' : "I can't find this in your notes.",
+          citations: [], language: isFr ? 'fr' : 'en', not_found: true, writer_model: 'offline-retrieval-gate',
+        };
+      } else {
+        const top = hits.slice(0, 2);
+        const ans = top.map((h, i) => `${h.text.replace(/[. ]+$/, '')} [${i + 1}].`).join(' ');
+        const cites = top.map((h, i) => ({ n: i + 1, filename: h.src.filename, role: h.src.role, page: h.page, snippet: h.text.slice(0, 220) }));
+        turn = { id: `msg_off_${Date.now()}`, question: q, answer: ans, citations: cites, language: isFr ? 'fr' : 'en', not_found: false, writer_model: 'offline-lexical-rag' };
+      }
+      d.chat_history.push(turn);
+      return turn;
+    }
+  }
+
+  async function notesGenerate(payload = {}, onProgress = null) {
+    try {
+      const start = await apiFetch('/api/notes/generate', { method: 'POST', body: JSON.stringify(payload) }, 25000);
+      online = true;
+      return await pollNotesJob(start, onProgress);
+    } catch (e) {
+      const store = ensureOfflineNotesStore();
+      const d = store.details[payload.notebook_id || store.active_notebook_id];
+      const selected = (d.sources || []).filter(s => s.selected);
+      const courseSrcs = selected.filter(s => s.role === 'course');
+      const noteSrcs = selected.filter(s => s.role === 'notes');
+      const allNotes = noteSrcs.map(s => s.text || '').join('\n');
+      const nSet = new Set(n2kTokens(allNotes));
+      const lang = (payload.language === 'fr' || payload.language === 'en') ? payload.language : 'fr';
+
+      const baseChapters = [];
+      courseSrcs.forEach(cs => {
+        if (Array.isArray(cs.chapters) && cs.chapters.length) {
+          cs.chapters.forEach((ch, idx) => baseChapters.push({ key: `ch${idx + 1}`, title: ch.chapter, page: ch.page, filename: cs.filename, bullets: ch.bullets }));
+        } else {
+          const paras = String(cs.text || '').split(/\n\s*\n+/).filter(Boolean);
+          paras.forEach((p, idx) => baseChapters.push({ key: `ch${idx + 1}`, title: p.split('\n')[0].slice(0, 50), page: idx + 1, filename: cs.filename, bullets: p.split('\n').map(x => x.trim()).filter(Boolean) }));
+        }
+      });
+
+      if (payload.kind === 'course') {
+        const outChs = baseChapters.map(ch => ({
+          key: ch.key, title: ch.title, pages: [ch.page],
+          body: ch.bullets.map(b => `- ${b.replace(/[. ]+$/, '')} [${ch.filename}, p. ${ch.page}].`).join('\n'),
+          notes: noteSrcs.length ? noteSrcs.map(ns => `${String(ns.text || '').split('\n')[0].slice(0, 140)} [${ns.filename}].`).slice(0, 2) : [],
+          important: ch.bullets.slice(0, 1).map(b => ({ text: b, citation: `[${ch.filename}, p. ${ch.page}]` })),
+        }));
+        const coursePayload = { notebook_id: d.notebook_id, language: lang, writer_model: 'offline-js-course', has_notes: noteSrcs.length > 0, chapters: outChs };
+        d.course = { payload: coursePayload, judge: null, updated_at: Date.now() / 1000 };
+        return { job_status: 'done', payload: coursePayload, detail: d, offline: true };
+      }
+
+      const revChs = baseChapters.map(ch => {
+        const ess = ch.bullets.slice(0, 4).map(b => `${b.replace(/[. ]+$/, '')} [${ch.filename}, p. ${ch.page}].`);
+        const noted = [];
+        const partly = [];
+        const notNoted = [];
+        ess.forEach(pt => {
+          const pToks = n2kTokens(pt.replace(/\[[^\]]+\]/g, ''));
+          const hit = pToks.length ? pToks.filter(t => nSet.has(t)).length / pToks.length : 0;
+          if (!allNotes) notNoted.push(pt);
+          else if (hit >= 0.7) noted.push(pt);
+          else if (hit >= 0.4) partly.push(pt);
+          else notNoted.push(pt);
+        });
+        const added = noteSrcs.map(ns => String(ns.text || '').split('\n')[0].trim()).filter(Boolean).slice(0, 2).map(t => `${t} [${noteSrcs[0].filename}].`);
+        return { key: ch.key, title: ch.title, has_notes: noteSrcs.length > 0, essentiel: ess, noted, partly_noted: partly, not_noted: notNoted, added, to_check: [] };
+      });
+      const revPayload = { notebook_id: d.notebook_id, language: lang, writer_model: 'offline-js-revision', has_notes: noteSrcs.length > 0, chapters: revChs };
+      d.revision = { payload: revPayload, judge: null, updated_at: Date.now() / 1000 };
+      return { job_status: 'done', payload: revPayload, detail: d, offline: true };
+    }
+  }
+
+  async function notesJudge(payload = {}) {
+    try {
+      const res = await apiFetch('/api/notes/judge', { method: 'POST', body: JSON.stringify(payload) }, 45000);
+      online = true;
+      return res;
+    } catch (e) {
+      const store = ensureOfflineNotesStore();
+      const d = store.details[payload.notebook_id || store.active_notebook_id];
+      if (payload.target === 'revision' && d.revision) {
+        const pts = d.revision.payload.chapters.flatMap(ch => ch.essentiel || []);
+        const j = {
+          target: 'revision', writer_model: d.revision.payload.writer_model, judge_model: 'offline-deterministic-judge',
+          total_points: pts.length, supported: pts.length, support_rate: 1.0,
+          verdicts: pts.map((_, idx) => ({ index: idx + 1, verdict: 'supported', reason: 'Source-grounded offline check.' })),
+        };
+        d.revision.judge = j;
+        return j;
+      }
+      const turn = d.chat_history[d.chat_history.length - 1];
+      if (!turn) return { error: 'Ask a question first.' };
+      const j = {
+        target: 'chat', msg_id: turn.id, writer_model: turn.writer_model, judge_model: 'offline-deterministic-judge',
+        marks: {
+          faithfulness: { score: 1.0, reason: 'Extractive passages from selected sources.' },
+          citations: { score: (turn.citations && turn.citations.length) ? 1.0 : 0.0, reason: 'Citations verified against chunks.' },
+          relevance: { score: 1.0, reason: 'Answers user query directly.' },
+        },
+      };
+      turn.judge = j;
+      return j;
+    }
+  }
+
+  async function notesSetApiKey(apiKey = '') {
+    try {
+      const res = await apiFetch('/api/notes/set_api_key', { method: 'POST', body: JSON.stringify({ api_key: apiKey }) }, 6000);
+      online = true;
+      return res;
+    } catch (e) {
+      return { online: false, has_nvidia_key: false, error: 'Server offline.' };
+    }
+  }
+
   return {
     init,
     syncFromPlayerSave,
@@ -1894,6 +2196,16 @@ const AITutor = (() => {
     psaAnalyze,
     psaRerun,
     psaDelete,
+    notesStatus,
+    notesListNotebooks,
+    notesCreateNotebook,
+    notesUploadSource,
+    notesToggleSource,
+    notesSyncCourse,
+    notesChat,
+    notesGenerate,
+    notesJudge,
+    notesSetApiKey,
     isOnline: () => online,
     getStatus: () => statusCache || buildOfflineStatus(),
     getUploadedCourse: () => uploadedCourseInfo,

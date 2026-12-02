@@ -2288,3 +2288,211 @@ body.touch #screen {
   padding: 8px 10px;
   color: #ffd0d4;
 }
+
+/* ===== Notes to Knowledge Study Studio (`Models/NotesToKnowledge`) ===== */
+.n2k-card {
+  padding: 8px 11px;
+  height: 458px;
+}
+.n2k-brand {
+  font-family: var(--px-font);
+  font-size: 7.5px;
+  color: #78f0b8;
+  white-space: nowrap;
+}
+.n2k-inline-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #0f1826;
+  border: 1px solid #355070;
+  border-radius: 5px;
+  padding: 4px 7px;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+.n2k-main-grid {
+  display: grid;
+  grid-template-columns: 0.92fr 1.55fr;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  margin-top: 5px;
+}
+.n2k-left-col, .n2k-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+}
+.n2k-left-col {
+  background: #0e1520;
+  border: 1px solid #2b3e58;
+  border-radius: 6px;
+  padding: 6px 7px;
+}
+.n2k-sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  color: #88d8b0;
+}
+.n2k-src-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.n2k-paste-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: #121c2c;
+  border: 1px solid #38506e;
+  border-radius: 5px;
+  padding: 5px;
+}
+.n2k-prog-line {
+  font-family: var(--dialog-font);
+  font-size: 12.5px;
+  color: #ffe088;
+  background: #1a2434;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.n2k-sources-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.n2k-src-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  background: #141e2e;
+  border: 1px solid #2a3c54;
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+.n2k-role-pill {
+  font-family: var(--px-font);
+  font-size: 5px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  border: 1px solid;
+  white-space: nowrap;
+}
+.n2k-role-pill.course { background: #142a40; border-color: #58a8f8; color: #b4dcff; }
+.n2k-role-pill.notes  { background: #362a10; border-color: #e8b838; color: #ffe898; }
+.n2k-src-name {
+  font-family: var(--dialog-font);
+  font-size: 13px;
+  color: #e4f0fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.n2k-meta {
+  font-family: var(--dialog-font);
+  font-size: 11.5px;
+  color: #8ba6c4;
+  white-space: nowrap;
+}
+.n2k-del-btn {
+  background: none;
+  border: none;
+  color: #ff8a90;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 3px;
+}
+.n2k-tab-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.n2k-chips-row, .n2k-gen-bar, .n2k-chat-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.n2k-chip {
+  font-family: var(--dialog-font);
+  font-size: 12.5px;
+  padding: 2px 7px;
+  background: #152234;
+  color: #a8d4f8;
+  border: 1px solid #355276;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.n2k-chip:hover { background: #1e324c; color: #fff; }
+.n2k-scroll-box {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: #0c121c;
+  border: 1px solid #2b3c54;
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.n2k-cite-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.n2k-cite-btn {
+  font-family: var(--px-font);
+  font-size: 5.5px;
+  padding: 2px 5px;
+  background: #1a2d44;
+  color: #90e0ff;
+  border: 1px solid #4880b8;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.n2k-snippet-pop {
+  margin-top: 4px;
+  padding: 4px 7px;
+  background: #0e1624;
+  border-left: 2px solid #58d898;
+  font-size: 12.5px;
+  color: #cde8f8;
+}
+.n2k-judge-strip {
+  margin-top: 4px;
+  font-family: var(--px-font);
+  font-size: 5.5px;
+  color: #ffe28a;
+  background: #241c10;
+  padding: 3px 5px;
+  border-radius: 3px;
+}
+.n2k-rev-pt {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 0;
+}
+.n2k-sublist {
+  margin-top: 3px;
+  padding: 3px 7px;
+  background: #101826;
+  border-left: 2px solid #58d898;
+  font-size: 12.5px;
+  color: #d6f0e4;
+}

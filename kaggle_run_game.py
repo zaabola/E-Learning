@@ -156,6 +156,10 @@ def main():
         if ps.get("missing_packages"):
             print(f"             Tip: Install PSA pkgs -> !{ps.get('install_cmd')}")
         print("             UI: Bedroom PC -> [1] PRESENTATION TRAINING -> [B] SCRIPT & SPEECH REPORT")
+    if getattr(state, "notes_studio", None) is not None:
+        nk = state.notes_studio.get_status()
+        print(f"  [Model #12] {'Notes to Knowledge RAG':<25} | {nk.get('mode_label')} | Judge={nk.get('judge_label')}")
+        print("             World: Stonegate STUDY LIBRARY + Bedroom Bookshelf (tile 4,1)")
     print("-" * 88)
     print("  Tip: Train custom RPG QLoRA adapter -> !python -u Models/LLM/scripts/train_persona_qlora.py")
     print("  Tip: Run Stage 4 LLM benchmark      -> !python -u Models/LLM/scripts/evaluate_stage4_llms.py")

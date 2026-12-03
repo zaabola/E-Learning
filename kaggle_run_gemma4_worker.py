@@ -18,11 +18,7 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-import re
-import subprocess
 import sys
-import threading
-import urllib.request
 from urllib.parse import parse_qs, urlparse
 
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
@@ -34,49 +30,25 @@ for _p in (REPO_ROOT, MODELS_DIR):
         sys.path.insert(0, _p)
 
 from Models.OralVerifier.gemma4_verifier_service import OralExplanationVerifierService
+from kaggle_tunnel import start_resilient_tunnel
 
 
 def _start_cloudflare_tunnel(port: int = 8001):
-    """Downloads standalone `cloudflared` and exposes Notebook 2 on HTTPS."""
-    bin_path = "/tmp/cloudflared"
-    if not os.path.exists(bin_path):
-        print("  [Tunnel] Downloading cloudflared binary for Notebook 2...", flush=True)
-        url = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64"
-        urllib.request.urlretrieve(url, bin_path)
-        os.chmod(bin_path, 0o755)
+    """Starts a resilient HTTPS tunnel (Cloudflare with SSH fallback) for Notebook 2."""
 
-    proc = subprocess.Popen(
-        [bin_path, "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-    )
+    def _print_banner(public_url: str, provider: str) -> None:
+        print("\n" + "=" * 88)
+        print(f"  NOTEBOOK 2 GEMMA 4 E4B WORKER READY ({provider}):")
+        print(f"  >>>  {public_url}  <<<")
+        print("=" * 88)
+        print("  How to connect Notebook 1 (Main RPG Server) to this Gemma 4 worker:")
+        print("    - Option A (Boot flag):   !python kaggle_run_game.py --verifier-url " + public_url)
+        print("    - Option B (Live in UI):  Open Bedroom/Ada PC -> [2] ORAL VERIFIER,")
+        print("                              paste the URL above into GEMMA 4 WORKER (NB2),")
+        print("                              and click CONNECT!")
+        print("=" * 88 + "\n", flush=True)
 
-    public_url = None
-    url_pattern = re.compile(r"https://(?!api\.)[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)+\.trycloudflare\.com")
-
-    def _reader():
-        nonlocal public_url
-        for line in proc.stdout:
-            if not public_url and any(tok in line.lower() for tok in ("err", "failed", "error")):
-                print(f"  [Tunnel] {line.strip()}", flush=True)
-            m = url_pattern.search(line)
-            if m and not public_url:
-                public_url = m.group(0)
-                print("\n" + "=" * 88)
-                print("  NOTEBOOK 2 GEMMA 4 E4B WORKER READY:")
-                print(f"  >>>  {public_url}  <<<")
-                print("=" * 88)
-                print("  How to connect Notebook 1 (Main RPG Server) to this Gemma 4 worker:")
-                print("    - Option A (Boot flag):   !python kaggle_run_game.py --verifier-url " + public_url)
-                print("    - Option B (Live in UI):  Open Bedroom/Ada PC -> [2] ORAL VERIFIER,")
-                print("                              paste the URL above into GEMMA 4 WORKER (NB2),")
-                print("                              and click CONNECT!")
-                print("=" * 88 + "\n", flush=True)
-
-    threading.Thread(target=_reader, daemon=True, name="nb2-cloudflared").start()
-    return proc
+    return start_resilient_tunnel(port=port, on_url=_print_banner, label="NB2 Tunnel")
 
 
 class Gemma4WorkerHTTPHandler(BaseHTTPRequestHandler):

@@ -20,12 +20,7 @@ Usage inside a Kaggle GPU Notebook (Accelerator: GPU T4 x2, Internet: ON):
 
 import argparse
 import os
-import re
-import subprocess
 import sys
-import threading
-import time
-import urllib.request
 from http.server import ThreadingHTTPServer
 
 # Prevent CUDA VRAM fragmentation on Kaggle Tesla T4 GPUs
@@ -35,59 +30,28 @@ REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
+from kaggle_tunnel import start_resilient_tunnel
 from server import GameServerState, KnowledgeQuestHTTPHandler
 
 
 def _start_cloudflare_tunnel(port: int = 8000):
-    """
-    Downloads the standalone `cloudflared` Linux x64 binary on Kaggle and creates
-    a free instant HTTPS tunnel (`https://....trycloudflare.com`) with zero signup.
-    """
-    bin_path = "/tmp/cloudflared"
-    if not os.path.exists(bin_path):
-        print("  [Tunnel] Downloading cloudflared binary for Kaggle...")
-        url = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64"
-        urllib.request.urlretrieve(url, bin_path)
-        os.chmod(bin_path, 0o755)
+    """Starts a resilient HTTPS tunnel (Cloudflare with SSH fallback & auto-reconnect)."""
 
-    proc = subprocess.Popen(
-        [bin_path, "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-    )
+    def _print_banner(public_url: str, provider: str) -> None:
+        print("\n" + "=" * 88)
+        print(f"  LIVE RPG URL ({provider} — CLICK TO PLAY IN BROWSER):")
+        print(f"  >>>  {public_url}  <<<")
+        print("=" * 88)
+        print("  How to use the AI RPG & Studios:")
+        print("    1. Click the link above to open the RPG in your browser.")
+        print("    2. Press ENTER -> select NEW COURSE (or JOURNAL -> Tab [3]) to ingest .pdf/.pptx/.docx.")
+        print("    3. Walk up to YOUR ROOM PC (1,1) for [1] Presentation Training & [2] Gemma 4 Verifier.")
+        print("    4. Check YOUR ROOM Bookshelf (4,1) or Stonegate STUDY LIBRARY for Notes to Knowledge (RAG).")
+        print("    5. Visit EDUCAST RADIO in Willowbrook for 2-host AI Podcasts & Ask-the-Podcast RAG.")
+        print("    6. In ADA'S LAB, talk to Prof. ADA or press Z on the Lab PC (tile 3,1) / Lab Consoles.")
+        print("=" * 88 + "\n", flush=True)
 
-    public_url = None
-    url_pattern = re.compile(r"https://(?!api\.)[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)+\.trycloudflare\.com")
-
-    def _reader():
-        nonlocal public_url
-        for line in proc.stdout:
-            if not public_url and any(tok in line.lower() for tok in ("err", "failed", "error")):
-                print(f"  [Tunnel] {line.strip()}", flush=True)
-            m = url_pattern.search(line)
-            if m and not public_url:
-                public_url = m.group(0)
-                print("\n" + "=" * 88)
-                print("  LIVE RPG URL (100% POWERED BY KAGGLE 2x T4 GPUs — CLICK TO PLAY IN BROWSER):")
-                print(f"  >>>  {public_url}  <<<")
-                print("=" * 88)
-                print("  How to test PDF / PPTX / Word (.docx) ingestion in the game:")
-                print("    1. Click the link above to open the RPG in your browser.")
-                print("    2. Press ENTER -> select NEW COURSE (or JOURNAL -> Tab [3]).")
-                print("    3. Select any .pdf, .pptx, or .docx file from your computer.")
-                print("    4. Click INGEST DOCUMENT — Kaggle's Qwen3-VL-8B + LLMDet-Large")
-                print("       will extract the photos & concepts and launch the Lab Monitor!")
-                print("    5. Walk up to the PC desk in YOUR ROOM (top-left) and press Z to choose")
-                print("       [1] Presentation Training OR [2] Oral Verifier (Gemma 4 E4B)!")
-                print("    6. In ADA'S LAB, talk to Prof. ADA or press Z on the Lab PC (tile 3,1)")
-                print("       to launch Gemma 4 E4B Oral Explanation Verification directly!")
-                print("=" * 88 + "\n", flush=True)
-
-    t = threading.Thread(target=_reader, daemon=True)
-    t.start()
-    return proc
+    return start_resilient_tunnel(port=port, on_url=_print_banner, label="Tunnel")
 
 
 def main():

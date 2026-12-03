@@ -204,10 +204,10 @@ Every core component in the pipeline is benchmarked individually and end-to-end 
 * **Role**: Multimodal slide-and-speech verifier accessible from Bedroom PC `[2] ORAL VERIFIER (GEMMA 4)` and `ADA'S LAB` PC (`tile (3,1)` / `(4,1)`).
 * **Pipeline (`gemma4_verifier_service.py`)**:
   * Segments student audio (live mic WAV or uploaded `.wav`/`.mp3`) into `<=30s` normalized `16 kHz` mono chunks matching Gemma 4's audio constraint.
-  * Renders selected PDF slide pages into Gemma 4's native visual token grid (`48×48` px per visual token; adaptive budgets `70–1120` with automatic OOM backoff to `140` tokens/page) paired with extracted text.
+  * Extracts only the selected PDF pages (when offloading to NB2), renders them in a single pass at `140` visual tokens/page (upgrading textless/scanned slides to `280`, with `70`-token OOM backoff) paired with extracted text, and scales `max_new_tokens` to audio duration with live `tok/s` progress streaming.
   * Parses every spoken claim (`A1`, `A2`, ...) in a single multimodal pass with verdict (`CORRECT`, `INCORRECT`, `NON VÉRIFIABLE`), detects **inverted definitions**, cites the exact PDF page + course quote, and gives a corrected explanation.
 * **Execution Topologies**:
-  * **Dedicated Notebook 2 Worker (Recommended)**: `kaggle_run_gemma4_worker.py` runs `google/gemma-4-E4B-it` in native `bfloat16` on dedicated Kaggle `2× T4` (`~14.79 GiB` VRAM) or auto-selects `4-bit NF4` on single-GPU T4 Colab, connected live via `--verifier-url` or pasted directly into the in-game `GEMMA 4 WORKER (NB2)` bar.
+  * **Dedicated Notebook 2 Worker (Recommended)**: `kaggle_run_gemma4_worker.py` defaults to `--precision auto`, running single-GPU `4-bit NF4` with FP16 compute on Tesla T4 / pre-Ampere GPUs (auto-installing `bitsandbytes` if missing) or native `bfloat16` on Ampere+ (`>= 19 GiB` free), connected live via `--verifier-url` or pasted directly into the in-game `GEMMA 4 WORKER (NB2)` bar.
   * **Single-Notebook Lazy Fallback**: Runs in `4-bit NF4` locally on Notebook 1 (`idle VLM eviction` + Stage-4 parking) or deterministic transcript fallback on CPU-only PCs.
 
 ### Model #10: EduCast AI Podcast Studio (`Models/EduCast/`)
@@ -258,7 +258,7 @@ When booted on Kaggle (`2 × 16 GB T4`), `server.py` / `kaggle_run_game.py` shar
 | **NB1 `cuda:0` (`~15 GiB`)** | `DeepSeek-R1-Distill-Qwen-7B` (`#6` + `#12` Judge) + `LLMDet-Large` (`#4`) + `Meta-Llama-3.1-8B` Shard 0 (`#7`) | 4-bit NF4 (`LLM`), FP32/FP16 (`DINO`) | Shared (0 extra VRAM) with `#8` Tips, `#10` EduCast, `#11` PSA Report, `#12` N2K Writer/Judge |
 | **NB1 `cuda:1` (`~15 GiB`)** | `Qwen3-VL-8B-Instruct` (`#5` + `#12` OCR) + `Meta-Llama-3.1-8B` Shard 1 + **Oral Coach (`audEERING`, `faster-whisper`)** | 4-bit NF4 VLM/LLM + FP16 Vision & Audio | `_pick_best_cuda_device()` picks highest free VRAM (`>=1.8 GiB`); automatic CPU fallback |
 | **NB1 CPU / SQLite / ONNX** | `#1 DKT`, `#2 DQN`, `#3 DeBERTa-v3-Small`, `#8` (`MediaPipe`, `HSEmotion`, `Silero`, `Parselmouth`), `#10` (`edge-tts` Network + DAG), `#11` (`small.en` `int8` + `MiniLM` + `NLI` + `LanguageTool`), `#12` (`SQLite` + `BM25` + `MiniLM` + `RapidOCR`) | FP32 / `int8` / ONNX / CPU | Interactive Stage-4 requests signal `_interactive_pending`; Live Oral pauses background prefetch (`set_vlm_busy(True)`) |
-| **NB2 Optional (`2× T4` / Colab)** | `kaggle_run_gemma4_worker.py` → **`Model #9` (`google/gemma-4-E4B-it`)** | Native `bfloat16` (`2× T4`) or 4-bit NF4 (`1× T4`) | Linked to NB1 via `--verifier-url` or live UI input (keeps NB1 VRAM completely free) |
+| **NB2 Optional (`2× T4` / Colab)** | `kaggle_run_gemma4_worker.py` → **`Model #9` (`google/gemma-4-E4B-it`)** | Single-GPU `4-bit NF4` (T4) or `bfloat16` (Ampere+) | Linked to NB1 via `--verifier-url` or live UI input (keeps NB1 VRAM completely free) |
 | **Optional NVIDIA NIM Cloud** | **`Model #12`** Cloud Accelerator (`nemotron-3.5-lightning-30b-a3b`, `nemotron-3.5-super-vl-120b-a12b`, `nemotron-3-nano-omni-30b-a3b-reasoning`) | Hosted NVIDIA API | Enabled only at runtime via `NVIDIA_API_KEY` (env var, gitignored `.env`, or UI RAM key) |
 
 ---
@@ -404,7 +404,7 @@ NB2_URL = ""  # e.g. "https://xxxx.trycloudflare.com" or leave "" and paste live
 
 #### Optional Notebook 2: Dedicated Gemma 4 E4B Worker (`Model #9`)
 
-Run on a second Kaggle `GPU T4 x2` notebook (for native `bfloat16`) or Google Colab T4 (auto `4-bit NF4`) to offload `google/gemma-4-E4B-it` from Notebook 1:
+Run on a Google Colab T4 or second Kaggle GPU notebook (auto single-GPU `4-bit NF4` on T4, or native `bfloat16` on Ampere+ `--precision bf16`) to offload `google/gemma-4-E4B-it` from Notebook 1:
 
 ```python
 !git clone -b main https://github.com/zaabola/E-Learning.git /kaggle/working/E-Learning

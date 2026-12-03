@@ -1,17 +1,19 @@
 """
-Dedicated Kaggle 2x T4 Worker for Model #9: Gemma 4 E4B Oral Explanation Verifier
+Dedicated GPU Worker for Model #9: Gemma 4 E4B Oral Explanation Verifier
 (`kaggle_run_gemma4_worker.py`)
-=================================================================================
-Runs ONLY `google/gemma-4-E4B-it` in native `bfloat16` across dedicated Kaggle
-2x T4 GPUs (~14.79 GiB VRAM, ~16 GB disk), keeping Notebook 1's ~57 GB disk and
-30 GiB VRAM completely free for Models #1-#8 (Qwen3-VL, LLMDet, DeBERTa, DKT, RL,
-DeepSeek-R1-7B, Llama-3.1-8B QLoRA, and Oral Coach).
+======================================================================
+Runs `google/gemma-4-E4B-it` on a dedicated Google Colab / Kaggle GPU worker:
+  - `--precision auto` (default): single-GPU 4-bit NF4 with FP16 compute on
+    Tesla T4 / pre-Ampere GPUs (auto-installing `bitsandbytes` if missing) for
+    fast Tensor Core speed (~6 GB VRAM, zero CPU offload), or native `bfloat16`
+    on Ampere+ GPUs with >= 19 GiB free VRAM.
+  - Keeps Notebook 1's ~57 GB disk and 30 GiB VRAM free for Models #1-#8.
 
-Usage on Kaggle Notebook 2 (Accelerator: GPU T4 x2, Internet: ON):
+Usage on Kaggle / Colab Notebook 2:
   !python kaggle_run_gemma4_worker.py
 
-Then copy the printed `https://....trycloudflare.com` URL into Notebook 1
-(`--verifier-url` or paste it directly into the Oral Verifier UI bar).
+Then copy the printed HTTPS tunnel URL into Notebook 1 (`--verifier-url` or
+paste it directly into the Oral Verifier UI bar).
 """
 
 import argparse
@@ -146,6 +148,8 @@ class Gemma4WorkerHTTPHandler(BaseHTTPRequestHandler):
             pdf_b64=body.get("pdf_b64") or None,
             pdf_name=str(body.get("pdf_name") or "course.pdf"),
             page_selection=body.get("page_selection") or None,
+            page_numbers_override=body.get("page_numbers_override") or None,
+            total_pages_override=body.get("total_pages_override") or None,
             audio_b64=body.get("audio_b64") or None,
             audio_filename=str(body.get("audio_filename") or "recording.wav"),
             pcm16_b64=body.get("pcm16_b64") or None,
@@ -153,6 +157,7 @@ class Gemma4WorkerHTTPHandler(BaseHTTPRequestHandler):
             transcript_hint=str(body.get("transcript_hint") or ""),
             language=str(body.get("language") or "fr"),
             course_title=str(body.get("course_title") or ""),
+            save_artifacts=False,
         )
         print(
             f"  [NB2 GEMMA 4] Started job={job['job_id']} | pages={body.get('page_selection') or 'auto'} "
@@ -170,7 +175,7 @@ def main():
         "--precision",
         choices=["auto", "4bit", "bf16"],
         default="auto",
-        help="Model precision: auto (4-bit NF4 on single T4 <19 GiB, bfloat16 on >=19 GiB), 4bit, or bf16",
+        help="Model precision: auto (fast single-GPU 4-bit NF4 with bitsandbytes on T4/pre-Ampere, native bfloat16 on Ampere+ >=19 GiB), 4bit, or bf16",
     )
     parser.add_argument("--no-preload", action="store_true", help="Lazy-load Gemma 4 on first request instead of at boot")
     parser.add_argument("--no-tunnel", action="store_true", help="Do not start cloudflared HTTPS tunnel")
@@ -180,20 +185,40 @@ def main():
     print("  BOOTING NOTEBOOK 2: DEDICATED GEMMA 4 E4B ORAL VERIFIER WORKER")
     print("=" * 88)
 
+    gpu_desc = "CPU only"
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            gpu_desc = ", ".join(
+                f"cuda:{i} {torch.cuda.get_device_properties(i).name}"
+                for i in range(torch.cuda.device_count())
+            )
+    except Exception:
+        pass
+
     service = OralExplanationVerifierService(keep_model_loaded=True, precision_mode=args.precision)
     ov = service.get_status()
     print(f"  [Worker] Model ID     : {ov.get('model_id')}")
     print(f"  [Worker] Transformers : {ov.get('transformers_version')} | Gemma4={ov.get('gemma4_supported')}")
+    print(f"  [Worker] GPU(s)       : {gpu_desc}")
     print(f"  [Worker] CUDA Free    : {ov.get('total_free_vram_gib')} GiB | Precision={args.precision} | PyMuPDF={ov.get('pymupdf_available')}")
 
     if not args.no_preload:
         print(f"  [Worker] Pre-loading google/gemma-4-E4B-it (precision={args.precision})...", flush=True)
         info = service.preload_gemma4()
+        offloaded = int(info.get("offloaded_modules", 0) or 0)
         print(
             f"  [Worker] Ready: {info.get('precision')} on {info.get('devices')} "
-            f"(offloaded={info.get('offloaded_modules', 0)})",
+            f"(offloaded={offloaded})",
             flush=True,
         )
+        if offloaded > 0:
+            print(
+                f"  [Worker] WARNING: {offloaded} module(s) offloaded to CPU/disk! "
+                "Inference will be VERY slow — ensure bitsandbytes is installed for 4-bit NF4 on T4.",
+                flush=True,
+            )
 
     Gemma4WorkerHTTPHandler.verifier_service = service
     httpd = ThreadingHTTPServer((args.host, args.port), Gemma4WorkerHTTPHandler)

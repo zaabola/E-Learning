@@ -19,6 +19,9 @@ import base64
 from collections import Counter
 import contextlib
 import gc
+import importlib
+import importlib.util
+import inspect
 import io
 import json
 import math
@@ -30,6 +33,7 @@ import sys
 import tempfile
 import threading
 import time
+from typing import Callable
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -156,6 +160,7 @@ def _copied_instructions(claim: dict) -> bool:
             "numero de la page",
             "un seul des trois",
             "correct, incorrect ou",
+            "correct, incorrect or",
         )
     )
 
@@ -349,9 +354,11 @@ def _extract_clean_page_text(page, max_chars: int = 3000) -> str:
 def render_pdf_pages(
     pdf_path: str,
     page_selection: str | None = None,
-    token_budget: int = 280,
+    token_budget: int = 140,
     max_pages: int = 12,
-    max_text_chars: int = 3000,
+    max_text_chars: int = 1600,
+    page_numbers_override: list[int] | None = None,
+    total_pages_override: int | None = None,
 ) -> tuple[list[dict], int]:
     """Renders selected PDF pages as RGB PIL images aligned to Gemma 4 visual tokens."""
     try:
@@ -368,29 +375,82 @@ def render_pdf_pages(
         if n_total <= 0:
             raise ValueError("Le PDF ne contient aucune page.")
         page_nums = parse_page_selection(page_selection, n_total, max_pages=max_pages)
+        use_override = bool(page_numbers_override and len(page_numbers_override) == len(page_nums))
+        reported_total = (
+            int(total_pages_override)
+            if (total_pages_override and int(total_pages_override) >= n_total)
+            else n_total
+        )
         pages = []
-        for num in page_nums:
+        for idx, num in enumerate(page_nums):
             page = doc[num - 1]
-            w, h = _fit_gemma_image_size(round(page.rect.width), round(page.rect.height), token_budget)
-            zoom = min(max(1.0, 1.2 * max(w / max(1.0, page.rect.width), h / max(1.0, page.rect.height))), 300.0 / 72.0)
+            page_txt = _extract_clean_page_text(page, max_chars=max_text_chars)
+            # Default 140 tokens is crisp alongside PDF text; upgrade scanned/textless slides to 280
+            page_budget = 280 if (token_budget == 140 and len(page_txt) < 30) else token_budget
+            w, h = _fit_gemma_image_size(round(page.rect.width), round(page.rect.height), page_budget)
+            zoom = min(max(w / max(1.0, page.rect.width), h / max(1.0, page.rect.height)), 300.0 / 72.0)
             pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
             im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
-            for _ in range(3):
-                tw, th = _fit_gemma_image_size(im.width, im.height, token_budget)
-                if (tw, th) == im.size:
-                    break
-                im = im.resize((tw, th), Image.LANCZOS)
+            if im.size != (w, h):
+                im = im.resize((w, h), Image.BILINEAR)
             pages.append({
-                "numero": num,
+                "numero": int(page_numbers_override[idx]) if use_override else num,
                 "image": im,
                 "largeur": im.width,
                 "hauteur": im.height,
                 "tokens": (im.width // TOKEN_UNIT_PX) * (im.height // TOKEN_UNIT_PX),
-                "texte": _extract_clean_page_text(page, max_chars=max_text_chars),
+                "texte": page_txt,
             })
-        return pages, n_total
+        return pages, reported_total
     finally:
         doc.close()
+
+
+def _build_trimmed_pdf_b64(
+    resolved_pdf_path: str | None,
+    pdf_b64: str | None,
+    page_selection: str | None,
+    max_pages: int = 12,
+) -> tuple[str, str | None, list[int] | None, int | None]:
+    """Extracts only selected pages into a tiny sub-PDF before uploading to NB2."""
+    raw_bytes = None
+    if pdf_b64:
+        raw_bytes = _decode_b64(pdf_b64)
+    elif resolved_pdf_path and os.path.isfile(resolved_pdf_path):
+        with open(resolved_pdf_path, "rb") as pf:
+            raw_bytes = pf.read()
+    else:
+        raise RuntimeError(
+            "No PDF attached — upload a course PDF before verifying on Notebook 2."
+        )
+
+    fallback_b64 = pdf_b64 or base64.b64encode(raw_bytes).decode("ascii")
+    try:
+        try:
+            import pymupdf
+        except ImportError:
+            import fitz as pymupdf
+
+        src = pymupdf.open(stream=raw_bytes, filetype="pdf")
+        try:
+            if src.needs_pass and not src.authenticate(""):
+                return fallback_b64, page_selection, None, None
+            n_total = src.page_count
+            page_nums = parse_page_selection(page_selection, n_total, max_pages=max_pages)
+            if 0 < len(page_nums) < n_total:
+                dst = pymupdf.open()
+                try:
+                    for pno in page_nums:
+                        dst.insert_pdf(src, from_page=pno - 1, to_page=pno - 1)
+                    trimmed = dst.tobytes(garbage=3, deflate=True)
+                finally:
+                    dst.close()
+                return base64.b64encode(trimmed).decode("ascii"), None, page_nums, n_total
+        finally:
+            src.close()
+    except Exception:
+        pass
+    return fallback_b64, page_selection, None, None
 
 
 def _decode_b64(raw_b64: str) -> bytes:
@@ -570,35 +630,20 @@ def build_gemma4_prompt(
     """Returns `(system_prompt, user_instruction, response_prefix)`."""
     if str(language).lower().startswith("en"):
         sys_prompt = "You are a rigorous expert teacher. Always respond in English."
-        parts_txt = "" if n_audio_parts == 1 else f" (in {n_audio_parts} consecutive parts)"
-        text_aid = (
-            " Below each slide image, the extracted PDF text is also provided: use it to quote the course accurately."
-            if include_pdf_text
-            else ""
-        )
-        inst = f"""You are an expert rigorous teacher. Your task: verify a student's spoken explanation against their course slides and identify factual errors.
+        parts_txt = "" if n_audio_parts == 1 else f" ({n_audio_parts} parts)"
+        text_aid = " Extracted PDF text is below each slide image for exact quotes." if include_pdf_text else ""
+        inst = f"""Verify the student's spoken explanation against the {n_pages} course slide(s) above.{text_aid}
+The audio below{parts_txt} is the student's explanation.
 
-PROVIDED DATA:
-- The {n_pages} images above are pages of the course in order ("Page X").{text_aid}
-- The audio recording below{parts_txt} is the student's spoken explanation in their own words.
+Follow these two steps strictly, then stop immediately after the last claim:
+STEP 1 — LISTEN: Transcribe each spoken claim in order (A1, A2...) faithfully, without inventing anything. Use "[inaudible]" if unclear.
+STEP 2 — VERIFY: For every claim from Step 1:
+1. Find the slide page and give a short exact quote (<= 15 words).
+2. Compare word-for-word against the course (definitions, numbers, examples, and inverted/swapped concepts between two terms — each swapped claim is INCORRECT). Never penalize omissions.
+3. Give one verdict: CORRECT, INCORRECT, or UNVERIFIABLE.
+4. Keep Why and Correction to max 1 concise sentence (or "—" if not INCORRECT).
 
-WORK IN TWO STEPS AND WRITE BOTH STEPS:
-
-STEP 1 — LISTEN. Listen to the entire audio and write each claim made by the student in order (A1, A2, A3...), staying as faithful as possible to their exact words. Do not add anything the student did not say. If a passage is inaudible, write "[inaudible]".
-
-STEP 2 — VERIFICATION. For EACH claim from Step 1, without skipping any:
-1. Find the course page covering that concept;
-2. Quote verbatim what the course states on that concept;
-3. Compare the claim word-for-word against the course. Do not assume the student is right: verify definitions, examples, numbers, and especially swapped definitions between two concepts (attributing to one concept what the course says about another), which are the most frequent errors;
-4. Give one verdict:
-   - CORRECT: matches the course;
-   - INCORRECT: contradicts the course or is wrong (incorrect definition, swapped concepts, misattributed example, wrong number or formula, incoherent reasoning). If two concepts are swapped, EACH affected claim is INCORRECT;
-   - UNVERIFIABLE: not covered in the slides, or the passage is inaudible;
-5. If INCORRECT, explain Why and give the Correction according to the course.
-Never report something the student left out as an error. Do not invent any content. If the verdict is not INCORRECT, write "—" for Why and Correction.
-
-RESPONSE FORMAT:
-
+FORMAT:
 ## Step 1 — Student Claims
 A1: "..."
 
@@ -614,39 +659,22 @@ A1: "..."
         return sys_prompt, inst, prefix
 
     sys_prompt = "Tu es un enseignant expert et rigoureux. Tu réponds toujours en français."
-    parties = "" if n_audio_parts == 1 else f" (en {n_audio_parts} parties consécutives)"
-    aide_texte = (
-        " Sous chaque image, le texte de la page extrait du PDF est aussi fourni : "
-        "sers-t'en pour recopier exactement ce que dit le cours."
-        if include_pdf_text
-        else ""
-    )
-    inst = f"""Tu es un enseignant expert et rigoureux. Ta tâche : vérifier l'explication orale d'un étudiant en la comparant à son support de cours, puis repérer ses erreurs.
+    parties = "" if n_audio_parts == 1 else f" ({n_audio_parts} parties)"
+    aide_texte = " Le texte extrait du PDF sous chaque image sert à citer exactement." if include_pdf_text else ""
+    inst = f"""Vérifie l'explication orale de l'étudiant à partir des {n_pages} slide(s) ci-dessus.{aide_texte}
+L'audio ci-dessous{parties} est l'explication de l'étudiant.
 
-DONNÉES FOURNIES DANS CE MESSAGE :
-- Les {n_pages} images ci-dessus sont des pages du cours, dans l'ordre ; le numéro de chaque page (« Page X ») est indiqué juste avant son image.{aide_texte}
-- L'enregistrement audio placé juste après cette consigne{parties} est l'explication orale de l'étudiant, avec ses propres mots.
+Travaille en deux étapes puis arrête-toi aussitôt après la dernière affirmation :
+ÉTAPE 1 — ÉCOUTE : Liste fidèlement chaque affirmation orale (A1, A2…) sans rien inventer (« [inaudible] » si flou).
+ÉTAPE 2 — VÉRIFICATION : Pour chaque affirmation de l'étape 1 :
+1. Trouve la page et cite un court extrait exact du cours (<= 15 mots).
+2. Compare mot à mot (définitions, chiffres, exemples, et surtout notions inversées entre deux concepts — chaque affirmation inversée est INCORRECT). Ne signale aucun oubli.
+3. Donne un seul verdict : CORRECT, INCORRECT ou NON VÉRIFIABLE.
+4. Limite Pourquoi et Correction à 1 phrase concise max (« — » si ce n'est pas INCORRECT).
 
-TRAVAILLE EN DEUX ÉTAPES ET ÉCRIS LES DEUX ÉTAPES DANS TA RÉPONSE.
-
-ÉTAPE 1 — ÉCOUTE. Écoute l'audio en entier et écris, dans l'ordre, chaque affirmation de l'étudiant (une idée par ligne, numérotée A1, A2, A3…), en reprenant ses mots le plus fidèlement possible. N'ajoute rien qu'il n'a pas dit. Si un passage est inaudible, écris « [inaudible] ».
-
-ÉTAPE 2 — VÉRIFICATION. Pour CHAQUE affirmation de l'étape 1, sans en sauter aucune :
-1. trouve la page du cours qui traite de cette notion ;
-2. recopie ce que dit le cours sur cette notion ;
-3. compare mot à mot l'affirmation et le cours. Ne suppose pas que l'étudiant a raison : vérifie les définitions, les exemples, les chiffres et surtout les inversions entre deux notions (attribuer à une notion ce que le cours dit d'une autre), qui sont les erreurs les plus fréquentes ;
-4. donne un verdict :
-   - CORRECT : l'affirmation est conforme au cours ;
-   - INCORRECT : elle contredit le cours ou elle est fausse (définition incorrecte, notions inversées, exemple mal attribué, chiffre ou formule faux, raisonnement incohérent). Si deux notions sont inversées, chaque affirmation concernée est INCORRECT ;
-   - NON VÉRIFIABLE : le cours n'en parle pas, ou le passage est inaudible ;
-5. si le verdict est INCORRECT, explique pourquoi et donne la correction selon le cours.
-Une notion que l'étudiant n'a pas mentionnée n'est jamais une erreur : ne signale aucun oubli. N'invente aucun contenu.
-
-FORMAT DE LA RÉPONSE (Markdown, en français, exactement cette structure) :
-
+FORMAT :
 ## Étape 1 — Affirmations de l'étudiant
 A1 : « … »
-A2 : « … »
 
 ## Étape 2 — Vérification
 
@@ -655,10 +683,7 @@ A2 : « … »
 - **Le cours dit :** « … »
 - **Verdict :** CORRECT, INCORRECT ou NON VÉRIFIABLE
 - **Pourquoi :** …
-- **Correction :** …
-
-### A2
-(même structure, et ainsi de suite pour chaque affirmation ; si le verdict n'est pas INCORRECT, écris « — » pour Pourquoi et Correction)"""
+- **Correction :** …"""
     prefix = "## Étape 1 — Affirmations de l'étudiant\nA1 : «"
     return sys_prompt, inst, prefix
 
@@ -712,31 +737,28 @@ def _release_cuda_memory() -> None:
         pass
 
 
+def _is_pre_ampere_gpu() -> bool:
+    """Returns True when any active CUDA device is pre-Ampere (e.g. Tesla T4, sm_75)."""
+    try:
+        import torch
+
+        return torch.cuda.is_available() and any(
+            torch.cuda.get_device_properties(i).major < 8
+            for i in range(torch.cuda.device_count())
+        )
+    except Exception:
+        return False
+
+
 def _bnb_compute_dtype(torch_mod):
     """Uses FP16 compute on pre-Ampere GPUs (e.g. T4) where BF16 lacks tensor cores."""
-    try:
-        if torch_mod.cuda.is_available() and any(
-            torch_mod.cuda.get_device_properties(i).major < 8
-            for i in range(torch_mod.cuda.device_count())
-        ):
-            return torch_mod.float16
-    except Exception:
-        pass
-    return torch_mod.bfloat16
+    return torch_mod.float16 if _is_pre_ampere_gpu() else torch_mod.bfloat16
 
 
 def _apply_t4_sdpa_fix() -> None:
     """Disables GQA-in-SDPA on pre-Ampere (T4 Turing) GPUs to prevent linear-memory SDPA kernels."""
     try:
-        import torch
-
-        if not torch.cuda.is_available():
-            return
-        pre_ampere = any(
-            torch.cuda.get_device_properties(i).major < 8
-            for i in range(torch.cuda.device_count())
-        )
-        if pre_ampere:
+        if _is_pre_ampere_gpu():
             import transformers.integrations.sdpa_attention as _sdpa
 
             _sdpa.use_gqa_in_sdpa = lambda *args, **kwargs: False
@@ -753,15 +775,125 @@ def _build_gpu_max_mem(gpu_free: list[tuple[int, float]], reserve_gib: float) ->
     }
 
 
-def _resolve_preload_precision(precision_mode: str, gpu_free: list[tuple[int, float]]) -> str:
-    """Picks 4-bit NF4 on < 19 GiB total VRAM (e.g. single Colab T4) and native BF16 on 2x T4/A100."""
+def _resolve_preload_precision(
+    precision_mode: str,
+    gpu_free: list[tuple[int, float]],
+    is_pre_ampere: bool | None = None,
+) -> str:
+    """Picks 4-bit NF4 on < 19 GiB VRAM or pre-Ampere GPUs (e.g. T4), and native BF16 on Ampere+."""
     mode = str(precision_mode or "auto").strip().lower()
     if mode in ("4bit", "4-bit", "nf4"):
         return "4bit"
     if mode in ("bf16", "bfloat16"):
         return "bf16"
     total_free = sum(f for _, f in (gpu_free or []))
-    return "4bit" if total_free < 19.0 else "bf16"
+    if is_pre_ampere is None:
+        is_pre_ampere = _is_pre_ampere_gpu()
+    return "4bit" if (total_free < 19.0 or is_pre_ampere) else "bf16"
+
+
+def _ensure_bitsandbytes() -> bool:
+    """Ensures `bitsandbytes` is importable for fast single-GPU 4-bit NF4 on Colab/Kaggle T4."""
+    if importlib.util.find_spec("bitsandbytes") is not None:
+        return True
+    print("[Gemma4] Installing bitsandbytes for fast 4-bit NF4 T4 inference...", flush=True)
+    try:
+        subprocess.check_call(
+            [sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", "bitsandbytes"]
+        )
+        importlib.invalidate_caches()
+        return importlib.util.find_spec("bitsandbytes") is not None
+    except Exception as exc:
+        print(f"[Gemma4] WARNING: auto-install of bitsandbytes failed ({exc}).", flush=True)
+        return False
+
+
+def compute_max_new_tokens(duration_s: float) -> int:
+    """Scales generation token cap to spoken audio length instead of always allocating 2048."""
+    return min(1024, max(320, int(round(max(0.0, float(duration_s)) * 24.0)) + 220))
+
+
+def _collect_eos_ids(model, processor) -> list[int] | None:
+    """Collects all turn-end and EOS token IDs so greedy decoding stops immediately when done."""
+    ids: set[int] = set()
+    tok = getattr(processor, "tokenizer", None)
+    unk_id = getattr(tok, "unk_token_id", None) if tok is not None else None
+    raw_eos = getattr(getattr(model, "generation_config", None), "eos_token_id", None)
+    for item in (raw_eos if isinstance(raw_eos, (list, tuple, set)) else [raw_eos]):
+        if isinstance(item, int) and item >= 0:
+            ids.add(item)
+    if tok is not None:
+        tok_eos = getattr(tok, "eos_token_id", None)
+        if isinstance(tok_eos, int) and tok_eos >= 0:
+            ids.add(tok_eos)
+        for special in ("<turn|>", "<end_of_turn>"):
+            try:
+                tid = tok.convert_tokens_to_ids(special)
+                if isinstance(tid, int) and tid >= 0 and tid != unk_id:
+                    ids.add(tid)
+            except Exception:
+                pass
+    return sorted(ids) if ids else None
+
+
+def _ensure_last_token_logits_only(model) -> None:
+    """Avoids computing 262k-vocab logits for prompt positions when `logits_to_keep` is unsupported."""
+    try:
+        if "logits_to_keep" in inspect.signature(model.forward).parameters:
+            return
+        if hasattr(model, "lm_head") and not getattr(model.lm_head, "_gemma4_last_tok_hook", False):
+            def _slice_last_tok(_module, args):
+                states = args[0]
+                if hasattr(states, "dim") and states.dim() == 3 and states.shape[1] > 1:
+                    return (states[:, -1:, :],) + args[1:]
+                return None
+
+            model.lm_head.register_forward_pre_hook(_slice_last_tok)
+            model.lm_head._gemma4_last_tok_hook = True
+    except Exception:
+        pass
+
+
+class _ProgressStreamer:
+    """Zero-sync token progress counter reporting live tok/s and prefill latency."""
+
+    def __init__(self, on_progress: Callable[[int, str], None], prec_label: str = "4-bit"):
+        self.on_progress = on_progress
+        self.prec_label = prec_label
+        self.t_start = time.perf_counter()
+        self.t_first: float | None = None
+        self.n_tokens = 0
+        self._seen_prompt = False
+        self._last_report_t = 0.0
+        self._last_report_tok = 0
+
+    def put(self, value) -> None:
+        if not self._seen_prompt:
+            self._seen_prompt = True
+            return
+        now = time.perf_counter()
+        if self.t_first is None:
+            self.t_first = now
+        step_tok = int(value.numel()) if hasattr(value, "numel") else 1
+        self.n_tokens += max(1, step_tok)
+        if (
+            self.n_tokens == 1
+            or (self.n_tokens // 8) > (self._last_report_tok // 8)
+            or (now - self._last_report_t) >= 1.2
+        ):
+            self._last_report_tok = self.n_tokens
+            self._last_report_t = now
+            ttft = self.t_first - self.t_start
+            dt_dec = max(1e-3, now - self.t_first)
+            tps = (self.n_tokens / dt_dec) if self.n_tokens > 1 else 0.0
+            pct = min(96, 68 + int(self.n_tokens / 18))
+            self.on_progress(
+                pct,
+                f"Gemma 4 ({self.prec_label}): {self.n_tokens} tok, {tps:.1f} tok/s (prefill {ttft:.1f}s)...",
+            )
+
+    def end(self) -> None:
+        pass
 
 
 def _normalize_worker_url(url: str | None) -> str:
@@ -835,28 +967,27 @@ class OralExplanationVerifierService:
             self.remote_worker_url = norm
         return norm
 
-    def _preload_gemma4_unlocked(self, precision: str | None = None) -> dict:
-        if self._cached_model is not None and self._cached_processor is not None:
-            return {
-                "loaded": True,
-                "precision": self._cached_precision or "bfloat16",
-                "model_id": DEFAULT_GEMMA4_MODEL_ID,
-                "offloaded_modules": self._cached_offloaded,
-                "free_vram": _free_cuda_gib_per_gpu(),
-            }
+    def _load_gemma4_model(
+        self,
+        chosen_precision: str,
+        gpu_free: list[tuple[int, float]],
+        allow_bf16_fallback: bool = True,
+    ) -> tuple[object, str, int, list[str]]:
         import torch
-        from transformers import AutoProcessor, Gemma4ForConditionalGeneration
+        from transformers import Gemma4ForConditionalGeneration
 
-        _apply_t4_sdpa_fix()
-        _release_cuda_memory()
-        gpu_free = _free_cuda_gib_per_gpu()
-        chosen = _resolve_preload_precision(precision or self.precision_mode, gpu_free)
-        processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
-
+        attn_impl = {
+            "text_config": "sdpa",
+            "vision_config": "sdpa",
+            "audio_config": "eager",
+        }
         model = None
         prec_label = "bfloat16"
-        if chosen == "4bit":
+
+        if chosen_precision == "4bit":
             try:
+                if not _ensure_bitsandbytes():
+                    raise RuntimeError("bitsandbytes package unavailable")
                 from transformers import BitsAndBytesConfig
 
                 bnb_cfg = BitsAndBytesConfig(
@@ -869,14 +1000,11 @@ class OralExplanationVerifierService:
                 load_kwargs = {
                     "quantization_config": bnb_cfg,
                     "dtype": torch.bfloat16,
-                    "attn_implementation": {
-                        "text_config": "sdpa",
-                        "vision_config": "sdpa",
-                        "audio_config": "eager",
-                    },
+                    "attn_implementation": attn_impl,
                 }
-                if len(gpu_free) == 1 and gpu_free[0][1] >= 10.5:
-                    load_kwargs["device_map"] = {"": "cuda:0"}
+                best_idx, best_free = max(gpu_free, key=lambda x: x[1]) if gpu_free else (0, 0.0)
+                if best_free >= 10.5:
+                    load_kwargs["device_map"] = {"": f"cuda:{best_idx}"}
                 else:
                     load_kwargs["device_map"] = "auto"
                     max_mem_4b = _build_gpu_max_mem(gpu_free, reserve_gib=1.6)
@@ -888,9 +1016,10 @@ class OralExplanationVerifierService:
                 )
                 prec_label = "4-bit NF4"
             except Exception as exc:
+                if not allow_bf16_fallback:
+                    raise
                 print(
-                    f"[Gemma4] WARNING: 4-bit NF4 preload failed ({exc}); install bitsandbytes "
-                    "for fast single-T4 inference! Falling back to bfloat16...",
+                    f"[Gemma4] WARNING: 4-bit NF4 load failed ({exc}); falling back to bfloat16...",
                     flush=True,
                 )
                 model = None
@@ -900,11 +1029,7 @@ class OralExplanationVerifierService:
             max_mem = _build_gpu_max_mem(gpu_free, reserve_gib=2.5)
             bf16_kwargs = {
                 "device_map": "auto",
-                "attn_implementation": {
-                    "text_config": "sdpa",
-                    "vision_config": "sdpa",
-                    "audio_config": "eager",
-                },
+                "attn_implementation": attn_impl,
                 "dtype": torch.bfloat16,
             }
             if max_mem:
@@ -916,9 +1041,7 @@ class OralExplanationVerifierService:
             prec_label = "bfloat16"
 
         model.eval()
-        self._cached_model = model
-        self._cached_processor = processor
-        self._cached_precision = prec_label
+        _ensure_last_token_logits_only(model)
         dev_map = getattr(model, "hf_device_map", {}) or {}
         devs = (
             sorted({str(v) for v in dev_map.values()})
@@ -926,6 +1049,30 @@ class OralExplanationVerifierService:
             else [str(next(model.parameters()).device)]
         )
         offloaded = sum(1 for v in dev_map.values() if str(v).lower() in ("cpu", "disk"))
+        return model, prec_label, offloaded, devs
+
+    def _preload_gemma4_unlocked(self, precision: str | None = None) -> dict:
+        if self._cached_model is not None and self._cached_processor is not None:
+            return {
+                "loaded": True,
+                "precision": self._cached_precision or "bfloat16",
+                "model_id": DEFAULT_GEMMA4_MODEL_ID,
+                "offloaded_modules": self._cached_offloaded,
+                "free_vram": _free_cuda_gib_per_gpu(),
+            }
+        from transformers import AutoProcessor
+
+        _apply_t4_sdpa_fix()
+        _release_cuda_memory()
+        gpu_free = _free_cuda_gib_per_gpu()
+        chosen = _resolve_preload_precision(precision or self.precision_mode, gpu_free)
+        processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
+        model, prec_label, offloaded, devs = self._load_gemma4_model(
+            chosen, gpu_free, allow_bf16_fallback=True
+        )
+        self._cached_model = model
+        self._cached_processor = processor
+        self._cached_precision = prec_label
         self._cached_offloaded = offloaded
         free_after = _free_cuda_gib_per_gpu()
         print(
@@ -949,13 +1096,23 @@ class OralExplanationVerifierService:
         }
 
     def preload_gemma4(self, precision: str | None = None) -> dict:
-        """Pre-loads Gemma 4 E4B (auto-selecting 4-bit on 1x T4 or BF16 on 2x T4) and keeps it resident."""
+        """Pre-loads Gemma 4 E4B (auto-selecting 4-bit on T4 or BF16 on Ampere+) and keeps it resident."""
         with self._infer_lock:
             return self._preload_gemma4_unlocked(precision=precision)
 
     def preload_gemma4_bf16(self) -> dict:
         """Pre-loads Gemma 4 E4B in native bfloat16 and keeps it resident across requests."""
         return self.preload_gemma4(precision="bf16")
+
+    def _local_runtime_info(self) -> tuple[bool, str, list[tuple[int, float]], float, bool]:
+        gemma_ok, tf_ver = has_gemma4_support()
+        gpu_free = _free_cuda_gib_per_gpu()
+        total_free_gib = round(sum(g[1] for g in gpu_free), 2)
+        has_pdf_lib = (
+            importlib.util.find_spec("pymupdf") is not None
+            or importlib.util.find_spec("fitz") is not None
+        )
+        return gemma_ok, tf_ver, gpu_free, total_free_gib, has_pdf_lib
 
     def get_status(self, active_course_meta: dict | None = None) -> dict:
         meta = active_course_meta or {}
@@ -977,10 +1134,15 @@ class OralExplanationVerifierService:
                 model_loaded = bool(rem.get("model_loaded", False))
                 gemma_rem = bool(rem.get("gemma4_supported", True))
                 rem_prec = str(rem.get("precision") or "")
-                if "4-bit" in rem_prec.lower():
+                rem_offloaded = int(rem.get("offloaded_modules") or 0)
+                if rem_offloaded > 0:
+                    rem_label = "Gemma 4 E4B (NB2 CPU OFFLOAD — SLOW!)"
+                elif "4-bit" in rem_prec.lower():
                     rem_label = "Gemma 4 E4B (NB2 Remote 4-bit)"
-                elif model_loaded or gemma_rem:
-                    rem_label = "Gemma 4 E4B (NB2 Remote BF16)"
+                elif rem_prec:
+                    rem_label = f"Gemma 4 E4B (NB2 Remote {rem_prec})"
+                elif gemma_rem:
+                    rem_label = "Gemma 4 E4B (NB2 Remote Ready)"
                 else:
                     rem_label = "NB2 Remote Worker"
                 return {
@@ -991,6 +1153,7 @@ class OralExplanationVerifierService:
                     "total_free_vram_gib": rem.get("total_free_vram_gib", 0),
                     "model_loaded": model_loaded,
                     "precision": rem_prec,
+                    "offloaded_modules": rem_offloaded,
                     "pymupdf_available": bool(rem.get("pymupdf_available", True)),
                     **active_fields,
                     "remote_worker_url": worker_url,
@@ -998,21 +1161,7 @@ class OralExplanationVerifierService:
                     "mode_label": rem_label,
                 }
             except Exception as exc:
-                gemma_ok, tf_ver = has_gemma4_support()
-                gpu_free = _free_cuda_gib_per_gpu()
-                total_free_gib = round(sum(g[1] for g in gpu_free), 2)
-                has_pdf_lib = False
-                try:
-                    import pymupdf  # noqa: F401
-
-                    has_pdf_lib = True
-                except Exception:
-                    try:
-                        import fitz  # noqa: F401
-
-                        has_pdf_lib = True
-                    except Exception:
-                        has_pdf_lib = False
+                gemma_ok, tf_ver, gpu_free, total_free_gib, has_pdf_lib = self._local_runtime_info()
                 return {
                     "model_id": DEFAULT_GEMMA4_MODEL_ID,
                     "gemma4_supported": gemma_ok,
@@ -1021,6 +1170,7 @@ class OralExplanationVerifierService:
                     "total_free_vram_gib": total_free_gib,
                     "model_loaded": self._cached_model is not None,
                     "precision": self._cached_precision or "",
+                    "offloaded_modules": self._cached_offloaded,
                     "pymupdf_available": has_pdf_lib,
                     **active_fields,
                     "remote_worker_url": worker_url,
@@ -1029,28 +1179,15 @@ class OralExplanationVerifierService:
                     "mode_label": "NB2 Worker Unreachable",
                 }
 
-        gemma_ok, tf_ver = has_gemma4_support()
-        gpu_free = _free_cuda_gib_per_gpu()
-        total_free_gib = round(sum(g[1] for g in gpu_free), 2)
-        has_pdf_lib = False
-        try:
-            import pymupdf  # noqa: F401
-
-            has_pdf_lib = True
-        except Exception:
-            try:
-                import fitz  # noqa: F401
-
-                has_pdf_lib = True
-            except Exception:
-                has_pdf_lib = False
-
+        gemma_ok, tf_ver, gpu_free, total_free_gib, has_pdf_lib = self._local_runtime_info()
         if self._cached_model is not None:
-            mode_label = f"Gemma 4 E4B ({self._cached_precision or 'bfloat16'} Ready)"
-        elif gemma_ok and gpu_free and total_free_gib >= 19.0:
-            mode_label = "Gemma 4 E4B (bfloat16)"
+            if self._cached_offloaded > 0:
+                mode_label = "Gemma 4 E4B (CPU OFFLOAD — SLOW!)"
+            else:
+                mode_label = f"Gemma 4 E4B ({self._cached_precision or 'bfloat16'} Ready)"
         elif gemma_ok and gpu_free:
-            mode_label = "Gemma 4 E4B (Kaggle GPU)"
+            rec_prec = _resolve_preload_precision(self.precision_mode, gpu_free)
+            mode_label = f"Gemma 4 E4B ({'4-bit NF4' if rec_prec == '4bit' else 'bfloat16'})"
         else:
             mode_label = "Local Text Verifier Fallback"
 
@@ -1062,6 +1199,7 @@ class OralExplanationVerifierService:
             "total_free_vram_gib": total_free_gib,
             "model_loaded": self._cached_model is not None,
             "precision": self._cached_precision or "",
+            "offloaded_modules": self._cached_offloaded,
             "pymupdf_available": has_pdf_lib,
             **active_fields,
             "remote_worker_url": "",
@@ -1094,6 +1232,8 @@ class OralExplanationVerifierService:
         course_title: str = "",
         course_concepts: list | None = None,
         save_artifacts: bool = True,
+        page_numbers_override: list[int] | None = None,
+        total_pages_override: int | None = None,
     ) -> dict:
         job_id = uuid.uuid4().hex[:12]
         init_state = {
@@ -1122,6 +1262,8 @@ class OralExplanationVerifierService:
             course_title=course_title,
             course_concepts=course_concepts or [],
             save_artifacts=save_artifacts,
+            page_numbers_override=page_numbers_override,
+            total_pages_override=total_pages_override,
         )
         threading.Thread(
             target=self._run_job_worker, kwargs=kwargs, daemon=True, name=f"gemma4-verify-{job_id}"
@@ -1161,14 +1303,11 @@ class OralExplanationVerifierService:
         duration_s: float,
         language: str,
         quality_warnings: list[str] | None = None,
+        page_numbers_override: list[int] | None = None,
+        total_pages_override: int | None = None,
     ) -> dict:
         import torch
-        from transformers import (
-            AutoProcessor,
-            Gemma4ForConditionalGeneration,
-            LogitsProcessor,
-            LogitsProcessorList,
-        )
+        from transformers import AutoProcessor
 
         # Stop active webcam/mic trainer, wait for any Stage-4 reload, and pause background prefetching
         if self.oral_coach_service is not None:
@@ -1194,6 +1333,7 @@ class OralExplanationVerifierService:
         processor = None
         parked_stage4 = False
         use_4bit = False
+        offloaded = 0
         t0 = time.perf_counter()
 
         try:
@@ -1203,13 +1343,15 @@ class OralExplanationVerifierService:
                     self._update_job(
                         job_id,
                         progress=28,
-                        step="Rendering course slides & preparing resident Gemma 4...",
+                        step="Rendering slides & preparing Gemma 4...",
                     )
                     pages, n_total = render_pdf_pages(
                         resolved_pdf_path,
                         page_selection=page_selection,
-                        token_budget=280,
+                        token_budget=140,
                         max_pages=12,
+                        page_numbers_override=page_numbers_override,
+                        total_pages_override=total_pages_override,
                     )
                     if self._cached_model is None or self._cached_processor is None:
                         self._update_job(
@@ -1221,8 +1363,8 @@ class OralExplanationVerifierService:
                     model = self._cached_model
                     processor = self._cached_processor
                     use_4bit = (self._cached_precision == "4-bit NF4")
+                    offloaded = self._cached_offloaded
                 else:
-                    # 1. Evict idle Qwen3-VL-8B first so GPU 1 gets maximum headroom immediately
                     vlm_eng = getattr(self.engine, "vlm_engine", None)
                     if vlm_eng is not None and hasattr(vlm_eng, "unload_live_vlm"):
                         try:
@@ -1232,77 +1374,35 @@ class OralExplanationVerifierService:
                     _release_cuda_memory()
                     _apply_t4_sdpa_fix()
 
-                    self._update_job(job_id, progress=28, step="Rendering course slides & measuring Kaggle VRAM...")
+                    self._update_job(job_id, progress=28, step="Rendering course slides & measuring VRAM...")
                     pages, n_total = render_pdf_pages(
-                        resolved_pdf_path, page_selection=page_selection, token_budget=280, max_pages=12
+                        resolved_pdf_path,
+                        page_selection=page_selection,
+                        token_budget=140,
+                        max_pages=12,
+                        page_numbers_override=page_numbers_override,
+                        total_pages_override=total_pages_override,
                     )
                     processor = AutoProcessor.from_pretrained(DEFAULT_GEMMA4_MODEL_ID)
 
-                    def _load_model_4bit():
-                        from transformers import BitsAndBytesConfig
-
-                        cur_free = _free_cuda_gib_per_gpu()
-                        max_mem = _build_gpu_max_mem(cur_free, reserve_gib=1.6)
-                        budget_gib = sum(float(v[:-3]) for v in max_mem.values())
-                        if budget_gib < 10.2:
-                            raise RuntimeError(
-                                f"Insufficient GPU budget for 4-bit Gemma 4 E4B ({budget_gib:.2f} GiB < 10.2 GiB)"
-                            )
-                        bnb_cfg = BitsAndBytesConfig(
-                            load_in_4bit=True,
-                            bnb_4bit_quant_type="nf4",
-                            bnb_4bit_use_double_quant=True,
-                            bnb_4bit_compute_dtype=_bnb_compute_dtype(torch),
-                            llm_int8_skip_modules=GEMMA4_BNB_SKIP_MODULES,
-                        )
-                        return Gemma4ForConditionalGeneration.from_pretrained(
-                            DEFAULT_GEMMA4_MODEL_ID,
-                            device_map="auto",
-                            max_memory=max_mem,
-                            attn_implementation={
-                                "text_config": "sdpa",
-                                "vision_config": "sdpa",
-                                "audio_config": "eager",
-                            },
-                            quantization_config=bnb_cfg,
-                            dtype=torch.bfloat16,
-                        )
-
-                    def _load_model_bf16():
-                        cur_free = _free_cuda_gib_per_gpu()
-                        max_mem = _build_gpu_max_mem(cur_free, reserve_gib=2.5)
-                        bf16_kwargs = {
-                            "device_map": "auto",
-                            "attn_implementation": {
-                                "text_config": "sdpa",
-                                "vision_config": "sdpa",
-                                "audio_config": "eager",
-                            },
-                            "dtype": torch.bfloat16,
-                        }
-                        if max_mem:
-                            bf16_kwargs["max_memory"] = max_mem
-                        return Gemma4ForConditionalGeneration.from_pretrained(
-                            DEFAULT_GEMMA4_MODEL_ID,
-                            **bf16_kwargs,
-                        )
-
                     gpu_free = _free_cuda_gib_per_gpu()
                     total_free = sum(f for _, f in gpu_free)
+                    chosen = _resolve_preload_precision(self.precision_mode, gpu_free)
                     print(
                         f"[Gemma4] Free VRAM after unloading idle VLM: {total_free:.2f} GiB "
-                        f"{[(i, round(f, 2)) for i, f in gpu_free]}",
+                        f"{[(i, round(f, 2)) for i, f in gpu_free]} -> {chosen}",
                         flush=True,
                     )
 
-                    if total_free >= 20.0:
+                    if chosen == "bf16":
                         self._update_job(
                             job_id,
                             progress=42,
                             step=f"Loading Gemma 4 E4B (bfloat16, {total_free:.1f} GiB free)...",
                         )
-                        model = _load_model_bf16()
-                        use_4bit = False
+                        model, prec_label, offloaded, _ = self._load_gemma4_model(
+                            "bf16", gpu_free, allow_bf16_fallback=True
+                        )
                     else:
                         self._update_job(
                             job_id,
@@ -1310,12 +1410,12 @@ class OralExplanationVerifierService:
                             step=f"Loading Gemma 4 E4B (4-bit NF4, {total_free:.1f} GiB free)...",
                         )
                         try:
-                            model = _load_model_4bit()
-                            use_4bit = True
+                            model, prec_label, offloaded, _ = self._load_gemma4_model(
+                                "4bit", gpu_free, allow_bf16_fallback=False
+                            )
                         except Exception as exc_4bit:
                             print(
-                                f"[Gemma4] 4-bit NF4 load failed ({exc_4bit}); temporarily parking Stage 4 LLMs "
-                                "to run native bfloat16...",
+                                f"[Gemma4] 4-bit NF4 load failed ({exc_4bit}); reclaiming Stage 4 VRAM...",
                                 flush=True,
                             )
                             model = None
@@ -1328,29 +1428,35 @@ class OralExplanationVerifierService:
                             self._update_job(
                                 job_id,
                                 progress=48,
-                                step=f"Reclaimed GPU VRAM ({total_free:.1f} GiB free) — loading Gemma 4 E4B (bfloat16)...",
+                                step=f"Reclaimed GPU VRAM ({total_free:.1f} GiB free) — loading Gemma 4 E4B...",
                             )
-                            model = _load_model_bf16()
-                            use_4bit = False
-                    model.eval()
+                            retry_prec = _resolve_preload_precision(self.precision_mode, gpu_free)
+                            model, prec_label, offloaded, _ = self._load_gemma4_model(
+                                retry_prec, gpu_free, allow_bf16_fallback=True
+                            )
+                    use_4bit = (prec_label == "4-bit NF4")
 
                 sys_prompt, inst, resp_prefix = build_gemma4_prompt(
                     len(pages), n_audio_parts=len(segments), include_pdf_text=True, language=language
                 )
 
                 is_en = str(language or "").lower().startswith("en")
-
-                class _InstabilityGuard(LogitsProcessor):
-                    def __call__(self, input_ids, scores):
-                        if not torch.isfinite(scores).all():
-                            raise FloatingPointError("NaN/inf logits detected during Gemma 4 generation")
-                        return scores
+                max_tokens = compute_max_new_tokens(duration_s)
+                eos_ids = _collect_eos_ids(model, processor)
+                pad_id = getattr(model.generation_config, "pad_token_id", None)
+                if pad_id is None:
+                    pad_id = getattr(getattr(processor, "tokenizer", None), "pad_token_id", None)
+                raw_dtype = getattr(model, "dtype", None)
+                model_dtype = (
+                    raw_dtype if (raw_dtype is not None and raw_dtype.is_floating_point) else torch.bfloat16
+                )
+                prec_tag = "4-bit" if use_4bit else "BF16"
 
                 def _run_generate(cur_pages: list[dict], budget: int) -> str:
                     hdr_course = (
-                        f"Here are the student's course slides ({len(cur_pages)} page(s)):\n"
+                        f"Course slides ({len(cur_pages)} page(s)):\n"
                         if is_en
-                        else f"Voici le support de cours de l'étudiant ({len(cur_pages)} page(s)) :\n"
+                        else f"Support de cours ({len(cur_pages)} page(s)) :\n"
                     )
                     content = [{"type": "text", "text": hdr_course}]
                     for p in cur_pages:
@@ -1358,16 +1464,16 @@ class OralExplanationVerifierService:
                         content.append({"type": "image", "image": p["image"]})
                         if p.get("texte"):
                             txt_lbl = (
-                                f"\nExtracted text of page {p['numero']} (from PDF):\n{p['texte']}\n"
+                                f"\nPage {p['numero']} PDF text:\n{p['texte']}\n"
                                 if is_en
-                                else f"\nTexte de la page {p['numero']} (extrait du PDF) :\n{p['texte']}\n"
+                                else f"\nTexte page {p['numero']} (PDF) :\n{p['texte']}\n"
                             )
                             content.append({"type": "text", "text": txt_lbl})
                     content.append({"type": "text", "text": "\n\n" + inst})
                     aud_hdr = (
-                        f"\n\nHere is the student's original spoken audio ({duration_s:.1f} s):\n"
+                        f"\n\nStudent audio ({duration_s:.1f} s):\n"
                         if is_en
-                        else f"\n\nVoici l'enregistrement audio original ({duration_s:.1f} s) :\n"
+                        else f"\n\nAudio de l'étudiant ({duration_s:.1f} s) :\n"
                     )
                     content.append({"type": "text", "text": aud_hdr})
                     for seg_idx, seg in enumerate(segments, start=1):
@@ -1390,13 +1496,17 @@ class OralExplanationVerifierService:
                         )
                         + resp_prefix
                     )
+                    max_page_tok = max((p["tokens"] for p in cur_pages), default=budget)
+                    eff_budget = budget if budget < 140 else next(
+                        (b for b in VISUAL_BUDGETS if b >= max(budget, max_page_tok)), budget
+                    )
                     inputs = processor(
                         text=prompt_txt,
                         images=[p["image"] for p in cur_pages],
                         audio=segments,
                         return_tensors="pt",
                         text_kwargs={"add_special_tokens": False},
-                        images_kwargs={"max_soft_tokens": budget},
+                        images_kwargs={"max_soft_tokens": eff_budget},
                     )
                     in_ids_list = inputs["input_ids"][0].tolist()
                     img_tok_id = getattr(model.config, "image_token_id", None)
@@ -1404,7 +1514,8 @@ class OralExplanationVerifierService:
                     n_img_tok = in_ids_list.count(img_tok_id) if img_tok_id is not None else 0
                     n_aud_tok = in_ids_list.count(audio_tok_id) if audio_tok_id is not None else 0
                     print(
-                        f"[Gemma4] Input tokens: total={len(in_ids_list)}, image={n_img_tok}, audio={n_aud_tok}",
+                        f"[Gemma4] Input tokens: total={len(in_ids_list)}, image={n_img_tok}, "
+                        f"audio={n_aud_tok}, max_new={max_tokens}",
                         flush=True,
                     )
                     if audio_tok_id is not None and n_aud_tok <= 0:
@@ -1425,24 +1536,25 @@ class OralExplanationVerifierService:
 
                     inputs = {
                         k: (
-                            v.to(device=input_dev, dtype=torch.bfloat16)
+                            v.to(device=input_dev, dtype=model_dtype)
                             if (isinstance(v, torch.Tensor) and v.is_floating_point())
                             else (v.to(device=input_dev) if isinstance(v, torch.Tensor) else v)
                         )
                         for k, v in inputs.items()
                     }
-                    eos_ids = getattr(model.generation_config, "eos_token_id", None)
-                    pad_id = getattr(model.generation_config, "pad_token_id", None)
-                    if pad_id is None:
-                        pad_id = getattr(getattr(processor, "tokenizer", None), "pad_token_id", None)
-                    gen_kwargs = {"logits_processor": LogitsProcessorList([_InstabilityGuard()])}
+                    streamer = _ProgressStreamer(
+                        lambda pct, msg: self._update_job(job_id, progress=pct, step=msg),
+                        prec_label=prec_tag,
+                    )
+                    gen_kwargs = {"streamer": streamer}
                     try:
                         gen_cfg = model.generation_config.__class__.from_dict(
                             model.generation_config.to_dict()
                         )
-                        gen_cfg.max_new_tokens = 2048
+                        gen_cfg.use_cache = True
+                        gen_cfg.max_new_tokens = max_tokens
                         gen_cfg.do_sample = False
-                        gen_cfg.repetition_penalty = 1.05
+                        gen_cfg.repetition_penalty = 1.0
                         gen_cfg.temperature = None
                         gen_cfg.top_p = None
                         gen_cfg.top_k = None
@@ -1453,22 +1565,25 @@ class OralExplanationVerifierService:
                         gen_kwargs["generation_config"] = gen_cfg
                     except Exception:
                         gen_kwargs.update({
-                            "max_new_tokens": 2048,
+                            "use_cache": True,
+                            "max_new_tokens": max_tokens,
                             "do_sample": False,
-                            "repetition_penalty": 1.05,
+                            "repetition_penalty": 1.0,
                         })
                         if eos_ids is not None:
                             gen_kwargs["eos_token_id"] = eos_ids
                         if pad_id is not None:
                             gen_kwargs["pad_token_id"] = pad_id
-                    t_gen = time.perf_counter()
                     with torch.inference_mode():
                         out_ids = model.generate(**inputs, **gen_kwargs)
                     gen_ids = out_ids[:, inputs["input_ids"].shape[1]:]
-                    dt_gen = max(1e-6, time.perf_counter() - t_gen)
+                    dt_total = max(1e-6, time.perf_counter() - streamer.t_start)
+                    ttft = (streamer.t_first - streamer.t_start) if streamer.t_first else dt_total
                     n_tok = int(gen_ids.shape[1])
+                    dt_dec = max(1e-6, dt_total - ttft) if (n_tok > 1 and dt_total > ttft) else dt_total
+                    tps = n_tok / dt_dec
                     print(
-                        f"[Gemma4] Generated {n_tok} tokens in {dt_gen:.1f}s ({n_tok / dt_gen:.1f} tok/s)",
+                        f"[Gemma4] Prefill {ttft:.1f}s | Generated {n_tok} tok in {dt_total:.1f}s ({tps:.1f} tok/s)",
                         flush=True,
                     )
                     decoded = processor.batch_decode(
@@ -1478,11 +1593,11 @@ class OralExplanationVerifierService:
 
                 self._update_job(
                     job_id,
-                    progress=68,
-                    step=f"Gemma 4 E4B analyzing {len(pages)} PDF page(s) + {duration_s:.1f}s audio...",
+                    progress=66,
+                    step=f"Gemma 4 E4B ({prec_tag}) reading {len(pages)} slide(s) + {duration_s:.1f}s audio...",
                 )
                 try:
-                    raw_out = _run_generate(pages, 280)
+                    raw_out = _run_generate(pages, 140)
                 except Exception as exc:
                     is_oom = isinstance(exc, torch.cuda.OutOfMemoryError) or "out of memory" in str(exc).lower()
                     if not is_oom:
@@ -1491,13 +1606,18 @@ class OralExplanationVerifierService:
                     self._update_job(
                         job_id,
                         progress=74,
-                        step="Retrying Gemma 4 E4B at 140 visual tokens/page for tight VRAM...",
+                        step="Retrying Gemma 4 E4B at 70 visual tokens/page for tight VRAM...",
                     )
                     pages, n_total = render_pdf_pages(
-                        resolved_pdf_path, page_selection=page_selection, token_budget=140, max_pages=10
+                        resolved_pdf_path,
+                        page_selection=page_selection,
+                        token_budget=70,
+                        max_pages=10,
+                        page_numbers_override=page_numbers_override,
+                        total_pages_override=total_pages_override,
                     )
                     try:
-                        raw_out = _run_generate(pages, 140)
+                        raw_out = _run_generate(pages, 70)
                     except Exception as exc2:
                         is_oom2 = isinstance(exc2, torch.cuda.OutOfMemoryError) or "out of memory" in str(exc2).lower()
                         if (
@@ -1510,16 +1630,20 @@ class OralExplanationVerifierService:
                             self._update_job(
                                 job_id,
                                 progress=78,
-                                step="Temporarily parking Stage 4 LLMs and retrying Gemma 4 E4B (bfloat16)...",
+                                step="Temporarily parking Stage 4 LLMs and retrying Gemma 4 E4B...",
                             )
                             model = None
                             _release_cuda_memory()
                             parked_stage4 = self.llm_orchestrator.park_for_vram()
                             _release_cuda_memory()
-                            model = _load_model_bf16()
-                            model.eval()
-                            use_4bit = False
-                            raw_out = _run_generate(pages, 140)
+                            cur_free = _free_cuda_gib_per_gpu()
+                            model, prec_label, offloaded, _ = self._load_gemma4_model(
+                                _resolve_preload_precision(self.precision_mode, cur_free),
+                                cur_free,
+                                allow_bf16_fallback=True,
+                            )
+                            use_4bit = (prec_label == "4-bit NF4")
+                            raw_out = _run_generate(pages, 70)
                         else:
                             raise
 
@@ -1531,6 +1655,7 @@ class OralExplanationVerifierService:
                     "mode": "gemma4_live",
                     "model_id": DEFAULT_GEMMA4_MODEL_ID,
                     "precision": "4-bit NF4" if use_4bit else "bfloat16",
+                    "offloaded_modules": offloaded,
                     "pages_analyzed": [p["numero"] for p in pages],
                     "total_pages": n_total,
                     "audio_duration_s": duration_s,
@@ -1773,27 +1898,23 @@ class OralExplanationVerifierService:
         language: str,
         course_title: str,
     ) -> dict:
-        pdf_payload_b64 = pdf_b64
-        if not pdf_payload_b64:
-            if resolved_pdf_path and os.path.isfile(resolved_pdf_path):
-                with open(resolved_pdf_path, "rb") as pf:
-                    pdf_payload_b64 = base64.b64encode(pf.read()).decode("ascii")
-            else:
-                raise RuntimeError(
-                    "No PDF attached — upload a course PDF before verifying on Notebook 2."
-                )
+        pdf_payload_b64, fwd_page_sel, page_override, total_override = _build_trimmed_pdf_b64(
+            resolved_pdf_path, pdf_b64, page_selection
+        )
 
         self._update_job(
             job_id,
             progress=15,
-            step="Sending course PDF + spoken audio to Notebook 2 Gemma 4 worker...",
+            step="Sending selected slide(s) + audio to Notebook 2 Gemma 4 worker...",
         )
         start_res = _remote_request_json(
             f"{worker_url}/api/oral_verifier/verify",
             payload={
                 "pdf_b64": pdf_payload_b64,
                 "pdf_name": pdf_name or (os.path.basename(resolved_pdf_path) if resolved_pdf_path else "course.pdf"),
-                "page_selection": page_selection,
+                "page_selection": fwd_page_sel,
+                "page_numbers_override": page_override,
+                "total_pages_override": total_override,
                 "audio_b64": audio_b64,
                 "audio_filename": audio_filename or "recording.wav",
                 "pcm16_b64": pcm16_b64,
@@ -1811,8 +1932,8 @@ class OralExplanationVerifierService:
             raise RuntimeError(f"Notebook 2 returned invalid job payload: {start_res}")
 
         errs = 0
-        for _ in range(400):
-            time.sleep(1.2)
+        for _ in range(720):
+            time.sleep(0.5)
             try:
                 q = urllib.parse.urlencode({"job_id": remote_job_id})
                 poll = _remote_request_json(
@@ -1837,7 +1958,7 @@ class OralExplanationVerifierService:
             if st == "error":
                 raise RuntimeError(poll.get("error") or poll.get("step") or "Notebook 2 verification failed")
 
-        raise RuntimeError("Notebook 2 Gemma 4 worker timed out after 480s.")
+        raise RuntimeError("Notebook 2 Gemma 4 worker timed out after 360s.")
 
     def _run_job_worker(
         self,
@@ -1855,6 +1976,8 @@ class OralExplanationVerifierService:
         course_title: str,
         course_concepts: list,
         save_artifacts: bool,
+        page_numbers_override: list[int] | None = None,
+        total_pages_override: int | None = None,
     ) -> None:
         tmp_pdf = None
         try:
@@ -1917,6 +2040,8 @@ class OralExplanationVerifierService:
                         duration_s=duration_s,
                         language=language,
                         quality_warnings=quality_warnings,
+                        page_numbers_override=page_numbers_override,
+                        total_pages_override=total_pages_override,
                     )
                 else:
                     self._update_job(

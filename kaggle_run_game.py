@@ -59,11 +59,13 @@ def _start_cloudflare_tunnel(port: int = 8000):
     )
 
     public_url = None
-    url_pattern = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
+    url_pattern = re.compile(r"https://(?!api\.)[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)+\.trycloudflare\.com")
 
     def _reader():
         nonlocal public_url
         for line in proc.stdout:
+            if not public_url and any(tok in line.lower() for tok in ("err", "failed", "error")):
+                print(f"  [Tunnel] {line.strip()}", flush=True)
             m = url_pattern.search(line)
             if m and not public_url:
                 public_url = m.group(0)

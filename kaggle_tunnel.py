@@ -1,15 +1,23 @@
 """
 Resilient HTTPS tunnel supervisor for Kaggle / Colab servers (`kaggle_tunnel.py`).
 
-Handles transient Cloudflare quick-tunnel API timeouts (`api.trycloudflare.com`),
-automatically retries across `--protocol http2` / `--protocol auto`, falls back to
-zero-signup SSH HTTPS tunnels (`pinggy.io` on :443, `localhost.run`) when Cloudflare
-is degraded, and reconnects automatically if an active tunnel drops — without ever
-interrupting the booted GPU server.
+Handles Cloudflare quick-tunnel timeouts AND HTTP 429 rate limits cleanly:
+  - Fast-skips remaining `cloudflared` retries in the cycle upon HTTP 429 / Tunnelstore error
+  - Falls back to zero-signup HTTPS tunnels:
+      * Optional `ngrok` via `pyngrok` (if `NGROK_AUTHTOKEN` env var + `pyngrok` are present)
+      * Optional native `pinggy` Python SDK (if installed)
+      * Non-interactive SSH (`-T`, ANSI-stripped, POSIX `start_new_session=True`):
+        - `serveo.net` (`*.serveo.net` / `*.serveousercontent.com`)
+        - `localhost.run` (`*.lhr.life` / `*.lhrtunnel.link` via `-- --output json`)
+        - `pinggy.io` (`free@a.pinggy.io` over port 443)
+  - Logs diagnostic tail lines whenever an attempt fails so errors are never silent
+  - Auto-reconnects if an active tunnel drops mid-session
 """
 
 from __future__ import annotations
 
+from collections import deque
+import importlib.util
 import os
 import re
 import shutil
@@ -23,13 +31,35 @@ CLOUDFLARED_URL = (
     "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64"
 )
 
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
+
 CF_URL_RE = re.compile(
     r"https://(?!api\.)[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)+\.trycloudflare\.com"
+)
+SERVEO_URL_RE = re.compile(
+    r"https://(?!www\.)[a-zA-Z0-9-]+\.(?:serveo\.net|serveousercontent\.com)"
+)
+LHR_URL_RE = re.compile(
+    r"(?:https://)?(?<![a-zA-Z0-9.-])(?!admin\.|www\.)[a-zA-Z0-9-]+\.(?:lhr\.life|lhrtunnel\.link)"
 )
 PINGGY_URL_RE = re.compile(
     r"https://(?!dashboard\.|docs\.|www\.)[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.pinggy\.(?:link|online)"
 )
-LHR_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.lhr\.life")
+
+
+def _strip_ansi(line: str) -> str:
+    return ANSI_RE.sub("", line or "")
+
+
+def _normalize_url(raw: str) -> str:
+    u = raw.strip()
+    return u if u.startswith("https://") else f"https://{u}"
+
+
+def _extract_matching_url(line: str, pattern: re.Pattern) -> str | None:
+    clean = _strip_ansi(line)
+    m = pattern.search(clean)
+    return _normalize_url(m.group(0)) if m else None
 
 
 def _ensure_cloudflared(bin_path: str = "/tmp/cloudflared", label: str = "Tunnel") -> str | None:
@@ -52,44 +82,62 @@ def _ensure_cloudflared(bin_path: str = "/tmp/cloudflared", label: str = "Tunnel
         return None
 
 
+def _has_module(name: str) -> bool:
+    try:
+        return importlib.util.find_spec(name) is not None
+    except Exception:
+        return False
+
+
 def _default_provider_attempts(
     port: int, bin_path: str = "/tmp/cloudflared", label: str = "Tunnel"
-) -> list[tuple[str, list[str], re.Pattern]]:
-    attempts: list[tuple[str, list[str], re.Pattern]] = []
+) -> list[tuple[str, list[str] | str, re.Pattern | None]]:
+    attempts: list[tuple[str, list[str] | str, re.Pattern | None]] = []
+
+    if os.environ.get("NGROK_AUTHTOKEN", "").strip() and _has_module("pyngrok"):
+        attempts.append(("ngrok", "__SDK_NGROK__", None))
+
     cf_bin = _ensure_cloudflared(bin_path=bin_path, label=label)
     if cf_bin:
-        cf_http2 = [
-            cf_bin, "tunnel", "--url", f"http://127.0.0.1:{port}",
-            "--protocol", "http2", "--no-autoupdate",
-        ]
-        cf_auto = [
-            cf_bin, "tunnel", "--url", f"http://127.0.0.1:{port}",
-            "--no-autoupdate",
-        ]
-        attempts.extend([
-            ("cloudflared (http2)", cf_http2, CF_URL_RE),
-            ("cloudflared (auto)", cf_auto, CF_URL_RE),
-            ("cloudflared (http2 retry)", cf_http2, CF_URL_RE),
-        ])
+        attempts.append((
+            "cloudflared (http2)",
+            [cf_bin, "tunnel", "--url", f"http://127.0.0.1:{port}", "--protocol", "http2", "--no-autoupdate"],
+            CF_URL_RE,
+        ))
+        attempts.append((
+            "cloudflared (auto)",
+            [cf_bin, "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
+            CF_URL_RE,
+        ))
+
+    if _has_module("pinggy"):
+        attempts.append(("pinggy SDK", "__SDK_PINGGY__", None))
 
     ssh_bin = shutil.which("ssh")
     if ssh_bin:
-        common_ssh = [
+        base_ssh = [
+            ssh_bin, "-T",
             "-o", "StrictHostKeyChecking=no",
             "-o", "UserKnownHostsFile=/dev/null",
+            "-o", "IdentitiesOnly=yes",
             "-o", "ServerAliveInterval=30",
             "-o", "ConnectTimeout=15",
             "-o", "ExitOnForwardFailure=yes",
         ]
         attempts.append((
-            "pinggy.io (HTTPS :443)",
-            [ssh_bin, "-p", "443", *common_ssh, f"-R0:127.0.0.1:{port}", "a.pinggy.io"],
-            PINGGY_URL_RE,
+            "serveo.net (HTTPS)",
+            [*base_ssh, "-o", "BatchMode=yes", "-R", f"80:127.0.0.1:{port}", "serveo.net"],
+            SERVEO_URL_RE,
         ))
         attempts.append((
             "localhost.run (HTTPS)",
-            [ssh_bin, *common_ssh, "-R", f"80:127.0.0.1:{port}", "nokey@localhost.run"],
+            [*base_ssh, "-o", "BatchMode=yes", "-R", f"80:127.0.0.1:{port}", "nokey@localhost.run", "--", "--output", "json"],
             LHR_URL_RE,
+        ))
+        attempts.append((
+            "pinggy.io (HTTPS :443)",
+            [*base_ssh, "-p", "443", "-o", "PubkeyAuthentication=no", f"-R0:127.0.0.1:{port}", "free@a.pinggy.io"],
+            PINGGY_URL_RE,
         ))
     return attempts
 
@@ -129,7 +177,7 @@ class TunnelSupervisor:
         connect_timeout_s: float = 25.0,
         attempt_pause_s: float = 1.5,
         cycle_backoff_s: float = 8.0,
-        provider_builder: Callable[[int], list[tuple[str, list[str], re.Pattern]]] | None = None,
+        provider_builder: Callable[[int], list[tuple[str, list[str] | str, re.Pattern | None]]] | None = None,
     ):
         self.port = int(port)
         self.on_url = on_url
@@ -164,48 +212,123 @@ class TunnelSupervisor:
         with self._proc_lock:
             self._active_proc = proc
 
-    def _run_attempt(self, provider: str, cmd: list[str], pattern: re.Pattern) -> bool:
+    def _emit_url(self, url: str, provider: str) -> None:
+        self.public_url = url
+        self.provider = provider
         try:
-            proc = subprocess.Popen(
-                cmd,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                bufsize=1,
-            )
+            self.on_url(url, provider)
+        except Exception as exc:
+            print(f"  [{self.label}] URL callback error: {exc}", flush=True)
+
+    def _run_ngrok_sdk(self) -> tuple[bool, bool]:
+        try:
+            from pyngrok import ngrok
+
+            tok = os.environ.get("NGROK_AUTHTOKEN", "").strip()
+            if tok:
+                ngrok.set_auth_token(tok)
+            tun = ngrok.connect(self.port, "http")
+            url = str(getattr(tun, "public_url", tun) or "").replace("http://", "https://", 1)
+            if not url.startswith("https://"):
+                return False, False
+            self._emit_url(url, "ngrok")
+            while not self._stop.wait(timeout=0.5):
+                pass
+            try:
+                ngrok.disconnect(tun.public_url)
+            except Exception:
+                pass
+            return True, False
+        except Exception as exc:
+            print(f"  [{self.label}] ngrok SDK failed: {exc}", flush=True)
+            return False, False
+
+    def _run_pinggy_sdk(self) -> tuple[bool, bool]:
+        tun = None
+        try:
+            import pinggy
+
+            tun = pinggy.start_tunnel(forwardto=f"127.0.0.1:{self.port}")
+            urls = [str(u) for u in (getattr(tun, "urls", None) or [])]
+            https_urls = [u for u in urls if u.startswith("https://")]
+            if not https_urls:
+                print(f"  [{self.label}] pinggy SDK returned no HTTPS URLs ({urls})", flush=True)
+                return False, False
+            self._emit_url(https_urls[0], "pinggy SDK")
+            while not self._stop.wait(timeout=0.5):
+                pass
+            return True, False
+        except Exception as exc:
+            print(f"  [{self.label}] pinggy SDK failed: {exc}", flush=True)
+            return False, False
+        finally:
+            if tun is not None and hasattr(tun, "stop"):
+                try:
+                    tun.stop()
+                except Exception:
+                    pass
+
+    def _run_attempt(
+        self, provider: str, cmd: list[str] | str, pattern: re.Pattern | None
+    ) -> tuple[bool, bool]:
+        if cmd == "__SDK_NGROK__":
+            return self._run_ngrok_sdk()
+        if cmd == "__SDK_PINGGY__":
+            return self._run_pinggy_sdk()
+        assert isinstance(cmd, list) and pattern is not None
+
+        env = dict(os.environ)
+        env["SSH_ASKPASS_REQUIRE"] = "never"
+        env["GIT_TERMINAL_PROMPT"] = "0"
+        popen_kwargs = dict(
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            env=env,
+        )
+        if os.name != "nt":
+            popen_kwargs["start_new_session"] = True
+
+        try:
+            proc = subprocess.Popen(cmd, **popen_kwargs)
         except Exception as exc:
             print(f"  [{self.label}] Failed to launch {provider}: {exc}", flush=True)
-            return False
+            return False, False
 
         self._set_active_proc(proc)
         wake = threading.Event()
         found_url: list[str] = []
+        recent_lines: deque[str] = deque(maxlen=6)
+        rate_limited = [False]
 
         def _reader():
             try:
                 assert proc.stdout is not None
-                for line in proc.stdout:
+                for raw_line in proc.stdout:
                     if self._stop.is_set():
                         break
+                    clean = _strip_ansi(raw_line).strip()
                     if not found_url:
-                        m = pattern.search(line)
-                        if m:
-                            found_url.append(m.group(0))
+                        if clean:
+                            recent_lines.append(clean)
+                        low = clean.lower()
+                        if "429" in low or "tunnelstore" in low:
+                            rate_limited[0] = True
+                        url = _extract_matching_url(clean, pattern)
+                        if url:
+                            found_url.append(url)
                             wake.set()
                             continue
-                        low = line.lower()
-                        if any(tok in low for tok in ("err", "failed", "error", "timeout", "timed out")):
-                            print(f"  [{self.label}] ({provider}) {line.strip()}", flush=True)
             except Exception:
                 pass
             finally:
                 wake.set()
 
-        reader_t = threading.Thread(target=_reader, daemon=True)
-        reader_t.start()
+        threading.Thread(target=_reader, daemon=True).start()
 
         timed_out = False
         deadline = time.monotonic() + self.connect_timeout_s
@@ -219,30 +342,22 @@ class TunnelSupervisor:
         if self._stop.is_set():
             _terminate_proc(proc)
             self._set_active_proc(None)
-            return False
+            return False, False
 
         if not found_url:
-            if timed_out:
-                print(
-                    f"  [{self.label}] {provider} timed out after {int(self.connect_timeout_s)}s — trying next...",
-                    flush=True,
-                )
-            else:
-                print(
-                    f"  [{self.label}] {provider} exited before establishing tunnel — trying next...",
-                    flush=True,
-                )
+            for tail in list(recent_lines)[-3:]:
+                print(f"  [{self.label}] ({provider}) {tail[:200]}", flush=True)
+            reason = (
+                f"timed out after {int(self.connect_timeout_s)}s"
+                if timed_out
+                else "exited before establishing tunnel"
+            )
+            print(f"  [{self.label}] {provider} {reason} — trying next...", flush=True)
             _terminate_proc(proc)
             self._set_active_proc(None)
-            return False
+            return False, rate_limited[0]
 
-        url = found_url[0]
-        self.public_url = url
-        self.provider = provider
-        try:
-            self.on_url(url, provider)
-        except Exception as exc:
-            print(f"  [{self.label}] URL callback error: {exc}", flush=True)
+        self._emit_url(found_url[0], provider)
 
         while not self._stop.is_set() and proc.poll() is None:
             self._stop.wait(timeout=0.5)
@@ -254,7 +369,7 @@ class TunnelSupervisor:
             )
         _terminate_proc(proc)
         self._set_active_proc(None)
-        return True
+        return True, False
 
     def _run(self) -> None:
         cycle = 0
@@ -262,16 +377,29 @@ class TunnelSupervisor:
             cycle += 1
             attempts = self._provider_builder(self.port)
             if not attempts:
-                print(f"  [{self.label}] No tunnel providers available; retrying in {int(self.cycle_backoff_s)}s...", flush=True)
+                print(
+                    f"  [{self.label}] No tunnel providers available; retrying in {int(self.cycle_backoff_s)}s...",
+                    flush=True,
+                )
                 self._stop.wait(timeout=self.cycle_backoff_s)
                 continue
 
             had_connection = False
+            cf_rate_limited = False
             for idx, (provider, cmd, pattern) in enumerate(attempts, start=1):
                 if self._stop.is_set():
                     break
+                if cf_rate_limited and "cloudflared" in provider.lower():
+                    continue
                 print(f"  [{self.label}] Trying {provider} ({idx}/{len(attempts)})...", flush=True)
-                if self._run_attempt(provider, cmd, pattern):
+                ok, was_rl = self._run_attempt(provider, cmd, pattern)
+                if was_rl and "cloudflared" in provider.lower():
+                    cf_rate_limited = True
+                    print(
+                        f"  [{self.label}] Cloudflare 429 rate-limit detected — skipping remaining cloudflared retries this cycle.",
+                        flush=True,
+                    )
+                if ok:
                     had_connection = True
                     break
                 if not self._stop.is_set() and idx < len(attempts):
@@ -281,7 +409,7 @@ class TunnelSupervisor:
                 break
             if not had_connection:
                 print(
-                    f"  [{self.label}] All tunnel providers timed out on attempt cycle #{cycle}; "
+                    f"  [{self.label}] All tunnel providers failed on cycle #{cycle}; "
                     f"retrying in {int(self.cycle_backoff_s)}s...",
                     flush=True,
                 )

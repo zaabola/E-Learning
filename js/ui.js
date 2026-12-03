@@ -2302,8 +2302,7 @@ const UI = (() => {
               </div>
               <div class="ov-status-line" id="ov-pdf-status">Checking active course PDF...</div>
               <div class="ov-row-inline">
-                <span style="font-family:var(--px-font);font-size:6.5px;color:#9ab6d8">PAGES:</span>
-                <input type="text" id="ov-pages-inp" class="ov-input" style="width:82px" placeholder="e.g. 1-7">
+                <span style="font-family:var(--px-font);font-size:6.5px;color:#78f098">SCOPE: FULL COURSE (AUTO)</span>
                 <span style="font-family:var(--px-font);font-size:6.5px;color:#9ab6d8">LANG:</span>
                 <select id="ov-lang-sel" class="ov-input">
                   <option value="fr" ${isFr ? 'selected' : ''}>FR</option>
@@ -2326,11 +2325,11 @@ const UI = (() => {
           <div class="ov-run-row">
             <button type="button" class="ai-btn-primary" style="padding:5px 10px;font-size:7.5px" id="ov-run-btn" disabled>VERIFY WITH GEMMA 4</button>
             <div class="ov-prog-track"><div class="ov-prog-fill" id="ov-prog-fill" style="width:0%"></div></div>
-            <span class="ov-status-line" style="max-width:290px" id="ov-prog-step">Record or upload audio to verify against your course slides.</span>
+            <span class="ov-status-line" style="max-width:290px" id="ov-prog-step">Record or upload audio to verify against your full course PDF.</span>
           </div>
           <div class="ov-results-scroll" id="ov-results-list">
             <div style="font-family:var(--dialog-font);font-size:15px;color:#b8d0e8;line-height:1.3">
-              Explain a concept from your PDF slides in your own words. <b>Gemma 4 E4B</b> listens directly to the audio alongside the slides, lists your claims (A1, A2...), detects inverted definitions or factual errors, and cites the exact course page &amp; correction.
+              Explain any concept from your PDF slides in your own words. <b>Gemma 4 E4B</b> listens strictly to your audio first, searches all pages of your course PDF automatically, detects errors or flipped claims, and cites the exact page &amp; correction.
             </div>
           </div>
         </div>
@@ -2353,7 +2352,6 @@ const UI = (() => {
       const ovWorkerBtn = card.querySelector('#ov-worker-btn');
       const ovPdfFile = card.querySelector('#ov-pdf-file');
       const ovPdfStatus = card.querySelector('#ov-pdf-status');
-      const ovPagesInp = card.querySelector('#ov-pages-inp');
       const ovLangSel = card.querySelector('#ov-lang-sel');
       const ovAudioFile = card.querySelector('#ov-audio-file');
       const ovRecBtn = card.querySelector('#ov-rec-btn');
@@ -2426,7 +2424,8 @@ const UI = (() => {
       let ovRecLen = 0;
       let ovRecTimer = null;
       let ovRecStartT = 0;
-      let ovSpeechRec = null;
+      let ovRecRms = 0;
+      let ovRecPeak = 0;
       let ovTranscriptHint = '';
       let ovBusy = false;
 
@@ -2933,11 +2932,6 @@ const UI = (() => {
         ovRecBtn.classList.remove('recording');
         ovRecBtn.textContent = 'RECORD EXPLANATION';
         if (ovRecTimer) { clearInterval(ovRecTimer); ovRecTimer = null; }
-        if (ovSpeechRec) {
-          const sr = ovSpeechRec;
-          ovSpeechRec = null;
-          try { sr.stop(); } catch (e) { /* ignore */ }
-        }
         if (ovRecNode) { try { ovRecNode.disconnect(); } catch (e) { /* ignore */ } ovRecNode = null; }
         if (ovRecGain) { try { ovRecGain.disconnect(); } catch (e) { /* ignore */ } ovRecGain = null; }
         if (ovRecCtx) { try { await ovRecCtx.close(); } catch (e) { /* ignore */ } ovRecCtx = null; }
@@ -2954,11 +2948,14 @@ const UI = (() => {
           ovAudioPreview.style.display = 'block';
           ovAudioB64 = await readFileAsDataUrl(wavBlob);
           const sec = (ovRecLen / 16000).toFixed(1);
-          ovAudioStatus.textContent = `Recorded ${sec}s WAV (ready to verify)`;
+          ovAudioStatus.textContent = (ovRecPeak < 0.008)
+            ? `Recorded ${sec}s WAV — VERY QUIET / NO MIC SIGNAL (click \u25b6 to check!)`
+            : `Recorded ${sec}s WAV (ready to verify)`;
           ovRunBtn.disabled = false;
         }
         ovRecChunks = [];
         ovRecLen = 0;
+        ovRecRms = 0;
       }
 
       async function startVerifyRecording() {
@@ -2971,9 +2968,11 @@ const UI = (() => {
         try {
           ovRecChunks = [];
           ovRecLen = 0;
+          ovRecPeak = 0;
+          ovRecRms = 0;
           ovTranscriptHint = '';
           ovRecStream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true },
+            audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true },
           });
           const AC = window.AudioContext || window.webkitAudioContext;
           ovRecCtx = new AC();
@@ -2987,6 +2986,14 @@ const UI = (() => {
           ovRecNode.onaudioprocess = (ev) => {
             if (!ovRecActive || closed) return;
             const inp = ev.inputBuffer.getChannelData(0);
+            let sq = 0;
+            for (let i = 0; i < inp.length; i++) {
+              const v = inp[i];
+              const av = v < 0 ? -v : v;
+              if (av > ovRecPeak) ovRecPeak = av;
+              sq += v * v;
+            }
+            ovRecRms = Math.sqrt(sq / Math.max(1, inp.length));
             const pcm16 = downsampleToInt16(inp, ovRecCtx.sampleRate, 16000);
             if (ovRecLen < 16000 * 90) {
               ovRecChunks.push(pcm16);
@@ -3002,25 +3009,10 @@ const UI = (() => {
           ovRecBtn.textContent = 'STOP RECORDING';
           ovRecTimer = setInterval(() => {
             const s = Math.floor((performance.now() - ovRecStartT) / 1000);
-            ovAudioStatus.textContent = `Recording ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}...`;
+            const bars = Math.min(5, Math.round(ovRecRms * 22));
+            const meter = '\u2588'.repeat(bars) + '\u2591'.repeat(5 - bars);
+            ovAudioStatus.textContent = `Recording ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} [${meter}]`;
           }, 250);
-
-          const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-          if (SR) {
-            try {
-              ovSpeechRec = new SR();
-              ovSpeechRec.continuous = true;
-              ovSpeechRec.interimResults = true;
-              ovSpeechRec.lang = ovLangSel.value === 'en' ? 'en-US' : 'fr-FR';
-              ovSpeechRec.onresult = (ev) => {
-                let txt = '';
-                for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript + ' ';
-                ovTranscriptHint = txt.trim();
-              };
-              ovSpeechRec.onerror = () => {};
-              ovSpeechRec.start();
-            } catch (e) { ovSpeechRec = null; }
-          }
           Sfx.select();
         } catch (err) {
           ovAudioStatus.textContent = `Mic denied (${err && err.name ? err.name : 'error'}).`;
@@ -3073,6 +3065,19 @@ const UI = (() => {
           <span>CLAIMS: <b>${cnt.total}</b> &bull; CORRECT: <b style="color:#78f098">${cnt.correct}</b> &bull; ERRORS: <b style="color:#ff8890">${cnt.incorrect}</b></span>
           <span>${escHtml(res.model_id || '')} (${escHtml(res.precision || '')}) &bull; ${Number(res.latency_s || 0).toFixed(1)}s &bull; +${earned} XP</span>
         </div>`;
+
+        if (res.heard_transcript) {
+          const pgInfo = (Array.isArray(res.pages_analyzed) && res.pages_analyzed.length)
+            ? `Checked page(s) ${res.pages_analyzed.join(', ')}${res.total_pages ? ' of ' + res.total_pages : ''}`
+            : '';
+          html += `<div style="background:rgba(16,32,52,0.78);border:1px solid #355880;border-radius:4px;padding:6px 8px;margin-bottom:6px;font-family:var(--dialog-font);font-size:13.5px;color:#dcecff">
+            <div style="display:flex;justify-content:space-between;gap:8px;color:#8ad0ff;font-size:12px;margin-bottom:2px">
+              <span><b>HEARD (GEMMA 4 AUDIO):</b></span>
+              <span>${escHtml(pgInfo)}</span>
+            </div>
+            <div>&ldquo;${escHtml(res.heard_transcript)}&rdquo;</div>
+          </div>`;
+        }
 
         for (const al of alerts) {
           html += `<div style="font-family:var(--dialog-font);font-size:13.5px;color:#ffd080;padding:2px 4px">&bull; ${escHtml(al)}</div>`;
@@ -3409,13 +3414,13 @@ const UI = (() => {
         ovBusy = true;
         ovRunBtn.disabled = true;
         ovProgFill.style.width = '8%';
-        ovProgStep.textContent = 'Submitting PDF + spoken audio to Gemma 4 E4B...';
+        ovProgStep.textContent = 'Sending audio to Gemma 4 E4B (full-course auto check)...';
         Sfx.select();
         const res = await AITutor.oralVerifierRun(
           {
             pdf_b64: ovPdfB64 || null,
             pdf_name: ovPdfName || 'course.pdf',
-            page_selection: ovPagesInp.value.trim() || null,
+            page_selection: null,
             audio_b64: ovAudioB64,
             audio_filename: ovAudioName || 'recording.wav',
             transcript_hint: ovTranscriptHint,

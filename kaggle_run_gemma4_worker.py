@@ -146,6 +146,7 @@ class Gemma4WorkerHTTPHandler(BaseHTTPRequestHandler):
 
         job = svc.start_verify_job(
             pdf_b64=body.get("pdf_b64") or None,
+            pdf_sha256=body.get("pdf_sha256") or None,
             pdf_name=str(body.get("pdf_name") or "course.pdf"),
             page_selection=body.get("page_selection") or None,
             page_numbers_override=body.get("page_numbers_override") or None,
@@ -160,8 +161,8 @@ class Gemma4WorkerHTTPHandler(BaseHTTPRequestHandler):
             save_artifacts=False,
         )
         print(
-            f"  [NB2 GEMMA 4] Started job={job['job_id']} | pages={body.get('page_selection') or 'auto'} "
-            f"| lang={body.get('language') or 'fr'}",
+            f"  [NB2 GEMMA 4] Started job={job['job_id']} | pages={body.get('page_selection') or 'full-course-auto'} "
+            f"| pdf_cached={bool(body.get('pdf_sha256') and not body.get('pdf_b64'))} | lang={body.get('language') or 'fr'}",
             flush=True,
         )
         self._send_json(job, status=202)

@@ -7,9 +7,8 @@ Handles Cloudflare quick-tunnel timeouts AND HTTP 429 rate limits cleanly:
       * Optional `ngrok` via `pyngrok` (if `NGROK_AUTHTOKEN` env var + `pyngrok` are present)
       * Optional native `pinggy` Python SDK (if installed)
       * Non-interactive SSH (`-T`, ANSI-stripped, POSIX `start_new_session=True`):
-        - `serveo.net` (`*.serveo.net` / `*.serveousercontent.com`)
-        - `localhost.run` (`*.lhr.life` / `*.lhrtunnel.link` via `-- --output json`)
-        - `pinggy.io` (`free@a.pinggy.io` over port 443)
+        - `localhost.run` (CloudEvent JSON `-- --output json` + `*.lhr.life` / `*.lhrtunnel.link`)
+        - `pinggy.io` (`free@a.pinggy.io` over port 443 -> `*.free.pinggy.net` / `*.run.pinggy-free.link`)
   - Logs diagnostic tail lines whenever an attempt fails so errors are never silent
   - Auto-reconnects if an active tunnel drops mid-session
 """
@@ -18,6 +17,7 @@ from __future__ import annotations
 
 from collections import deque
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -36,14 +36,11 @@ ANSI_RE = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
 CF_URL_RE = re.compile(
     r"https://(?!api\.)[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)+\.trycloudflare\.com"
 )
-SERVEO_URL_RE = re.compile(
-    r"https://(?!www\.)[a-zA-Z0-9-]+\.(?:serveo\.net|serveousercontent\.com)"
-)
 LHR_URL_RE = re.compile(
-    r"(?:https://)?(?<![a-zA-Z0-9.-])(?!admin\.|www\.)[a-zA-Z0-9-]+\.(?:lhr\.life|lhrtunnel\.link)"
+    r"(?:https://)?(?<![a-zA-Z0-9.-])(?!admin\.|www\.)[a-zA-Z0-9-]+\.(?:lhr\.life|lhrtunnel\.link|lhr\.rocks)"
 )
 PINGGY_URL_RE = re.compile(
-    r"https://(?!dashboard\.|docs\.|www\.)[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.pinggy\.(?:link|online)"
+    r"https://(?!dashboard\.|docs\.|www\.)[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.pinggy(?:-[a-zA-Z0-9]+)?\.(?:link|online|net)"
 )
 
 
@@ -57,7 +54,24 @@ def _normalize_url(raw: str) -> str:
 
 
 def _extract_matching_url(line: str, pattern: re.Pattern) -> str | None:
-    clean = _strip_ansi(line)
+    clean = _strip_ansi(line).strip()
+    if clean.startswith("{"):
+        try:
+            obj = json.loads(clean)
+            if isinstance(obj, dict):
+                data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
+                addr = str(obj.get("address") or data.get("address") or "").strip()
+                host = re.sub(r"^https?://", "", addr, flags=re.I).split("/", 1)[0]
+                if (
+                    host
+                    and "." in host
+                    and " " not in host
+                    and host.lower() != "localhost.run"
+                    and not host.lower().startswith(("admin.", "www.", "api."))
+                ):
+                    return _normalize_url(addr if addr.startswith("https://") else host)
+        except Exception:
+            pass
     m = pattern.search(clean)
     return _normalize_url(m.group(0)) if m else None
 
@@ -124,11 +138,6 @@ def _default_provider_attempts(
             "-o", "ConnectTimeout=15",
             "-o", "ExitOnForwardFailure=yes",
         ]
-        attempts.append((
-            "serveo.net (HTTPS)",
-            [*base_ssh, "-o", "BatchMode=yes", "-R", f"80:127.0.0.1:{port}", "serveo.net"],
-            SERVEO_URL_RE,
-        ))
         attempts.append((
             "localhost.run (HTTPS)",
             [*base_ssh, "-o", "BatchMode=yes", "-R", f"80:127.0.0.1:{port}", "nokey@localhost.run", "--", "--output", "json"],

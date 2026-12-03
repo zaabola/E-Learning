@@ -2977,6 +2977,9 @@ const UI = (() => {
           });
           const AC = window.AudioContext || window.webkitAudioContext;
           ovRecCtx = new AC();
+          if (ovRecCtx.state === 'suspended') {
+            try { await ovRecCtx.resume(); } catch (e) { /* ignore */ }
+          }
           const srcNode = ovRecCtx.createMediaStreamSource(ovRecStream);
           ovRecNode = ovRecCtx.createScriptProcessor(4096, 1, 1);
           ovRecGain = ovRecCtx.createGain();
@@ -3086,6 +3089,12 @@ const UI = (() => {
             ${c.pourquoi ? `<div><b>Why:</b> ${escHtml(c.pourquoi)}</div>` : ''}
             ${c.correction ? `<div style="color:#a8ffc0"><b>Correction:</b> ${escHtml(c.correction)}</div>` : ''}
             ${c.cours ? `<div style="color:#a6c2e2;font-size:13px"><b>Course:</b> &ldquo;${escHtml(c.cours)}&rdquo;</div>` : ''}
+          </div>`;
+        }
+        if (claims.length === 0 && res.raw_response) {
+          html += `<div class="ov-claim-card warn">
+            <div class="ov-claim-head"><span>RAW MODEL OUTPUT (UNPARSED)</span><span class="ov-badge warn">RAW</span></div>
+            <div style="white-space:pre-wrap;font-size:13px;color:#d6e4f2">${escHtml(String(res.raw_response).slice(0, 1200))}</div>
           </div>`;
         }
         ovResultsList.innerHTML = html;
@@ -3369,6 +3378,7 @@ const UI = (() => {
       };
       ovPdfFile.onchange = async () => {
         const f = ovPdfFile.files && ovPdfFile.files[0];
+        ovPdfFile.value = '';
         if (!f) return;
         ovPdfName = f.name;
         ovPdfB64 = await readFileAsDataUrl(f);
@@ -3377,6 +3387,7 @@ const UI = (() => {
       };
       ovAudioFile.onchange = async () => {
         const f = ovAudioFile.files && ovAudioFile.files[0];
+        ovAudioFile.value = '';
         if (!f) return;
         if (ovRecActive) await stopVerifyRecording(true);
         ovAudioName = f.name;

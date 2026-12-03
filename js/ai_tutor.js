@@ -1280,7 +1280,7 @@ const AITutor = (() => {
   // ----- Oral Explanation Verifier (`Models/OralVerifier` — Gemma 4 E4B) -----
   async function oralVerifierStatus() {
     try {
-      const res = await apiFetch('/api/oral_verifier/status', { method: 'GET' }, 4500);
+      const res = await apiFetch('/api/oral_verifier/status', { method: 'GET' }, 7000);
       online = true;
       return res;
     } catch (e) {

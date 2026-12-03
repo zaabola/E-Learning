@@ -81,6 +81,7 @@ class Gemma4WorkerHTTPHandler(BaseHTTPRequestHandler):
     """Minimal CORS-enabled async JSON worker exposing Gemma 4 verification routes."""
 
     verifier_service: OralExplanationVerifierService = None
+    MAX_BODY_BYTES = 60 * 1024 * 1024
 
     def end_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -105,6 +106,8 @@ class Gemma4WorkerHTTPHandler(BaseHTTPRequestHandler):
 
     def _read_json_body(self) -> dict:
         length = int(self.headers.get("Content-Length", "0") or "0")
+        if length > self.MAX_BODY_BYTES:
+            raise ValueError("Payload exceeds 60 MB limit.")
         if length <= 0:
             return {}
         chunks = []
@@ -161,7 +164,8 @@ class Gemma4WorkerHTTPHandler(BaseHTTPRequestHandler):
         try:
             body = self._read_json_body()
         except Exception as exc:
-            self._send_json({"error": f"Invalid JSON body: {exc}"}, status=400)
+            status_code = 413 if "60 MB limit" in str(exc) else 400
+            self._send_json({"error": f"Invalid JSON body: {exc}"}, status=status_code)
             return
 
         job = svc.start_verify_job(

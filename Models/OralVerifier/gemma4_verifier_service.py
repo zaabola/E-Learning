@@ -51,6 +51,17 @@ PATCH_SIZE_PX = 16
 POOL_KERNEL = 3
 TOKEN_UNIT_PX = PATCH_SIZE_PX * POOL_KERNEL  # 48 x 48 px per visual token
 VISUAL_BUDGETS = (70, 140, 280, 560, 1120)
+MAX_RUNS_TO_KEEP = 30
+GEMMA4_BNB_SKIP_MODULES = [
+    "vision_tower",
+    "audio_tower",
+    "embed_vision",
+    "embed_audio",
+    "embed_tokens_per_layer",
+    "per_layer_model_projection",
+    "per_layer_projection_norm",
+    "lm_head",
+]
 
 VERDICTS_VALIDES = ("CORRECT", "INCORRECT", "NON VÉRIFIABLE")
 
@@ -98,10 +109,10 @@ def _field_kind(label: str) -> str | None:
         return "verdict"
     if e.startswith("correction"):
         return "correction"
-    if "cours" in e or "course" in e or "slide" in e:
-        return "cours"
     if e.startswith(("pourquoi", "explication", "raison", "justification", "why", "reason")):
         return "pourquoi"
+    if "cours" in e or "course" in e or "slide" in e:
+        return "cours"
     if e.startswith(("affirmation", "ce que", "etudiant", "l'etudiant", "claim", "student")):
         return "affirmation"
     return None
@@ -111,6 +122,8 @@ def _classify_verdict(verdict: str | None) -> str:
     t = _strip_accents(verdict or "").upper()
     if re.search(r"\bCORRECTE?\W+(?:OU\W+)?INCORRECTE?\b", t):
         return "INCONNU"
+    if re.search(r"\b(?:NOT|PAS)\s+(?:INCORRECTE?|FAUSSE?|FAUX|WRONG|FALSE)\b", t):
+        return "CORRECT"
     patterns = [
         (
             "INCORRECT",
@@ -421,6 +434,32 @@ def _read_wav_stdlib(audio_bytes: bytes) -> tuple[np.ndarray, int]:
     return arr.astype(np.float32), int(sr)
 
 
+def _split_audio_on_silences(
+    mono_16k: np.ndarray, sr: int = AUDIO_SAMPLE_RATE, max_segment_s: float = MAX_AUDIO_SEGMENT_S
+) -> list[np.ndarray]:
+    """Splits mono audio on the quietest 50 ms pause within `[0.66*max, max-0.1s]`."""
+    n_max = max(1, int(max_segment_s * sr) - int(0.1 * sr))
+    n_min = max(1, min(n_max - 1, int(0.66 * max_segment_s * sr)))
+    win = max(1, int(0.05 * sr))
+    segments: list[np.ndarray] = []
+    start = 0
+    n_total = mono_16k.size
+    while n_total - start > n_max:
+        zone = mono_16k[start + n_min : start + n_max]
+        n_win = zone.size // win
+        if n_win >= 1:
+            energies = (zone[: n_win * win].reshape(n_win, win) ** 2).mean(axis=1)
+            cut = start + n_min + int(np.argmin(energies)) * win + win // 2
+        else:
+            cut = start + n_max
+        segments.append(np.ascontiguousarray(mono_16k[start:cut], dtype=np.float32))
+        start = cut
+    segments.append(np.ascontiguousarray(mono_16k[start:], dtype=np.float32))
+    if len(segments) > 1 and segments[-1].size < int(0.5 * sr):
+        segments = segments[:-1]
+    return segments
+
+
 def load_and_segment_audio(
     audio_bytes: bytes | None = None,
     audio_path: str | None = None,
@@ -478,21 +517,46 @@ def load_and_segment_audio(
     if mono is None or mono.size == 0:
         raise ValueError("L'audio fourni est vide.")
 
-    mono_16k = np.ascontiguousarray(_resample_linear(mono, in_sr, AUDIO_SAMPLE_RATE), dtype=np.float32)
+    mono_16k = np.ascontiguousarray(
+        np.nan_to_num(_resample_linear(mono, in_sr, AUDIO_SAMPLE_RATE)),
+        dtype=np.float32,
+    )
     duration_s = float(mono_16k.size) / float(AUDIO_SAMPLE_RATE)
-    peak_before = float(np.max(np.abs(mono_16k)))
-    if normalize and 1e-4 < peak_before < 0.99:
-        mono_16k = np.ascontiguousarray(mono_16k * (0.9 / peak_before), dtype=np.float32)
+    peak_before = float(np.max(np.abs(mono_16k))) if mono_16k.size else 0.0
+    if duration_s < 1.5:
+        raise ValueError(f"Enregistrement trop court ({duration_s:.1f} s) : parlez au moins 2 secondes.")
+    if peak_before < 0.005:
+        raise ValueError(
+            f"Aucun son détecté (crête {peak_before:.4f}) : vérifiez votre micro ou parlez plus près."
+        )
 
-    seg_len = int(round(max_segment_s * AUDIO_SAMPLE_RATE))
-    segments = [
-        np.ascontiguousarray(mono_16k[i : i + seg_len], dtype=np.float32)
-        for i in range(0, mono_16k.size, seg_len)
-    ]
+    rms_db = float(20.0 * np.log10(float(np.sqrt(np.mean(mono_16k ** 2))) + 1e-12))
+    frame_sz = 400
+    n_frames = mono_16k.size // frame_sz
+    if n_frames > 0:
+        frames = mono_16k[: n_frames * frame_sz].reshape(n_frames, frame_sz)
+        frame_db = 20.0 * np.log10(np.sqrt(np.mean(frames ** 2, axis=1)) + 1e-12)
+        silence_ratio = float(np.mean(frame_db < -45.0))
+    else:
+        silence_ratio = 0.0
+
+    quality_warnings: list[str] = []
+    if peak_before < 0.05:
+        quality_warnings.append("Niveau sonore faible : parlez plus près du micro pour éviter les erreurs d'écoute.")
+    if silence_ratio > 0.75:
+        quality_warnings.append("L'enregistrement contient majoritairement du silence.")
+
+    if normalize and 0.005 <= peak_before < 0.99:
+        mono_16k = np.ascontiguousarray(mono_16k * np.float32(0.9 / peak_before), dtype=np.float32)
+
+    segments = _split_audio_on_silences(mono_16k, AUDIO_SAMPLE_RATE, max_segment_s)
     return {
         "segments": segments,
         "duration_s": round(duration_s, 2),
         "peak_before": round(peak_before, 4),
+        "rms_db": round(rms_db, 1),
+        "silence_ratio": round(silence_ratio, 3),
+        "quality_warnings": quality_warnings,
         "decoder": decoder,
     }
 
@@ -512,7 +576,7 @@ def build_gemma4_prompt(
             if include_pdf_text
             else ""
         )
-        inst = f"""You are an expert rigorous teacher. Verify a student's spoken explanation against their course slides and identify factual errors.
+        inst = f"""You are an expert rigorous teacher. Your task: verify a student's spoken explanation against their course slides and identify factual errors.
 
 PROVIDED DATA:
 - The {n_pages} images above are pages of the course in order ("Page X").{text_aid}
@@ -520,17 +584,18 @@ PROVIDED DATA:
 
 WORK IN TWO STEPS AND WRITE BOTH STEPS:
 
-STEP 1 — LISTEN. Write each claim made by the student in order (A1, A2, A3...), staying faithful to their words.
+STEP 1 — LISTEN. Listen to the entire audio and write each claim made by the student in order (A1, A2, A3...), staying as faithful as possible to their exact words. Do not add anything the student did not say. If a passage is inaudible, write "[inaudible]".
 
-STEP 2 — VERIFICATION. For EACH claim from Step 1:
+STEP 2 — VERIFICATION. For EACH claim from Step 1, without skipping any:
 1. Find the course page covering that concept;
-2. Quote what the course states;
-3. Compare word-for-word against the course (watch carefully for swapped definitions between two concepts);
+2. Quote verbatim what the course states on that concept;
+3. Compare the claim word-for-word against the course. Do not assume the student is right: verify definitions, examples, numbers, and especially swapped definitions between two concepts (attributing to one concept what the course says about another), which are the most frequent errors;
 4. Give one verdict:
    - CORRECT: matches the course;
-   - INCORRECT: contradicts the course, swaps definitions, or gets facts/formulas wrong;
-   - NON VÉRIFIABLE: not covered in the slides or inaudible;
-5. If INCORRECT, explain Why and give the Correction. Do not invent omissions.
+   - INCORRECT: contradicts the course or is wrong (incorrect definition, swapped concepts, misattributed example, wrong number or formula, incoherent reasoning). If two concepts are swapped, EACH affected claim is INCORRECT;
+   - UNVERIFIABLE: not covered in the slides, or the passage is inaudible;
+5. If INCORRECT, explain Why and give the Correction according to the course.
+Never report something the student left out as an error. Do not invent any content. If the verdict is not INCORRECT, write "—" for Why and Correction.
 
 RESPONSE FORMAT:
 
@@ -542,7 +607,7 @@ A1: "..."
 ### A1
 - **Page:** ...
 - **Course says:** "..."
-- **Verdict:** CORRECT, INCORRECT or NON VÉRIFIABLE
+- **Verdict:** CORRECT, INCORRECT or UNVERIFIABLE
 - **Why:** ...
 - **Correction:** ..."""
         prefix = '## Step 1 — Student Claims\nA1: "'
@@ -645,6 +710,19 @@ def _release_cuda_memory() -> None:
             torch.cuda.ipc_collect()
     except Exception:
         pass
+
+
+def _bnb_compute_dtype(torch_mod):
+    """Uses FP16 compute on pre-Ampere GPUs (e.g. T4) where BF16 lacks tensor cores."""
+    try:
+        if torch_mod.cuda.is_available() and any(
+            torch_mod.cuda.get_device_properties(i).major < 8
+            for i in range(torch_mod.cuda.device_count())
+        ):
+            return torch_mod.float16
+    except Exception:
+        pass
+    return torch_mod.bfloat16
 
 
 def _apply_t4_sdpa_fix() -> None:
@@ -785,14 +863,8 @@ class OralExplanationVerifierService:
                     load_in_4bit=True,
                     bnb_4bit_quant_type="nf4",
                     bnb_4bit_use_double_quant=True,
-                    bnb_4bit_compute_dtype=torch.bfloat16,
-                    llm_int8_skip_modules=[
-                        "vision_tower",
-                        "audio_tower",
-                        "embed_vision",
-                        "embed_audio",
-                        "lm_head",
-                    ],
+                    bnb_4bit_compute_dtype=_bnb_compute_dtype(torch),
+                    llm_int8_skip_modules=GEMMA4_BNB_SKIP_MODULES,
                 )
                 load_kwargs = {
                     "quantization_config": bnb_cfg,
@@ -803,7 +875,7 @@ class OralExplanationVerifierService:
                         "audio_config": "eager",
                     },
                 }
-                if len(gpu_free) == 1:
+                if len(gpu_free) == 1 and gpu_free[0][1] >= 10.5:
                     load_kwargs["device_map"] = {"": "cuda:0"}
                 else:
                     load_kwargs["device_map"] = "auto"
@@ -901,7 +973,7 @@ class OralExplanationVerifierService:
 
         if worker_url:
             try:
-                rem = _remote_request_json(f"{worker_url}/api/oral_verifier/status", timeout=4.5)
+                rem = _remote_request_json(f"{worker_url}/api/oral_verifier/status", timeout=2.5)
                 model_loaded = bool(rem.get("model_loaded", False))
                 gemma_rem = bool(rem.get("gemma4_supported", True))
                 rem_prec = str(rem.get("precision") or "")
@@ -1056,6 +1128,30 @@ class OralExplanationVerifierService:
         ).start()
         return dict(init_state)
 
+    def _prune_jobs_and_runs(self, max_keep: int = MAX_RUNS_TO_KEEP) -> None:
+        with self._lock:
+            if len(self.jobs) > max_keep:
+                finished = [
+                    jid
+                    for jid, st in self.jobs.items()
+                    if st.get("job_status") in ("done", "error")
+                ]
+                for jid in finished[: max(0, len(self.jobs) - max_keep)]:
+                    self.jobs.pop(jid, None)
+        try:
+            if os.path.isdir(RUNS_DIR):
+                subdirs = [
+                    os.path.join(RUNS_DIR, d)
+                    for d in os.listdir(RUNS_DIR)
+                    if os.path.isdir(os.path.join(RUNS_DIR, d))
+                ]
+                if len(subdirs) > max_keep:
+                    subdirs.sort(key=lambda p: os.stat(p).st_mtime)
+                    for old_dir in subdirs[: len(subdirs) - max_keep]:
+                        shutil.rmtree(old_dir, ignore_errors=True)
+        except Exception:
+            pass
+
     def _run_gemma4_live(
         self,
         job_id: str,
@@ -1064,9 +1160,15 @@ class OralExplanationVerifierService:
         segments: list[np.ndarray],
         duration_s: float,
         language: str,
+        quality_warnings: list[str] | None = None,
     ) -> dict:
         import torch
-        from transformers import AutoProcessor, Gemma4ForConditionalGeneration
+        from transformers import (
+            AutoProcessor,
+            Gemma4ForConditionalGeneration,
+            LogitsProcessor,
+            LogitsProcessorList,
+        )
 
         # Stop active webcam/mic trainer, wait for any Stage-4 reload, and pause background prefetching
         if self.oral_coach_service is not None:
@@ -1150,14 +1252,8 @@ class OralExplanationVerifierService:
                             load_in_4bit=True,
                             bnb_4bit_quant_type="nf4",
                             bnb_4bit_use_double_quant=True,
-                            bnb_4bit_compute_dtype=torch.bfloat16,
-                            llm_int8_skip_modules=[
-                                "vision_tower",
-                                "audio_tower",
-                                "embed_vision",
-                                "embed_audio",
-                                "lm_head",
-                            ],
+                            bnb_4bit_compute_dtype=_bnb_compute_dtype(torch),
+                            llm_int8_skip_modules=GEMMA4_BNB_SKIP_MODULES,
                         )
                         return Gemma4ForConditionalGeneration.from_pretrained(
                             DEFAULT_GEMMA4_MODEL_ID,
@@ -1242,35 +1338,46 @@ class OralExplanationVerifierService:
                     len(pages), n_audio_parts=len(segments), include_pdf_text=True, language=language
                 )
 
+                is_en = str(language or "").lower().startswith("en")
+
+                class _InstabilityGuard(LogitsProcessor):
+                    def __call__(self, input_ids, scores):
+                        if not torch.isfinite(scores).all():
+                            raise FloatingPointError("NaN/inf logits detected during Gemma 4 generation")
+                        return scores
+
                 def _run_generate(cur_pages: list[dict], budget: int) -> str:
-                    content = [
-                        {
-                            "type": "text",
-                            "text": f"Voici le support de cours de l'étudiant ({len(cur_pages)} page(s)) :\n",
-                        }
-                    ]
+                    hdr_course = (
+                        f"Here are the student's course slides ({len(cur_pages)} page(s)):\n"
+                        if is_en
+                        else f"Voici le support de cours de l'étudiant ({len(cur_pages)} page(s)) :\n"
+                    )
+                    content = [{"type": "text", "text": hdr_course}]
                     for p in cur_pages:
                         content.append({"type": "text", "text": f"\n--- Page {p['numero']}/{n_total} ---\n"})
                         content.append({"type": "image", "image": p["image"]})
                         if p.get("texte"):
-                            content.append(
-                                {
-                                    "type": "text",
-                                    "text": f"\nTexte de la page {p['numero']} (extrait du PDF) :\n{p['texte']}\n",
-                                }
+                            txt_lbl = (
+                                f"\nExtracted text of page {p['numero']} (from PDF):\n{p['texte']}\n"
+                                if is_en
+                                else f"\nTexte de la page {p['numero']} (extrait du PDF) :\n{p['texte']}\n"
                             )
+                            content.append({"type": "text", "text": txt_lbl})
                     content.append({"type": "text", "text": "\n\n" + inst})
-                    content.append(
-                        {
-                            "type": "text",
-                            "text": f"\n\nVoici l'enregistrement audio original ({duration_s:.1f} s) :\n",
-                        }
+                    aud_hdr = (
+                        f"\n\nHere is the student's original spoken audio ({duration_s:.1f} s):\n"
+                        if is_en
+                        else f"\n\nVoici l'enregistrement audio original ({duration_s:.1f} s) :\n"
                     )
+                    content.append({"type": "text", "text": aud_hdr})
                     for seg_idx, seg in enumerate(segments, start=1):
                         if len(segments) > 1:
-                            content.append(
-                                {"type": "text", "text": f"\n[Partie {seg_idx}/{len(segments)}]\n"}
+                            part_lbl = (
+                                f"\n[Part {seg_idx}/{len(segments)}]\n"
+                                if is_en
+                                else f"\n[Partie {seg_idx}/{len(segments)}]\n"
                             )
+                            content.append({"type": "text", "text": part_lbl})
                         content.append({"type": "audio", "audio": seg})
 
                     convo = [
@@ -1291,6 +1398,18 @@ class OralExplanationVerifierService:
                         text_kwargs={"add_special_tokens": False},
                         images_kwargs={"max_soft_tokens": budget},
                     )
+                    in_ids_list = inputs["input_ids"][0].tolist()
+                    img_tok_id = getattr(model.config, "image_token_id", None)
+                    audio_tok_id = getattr(model.config, "audio_token_id", None)
+                    n_img_tok = in_ids_list.count(img_tok_id) if img_tok_id is not None else 0
+                    n_aud_tok = in_ids_list.count(audio_tok_id) if audio_tok_id is not None else 0
+                    print(
+                        f"[Gemma4] Input tokens: total={len(in_ids_list)}, image={n_img_tok}, audio={n_aud_tok}",
+                        flush=True,
+                    )
+                    if audio_tok_id is not None and n_aud_tok <= 0:
+                        raise RuntimeError("Gemma 4 processor did not inject audio tokens into the prompt.")
+
                     input_dev = None
                     try:
                         input_dev = model.model.language_model.embed_tokens.weight.device
@@ -1312,24 +1431,36 @@ class OralExplanationVerifierService:
                         )
                         for k, v in inputs.items()
                     }
-                    gen_kwargs = {}
+                    eos_ids = getattr(model.generation_config, "eos_token_id", None)
+                    pad_id = getattr(model.generation_config, "pad_token_id", None)
+                    if pad_id is None:
+                        pad_id = getattr(getattr(processor, "tokenizer", None), "pad_token_id", None)
+                    gen_kwargs = {"logits_processor": LogitsProcessorList([_InstabilityGuard()])}
                     try:
                         gen_cfg = model.generation_config.__class__.from_dict(
                             model.generation_config.to_dict()
                         )
-                        gen_cfg.max_new_tokens = 1024
+                        gen_cfg.max_new_tokens = 2048
                         gen_cfg.do_sample = False
                         gen_cfg.repetition_penalty = 1.05
                         gen_cfg.temperature = None
                         gen_cfg.top_p = None
                         gen_cfg.top_k = None
+                        if eos_ids is not None:
+                            gen_cfg.eos_token_id = eos_ids
+                        if pad_id is not None:
+                            gen_cfg.pad_token_id = pad_id
                         gen_kwargs["generation_config"] = gen_cfg
                     except Exception:
-                        gen_kwargs = {
-                            "max_new_tokens": 1024,
+                        gen_kwargs.update({
+                            "max_new_tokens": 2048,
                             "do_sample": False,
                             "repetition_penalty": 1.05,
-                        }
+                        })
+                        if eos_ids is not None:
+                            gen_kwargs["eos_token_id"] = eos_ids
+                        if pad_id is not None:
+                            gen_kwargs["pad_token_id"] = pad_id
                     t_gen = time.perf_counter()
                     with torch.inference_mode():
                         out_ids = model.generate(**inputs, **gen_kwargs)
@@ -1393,6 +1524,9 @@ class OralExplanationVerifierService:
                             raise
 
                 parsed = parse_gemma4_response(raw_out, language=language)
+                for qw in (quality_warnings or []):
+                    if qw not in parsed["alerts"]:
+                        parsed["alerts"].append(qw)
                 parsed.update({
                     "mode": "gemma4_live",
                     "model_id": DEFAULT_GEMMA4_MODEL_ID,
@@ -1435,6 +1569,7 @@ class OralExplanationVerifierService:
         language: str,
         course_title: str,
         course_concepts: list,
+        quality_warnings: list[str] | None = None,
     ) -> dict:
         t0 = time.perf_counter()
         transcript = str(transcript_hint or "").strip()
@@ -1482,6 +1617,10 @@ class OralExplanationVerifierService:
                 "Mode local sans Gemma 4 : aucune transcription détectée "
                 "(activez la dictée vocale du navigateur, fournissez une note, ou lancez sur Kaggle GPU avec Gemma 4 E4B)."
             )
+            alerts = [msg]
+            for qw in (quality_warnings or []):
+                if qw not in alerts:
+                    alerts.append(qw)
             return {
                 "mode": "fallback_text_verifier",
                 "model_id": "Local Text Verifier (Gemma 4 Fallback)",
@@ -1495,7 +1634,7 @@ class OralExplanationVerifierService:
                 "errors": [],
                 "counts": {"total": 0, "correct": 0, "incorrect": 0, "unverifiable": 0, "unknown": 0},
                 "complete": False,
-                "alerts": [msg],
+                "alerts": alerts,
                 "markdown_report": msg,
                 "raw_response": msg,
             }
@@ -1504,6 +1643,19 @@ class OralExplanationVerifierService:
         raw_claims = [s.strip() for s in re.split(r"[.!?\n]+", transcript) if len(s.strip().split()) >= 3]
         if not raw_claims:
             raw_claims = [transcript]
+
+        grader_fn = None
+        grader_mod = getattr(self.engine, "grader_model", None) if self.engine is not None else None
+        grader_tok = getattr(self.engine, "grader_tokenizer", None) if self.engine is not None else None
+        grader_dev = getattr(self.engine, "grader_device", None) if self.engine is not None else None
+        if grader_mod is not None and grader_tok is not None:
+            try:
+                ans_scripts = os.path.join(MODELS_DIR, "AnswerEvaluator", "scripts")
+                if ans_scripts not in sys.path:
+                    sys.path.insert(0, ans_scripts)
+                from grader_models import grade_student_answer as grader_fn
+            except Exception:
+                grader_fn = None
 
         claims = []
         for idx, cl_txt in enumerate(raw_claims[:8], start=1):
@@ -1516,18 +1668,54 @@ class OralExplanationVerifierService:
                     best_score = overlap
                     best_page = pg
                     best_snippet = ref_txt[:220]
-            if best_score >= 0.45:
-                verdict = "CORRECT"
-                why = f"Correspondance lexicale ({round(best_score * 100)}%) avec le support."
-                corr = ""
-            elif best_score >= 0.18:
-                verdict = "INCORRECT"
-                why = "Formulation imprécise ou divergence avec les termes du cours (audit Gemma 4 complet recommandé sur Kaggle GPU)."
-                corr = best_snippet
-            else:
-                verdict = "NON VÉRIFIABLE"
-                why = "Peu de termes communs trouvés dans les pages sélectionnées."
-                corr = ""
+
+            graded_semantically = False
+            if grader_fn is not None and best_score >= 0.20 and best_snippet:
+                try:
+                    g_res = grader_fn(
+                        grader_mod,
+                        grader_tok,
+                        reference_answer=best_snippet[:450],
+                        student_answer=cl_txt,
+                        device=grader_dev,
+                    )
+                    gv = str(g_res.get("verdict") or "").lower()
+                    sem = float(g_res.get("semantic_score") or 0.0)
+                    graded_semantically = True
+                    if gv == "incorrect":
+                        verdict = "INCORRECT"
+                        why = (
+                            f"Divergence ou inversion probable détectée par DeBERTa "
+                            f"(score sémantique {round(sem * 100)}%, chevauchement {round(best_score * 100)}%)."
+                        )
+                        corr = best_snippet
+                    elif gv == "partial":
+                        verdict = "INCORRECT"
+                        why = (
+                            f"Formulation partielle ou imprécise par rapport au cours "
+                            f"(score sémantique {round(sem * 100)}%, audit Gemma 4 recommandé)."
+                        )
+                        corr = best_snippet
+                    else:
+                        verdict = "CORRECT"
+                        why = f"Correspondance sémantique ({round(sem * 100)}%) et lexicale ({round(best_score * 100)}%)."
+                        corr = ""
+                except Exception:
+                    graded_semantically = False
+
+            if not graded_semantically:
+                if best_score >= 0.45:
+                    verdict = "CORRECT"
+                    why = f"Correspondance lexicale ({round(best_score * 100)}%) avec le support."
+                    corr = ""
+                elif best_score >= 0.18:
+                    verdict = "INCORRECT"
+                    why = "Formulation imprécise ou divergence avec les termes du cours (audit Gemma 4 complet recommandé sur Kaggle GPU)."
+                    corr = best_snippet
+                else:
+                    verdict = "NON VÉRIFIABLE"
+                    why = "Peu de termes communs trouvés dans les pages sélectionnées."
+                    corr = ""
             claims.append({
                 "id": f"A{idx}",
                 "affirmation": cl_txt,
@@ -1541,6 +1729,10 @@ class OralExplanationVerifierService:
 
         errors = [c for c in claims if c["verdict"] == "INCORRECT"]
         c_cnt = Counter(c["verdict"] for c in claims)
+        alerts = ["Exécuté sans Gemma 4 E4B (mode repli local). Lancez sur Kaggle avec transformers>=5.24.0 pour la vérification audio+PDF native."]
+        for qw in (quality_warnings or []):
+            if qw not in alerts:
+                alerts.append(qw)
         return {
             "mode": "fallback_text_verifier",
             "model_id": "Local Text Verifier (Gemma 4 Fallback)",
@@ -1560,7 +1752,7 @@ class OralExplanationVerifierService:
                 "unknown": 0,
             },
             "complete": True,
-            "alerts": ["Exécuté sans Gemma 4 E4B (mode repli local). Lancez sur Kaggle avec transformers>=5.24.0 pour la vérification audio+PDF native."],
+            "alerts": alerts,
             "markdown_report": "\n".join(f"- **{c['id']} [{c['verdict']}]**: {c['affirmation']}" for c in claims),
             "raw_response": transcript,
         }
@@ -1703,6 +1895,7 @@ class OralExplanationVerifierService:
                 )
                 segments = aud_res["segments"]
                 duration_s = aud_res["duration_s"]
+                quality_warnings = aud_res.get("quality_warnings") or []
 
                 if pdf_b64:
                     raw_pdf = _decode_b64(pdf_b64)
@@ -1723,6 +1916,7 @@ class OralExplanationVerifierService:
                         segments=segments,
                         duration_s=duration_s,
                         language=language,
+                        quality_warnings=quality_warnings,
                     )
                 else:
                     self._update_job(
@@ -1739,6 +1933,7 @@ class OralExplanationVerifierService:
                         language=language,
                         course_title=course_title,
                         course_concepts=course_concepts,
+                        quality_warnings=quality_warnings,
                     )
 
             if save_artifacts:
@@ -1765,6 +1960,7 @@ class OralExplanationVerifierService:
                 error=str(exc),
             )
         finally:
+            self._prune_jobs_and_runs()
             if tmp_pdf and os.path.isfile(tmp_pdf):
                 try:
                     os.remove(tmp_pdf)

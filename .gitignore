@@ -28,6 +28,9 @@ CLAUDE.md
 /GLCache/
 /Fonts/
 /NewAssets/
+/void/
+/Pokemonvoid.github.io-main/
+/Pokemonvoid.github.io-main.zip
 
 # Large datasets (> GitHub 100 MB limit)
 Models/DKT/data/*.csv

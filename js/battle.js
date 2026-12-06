@@ -61,14 +61,15 @@ const FR_STAGE = {
   eHomeY: 14,   // 14 + 64 = 78 (centered on enemy oval platform!)
 };
 
-// Shared 64x64 offscreen composite buffer for GBA stat-wave & energy-tint masking
+// Shared 160x160 offscreen composite buffer for GBA stat-wave & energy-tint masking
+const FX_BUF_SIZE = 160;
 let _fxBuf = null;
 let _fxCtx = null;
 function getFxBuffer() {
   if (!_fxBuf && typeof document !== 'undefined') {
     _fxBuf = document.createElement('canvas');
-    _fxBuf.width = 64;
-    _fxBuf.height = 64;
+    _fxBuf.width = FX_BUF_SIZE;
+    _fxBuf.height = FX_BUF_SIZE;
     _fxCtx = _fxBuf.getContext('2d');
     if (_fxCtx) _fxCtx.imageSmoothingEnabled = false;
   }
@@ -1073,74 +1074,91 @@ class BattleSession {
   // ---------- Main Battle Flow ----------
   async run() {
     Game.mode = 'battle';
-    Sfx.encounter();
-    await UI.flashScreen(2);
-
-    // Prepare opposing horizontal platform slide-in + GBA scanline curtain wipe!
-    const trFront = this.trainer ? GameAssets.trainerFront(this.trainer.flag) : null;
-    const hasPlayerBack = !!(GameAssets.trainerBackThrow() || GameAssets.trainerBack());
-
-    this.scene.curtain = 1;
-    this.scene.ePadDx = -220;
-    this.scene.pPadDx = 220;
-
-    this.fx.e.vis = true;
-    this.fx.e.isTrainer = !!trFront;
-    this.fx.e.silhouette = this.wild ? 1 : 0;
-    this.fx.e.x = FR_STAGE.eHomeX - 220;
-    this.fx.e.y = FR_STAGE.eHomeY;
-    this.fx.e.scale = 1;
-
-    this.fx.p.vis = hasPlayerBack;
-    this.fx.p.isTrainer = hasPlayerBack;
-    this.fx.p.trFrame = 0;
-    this.fx.p.x = FR_STAGE.pHomeX + 220;
-    this.fx.p.y = FR_STAGE.pHomeY;
-    this.fx.p.scale = 1;
-
-    await Promise.all([
-      this.tween(this.scene, 'curtain', 0, 420),
-      this.tween(this.scene, 'ePadDx', 0, 560),
-      this.tween(this.scene, 'pPadDx', 0, 560),
-      this.tween(this.fx.e, 'x', FR_STAGE.eHomeX, 560),
-      this.tween(this.fx.p, 'x', FR_STAGE.pHomeX, 560),
-    ]);
-
-    if (this.wild) {
-      UI.setEnemyBalls(null);
-      await this.tween(this.fx.e, 'silhouette', 0, 200);
-      await this.playEntryHop('enemy');
-      UI.setBox('enemy', this.enemy, { slide: true });
-      await UI.say(`A wild ${creatureName(this.enemy)} appeared!`);
-      if (this.enemy.shiny) {
-        Sfx.statUp();
-        const E = this.combatantCenter('enemy');
-        this.spawnEffect('CAUGHT_STARS', E.cx, E.cy - 6);
-        await UI.say("Whoa... its colors are different. It's SHINY!");
+    const scrEl = typeof document !== 'undefined' ? document.getElementById('screen') : null;
+    if (scrEl) scrEl.classList.add('in-battle');
+    try {
+      Sfx.encounter();
+      if (this.wild) {
+        Sfx.playBgm('battle_wild');
+      } else {
+        const tname = (this.trainer && this.trainer.name) || '';
+        const bKey = (this.trainer && (this.trainer.isBoss || this.trainer.badge))
+          ? 'battle_gym'
+          : (/ronan|nya|seren|pecan|rival/i.test(tname) ? 'battle_rival' : 'battle_trainer');
+        Sfx.playBgm(bKey);
       }
-    } else {
-      UI.setEnemyBalls(this.enemyParty);
-      await UI.say(`${this.trainer.name} wants to battle!`);
-      await this.enemyTrainerSendOut(true);
+      await UI.flashScreen(2);
+
+      // Prepare opposing horizontal platform slide-in + Void scanline curtain wipe
+      const trFront = this.trainer ? GameAssets.trainerFront(this.trainer.flag) : null;
+      const hasPlayerBack = !!(GameAssets.trainerBackThrow() || GameAssets.trainerBack());
+
+      this.scene.curtain = 1;
+      this.scene.ePadDx = -220;
+      this.scene.pPadDx = 220;
+
+      this.fx.e.vis = true;
+      this.fx.e.isTrainer = !!trFront;
+      this.fx.e.silhouette = this.wild ? 1 : 0;
+      this.fx.e.x = FR_STAGE.eHomeX - 220;
+      this.fx.e.y = FR_STAGE.eHomeY;
+      this.fx.e.scale = 1;
+
+      this.fx.p.vis = hasPlayerBack;
+      this.fx.p.isTrainer = hasPlayerBack;
+      this.fx.p.trFrame = 0;
+      this.fx.p.x = FR_STAGE.pHomeX + 220;
+      this.fx.p.y = FR_STAGE.pHomeY;
+      this.fx.p.scale = 1;
+
+      await Promise.all([
+        this.tween(this.scene, 'curtain', 0, 420),
+        this.tween(this.scene, 'ePadDx', 0, 560),
+        this.tween(this.scene, 'pPadDx', 0, 560),
+        this.tween(this.fx.e, 'x', FR_STAGE.eHomeX, 560),
+        this.tween(this.fx.p, 'x', FR_STAGE.pHomeX, 560),
+      ]);
+
+      if (this.wild) {
+        UI.setEnemyBalls(null);
+        await this.tween(this.fx.e, 'silhouette', 0, 200);
+        await this.playEntryHop('enemy');
+        UI.setBox('enemy', this.enemy, { slide: true });
+        await UI.say(`A wild ${creatureName(this.enemy)} appeared!`);
+        if (this.enemy.shiny) {
+          Sfx.statUp();
+          const E = this.combatantCenter('enemy');
+          this.spawnEffect('CAUGHT_STARS', E.cx, E.cy - 6);
+          await UI.say("Whoa... its colors are different. It's SHINY!");
+        }
+      } else {
+        UI.setEnemyBalls(this.enemyParty);
+        await UI.say(`${this.trainer.name} wants to battle!`);
+        await this.enemyTrainerSendOut(true);
+      }
+
+      // Player 5-frame Void custom throw & Pokemon materialization
+      await this.playerThrowAndSendOut(true);
+      UI.setBattleAiPill(true, this.focusConceptId());
+      this.participants.add(this.active.uid);
+
+      while (!this.over) {
+        await this.turn();
+      }
+
+      // post-battle evolutions (from battle EXP)
+      await this.handleEvolutions();
+      return this.result;
+    } finally {
+      if (scrEl) scrEl.classList.remove('in-battle');
+      UI.hideBoxes();
+      UI.hideDialog();
+      Game.mode = 'overworld';
+      Input.clearPressed();
+      if (typeof Game !== 'undefined' && Game.player && Game.player.map) {
+        Sfx.playMapBgm(Game.player.map);
+      }
     }
-
-    // Player 5-frame Red throw & Pokemon materialization
-    await this.playerThrowAndSendOut(true);
-    UI.setBattleAiPill(true, this.focusConceptId());
-    this.participants.add(this.active.uid);
-
-    while (!this.over) {
-      await this.turn();
-    }
-
-    // post-battle evolutions (from battle EXP)
-    await this.handleEvolutions();
-
-    UI.hideBoxes();
-    UI.hideDialog();
-    Game.mode = 'overworld';
-    Input.clearPressed();
-    return this.result;
   }
 
   async turn() {
@@ -1212,11 +1230,15 @@ class BattleSession {
   // ---------- player action selection ----------
   async playerAction() {
     while (true) {
-      UI.setPrompt(`What will ${creatureName(this.active)} do?`);
-      const a = await UI.choose(['FIGHT', 'BAG', 'SWITCH', 'RUN'], {
-        cols: 2, canCancel: false,
-        style: { right: '10px', bottom: '10px', width: '290px', height: '108px', padding: '20px 18px' },
-      });
+      const a = UI.battleActionMenu
+        ? await UI.battleActionMenu(this.active)
+        : await (() => {
+            UI.setPrompt(`What will ${creatureName(this.active)} do?`);
+            return UI.choose(['FIGHT', 'BAG', 'PARTY', 'RUN'], {
+              cols: 2, canCancel: false,
+              style: { right: '10px', bottom: '10px', width: '290px', height: '108px', padding: '20px 18px' },
+            });
+          })();
 
       if (a === 0) { // FIGHT
         if (this.active.moves.every(m => m.pp <= 0)) {
@@ -1709,8 +1731,11 @@ class BattleSession {
       await this.faintAnim('enemy');
       if (!this.wild) UI.setEnemyBalls(this.enemyParty);
       await UI.say(`${this.battlerName('enemy', this.enemy)} fainted!`);
-      await this.awardExp();
       const next = this.enemyParty.findIndex(c => c.hp > 0);
+      if (this.wild || next === -1) {
+        Sfx.playBgm('victory', { loop: true, vol: 0.44 });
+      }
+      await this.awardExp();
       if (!this.wild && next !== -1) {
         this.enemyIdx = next;
         this.eStages = freshStages();
@@ -2027,10 +2052,11 @@ class BattleSession {
   }
 
   // ---------- Sprite-sheet & Combatant Rendering ----------
-  drawCombatant(ctx, f, img, srcRect) {
+  drawCombatant(ctx, f, img, srcRect, opts) {
     const sc = (f.scale === undefined ? 1 : f.scale);
-    const dw = Math.round(64 * sc * (f.squashX || 1) * 2) / 2;
-    const dh = Math.round(64 * sc * (f.squashY || 1) * 2) / 2;
+    const size = (opts && opts.size) || (img.width >= 120 ? 76 : 56);
+    const dw = Math.round(size * sc * (f.squashX || 1) * 2) / 2;
+    const dh = Math.round(size * sc * (f.squashY || 1) * 2) / 2;
     const baseX = Math.round((f.x + f.dx + (64 - dw) / 2) * 2) / 2;
     const baseY = Math.round((f.y + f.dy + (64 - dh)) * 2) / 2;
 
@@ -2070,10 +2096,10 @@ class BattleSession {
     let dsx = sx, dsy = sy, dsw = sw, dsh = sh;
 
     if (fxCtx) {
-      fxCtx.clearRect(0, 0, 64, 64);
+      fxCtx.clearRect(0, 0, FX_BUF_SIZE, FX_BUF_SIZE);
       fxCtx.globalCompositeOperation = 'source-over';
       fxCtx.globalAlpha = 1;
-      fxCtx.drawImage(img, sx, sy, sw, sh, 0, 0, 64, 64);
+      fxCtx.drawImage(img, sx, sy, sw, sh, 0, 0, FX_BUF_SIZE, FX_BUF_SIZE);
 
       // 1. Authentic GBA FireRed scrolling stat-stage chevron wave masked inside sprite!
       if (activeWave) {
@@ -2088,7 +2114,7 @@ class BattleSession {
           const fade = p < 0.2 ? p / 0.2 : p > 0.8 ? (1 - p) / 0.2 : 1;
           fxCtx.globalCompositeOperation = 'source-atop';
           fxCtx.globalAlpha = 0.68 * Math.max(0, fade);
-          fxCtx.drawImage(waveImg, col * 64, wy, 64, 64, 0, 0, 64, 64);
+          fxCtx.drawImage(waveImg, col * 64, wy, 64, 64, 0, 0, FX_BUF_SIZE, FX_BUF_SIZE);
         }
       }
 
@@ -2097,21 +2123,21 @@ class BattleSession {
         fxCtx.globalCompositeOperation = 'source-atop';
         fxCtx.globalAlpha = Math.min(1, f.tintAlpha);
         fxCtx.fillStyle = f.tintColor;
-        fxCtx.fillRect(0, 0, 64, 64);
+        fxCtx.fillRect(0, 0, FX_BUF_SIZE, FX_BUF_SIZE);
       }
 
       // 3. Wild encounter intro dark GBA silhouette
       if (f.silhouette > 0.01) {
         fxCtx.globalCompositeOperation = 'source-atop';
         fxCtx.globalAlpha = Math.min(1, f.silhouette);
-        fxCtx.fillStyle = '#18202c';
-        fxCtx.fillRect(0, 0, 64, 64);
+        fxCtx.fillStyle = '#12182b';
+        fxCtx.fillRect(0, 0, FX_BUF_SIZE, FX_BUF_SIZE);
       }
 
       fxCtx.globalCompositeOperation = 'source-over';
       fxCtx.globalAlpha = 1;
       drawSrc = _fxBuf;
-      dsx = 0; dsy = 0; dsw = 64; dsh = 64;
+      dsx = 0; dsy = 0; dsw = FX_BUF_SIZE; dsh = FX_BUF_SIZE;
     }
 
     // GBA H-blank horizontal sine-wave distortion (Confusion / Psybeam)
@@ -2258,6 +2284,8 @@ class BattleSession {
     const pPad = GameAssets.battlePlayerPad(this.mapId);
     const fullBg = GameAssets.battleBackground(this.mapId);
 
+    const nowMs = performance.now();
+
     // 1. Arena Sky / Scanline Backdrop across entire viewport width
     if (sky) {
       ctx.drawImage(sky, 0, 0, 8, 1, -4, -4, W + 8, AY + 4);
@@ -2267,14 +2295,25 @@ class BattleSession {
       ctx.drawImage(fullBg, 0, 0, 8, AH, -4, AY, W + 8, AH);
       ctx.drawImage(fullBg, sceneX, AY, 240, AH);
     } else {
-      ctx.fillStyle = '#d8f4d8';
+      ctx.fillStyle = '#0e172c';
       ctx.fillRect(-4, -4, W + 8, AY + AH + 4);
     }
+
+    // Subtle Pokémon Void cosmic glints in the upper sky
+    ctx.save();
+    for (let i = 0; i < 8; i++) {
+      const a = 0.22 + 0.18 * Math.sin(nowMs * 0.002 + i * 1.3);
+      ctx.fillStyle = i % 2 === 0 ? `rgba(184,234,255,${a.toFixed(2)})` : `rgba(122,187,211,${a.toFixed(2)})`;
+      const sx = ((i * 53 + Math.sin(nowMs * 0.0004 + i) * 6 + W) % W);
+      const sy = 5 + ((i * 11) % 34);
+      ctx.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+    }
+    ctx.restore();
 
     // Atmospheric move sky flash / dim (Flamethrower, Psychic, Slash, Scary Face...)
     if (this.scene.bgTint) {
       const bt = this.scene.bgTint;
-      const p = (performance.now() - bt.t0) / bt.dur;
+      const p = (nowMs - bt.t0) / bt.dur;
       if (p >= 1) {
         this.scene.bgTint = null;
       } else {
@@ -2287,7 +2326,7 @@ class BattleSession {
       }
     }
 
-    // 2. Centered 240x112 GBA FireRed Battle Stage
+    // 2. Centered 240x112 Battle Stage
     ctx.save();
     ctx.beginPath();
     ctx.rect(-4, 0, W + 8, AY + AH);
@@ -2301,7 +2340,7 @@ class BattleSession {
       ctx.drawImage(ePad, 104 + exOff, 32);
       ctx.drawImage(pPad, 0 + pxOff, 84);
     } else if (!fullBg) {
-      ctx.fillStyle = '#98e080';
+      ctx.fillStyle = '#365884';
       ctx.beginPath(); ctx.ellipse(172 + exOff, 68, 56, 18, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(64 + pxOff, 108, 58, 14, 0, 0, Math.PI * 2); ctx.fill();
     }
@@ -2312,39 +2351,47 @@ class BattleSession {
 
     // Ground contact shadow under enemy Pokemon
     if (e.vis && !e.isTrainer) {
-      ctx.fillStyle = 'rgba(20, 44, 20, 0.22)';
+      ctx.fillStyle = 'rgba(12, 22, 42, 0.18)';
       ctx.beginPath();
-      ctx.ellipse(e.x + e.dx + 32, 74, 22 * (e.scale || 1), 5.5 * (e.scale || 1), 0, 0, Math.PI * 2);
+      ctx.ellipse(e.x + e.dx + 32, 68, 22 * (e.scale || 1), 4.8 * (e.scale || 1), 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Draw Enemy (Trainer or Pokemon)
+    // Draw Enemy (Void Trainer or 2-frame animated Void Pokemon)
     if (e.vis && (e.flash <= 0 || Math.floor(e.flash / 3) % 2 === 0)) {
       if (e.isTrainer) {
         const trImg = GameAssets.trainerFront(this.trainer && this.trainer.flag);
         if (trImg) this.drawCombatant(ctx, e, trImg, null);
       } else {
-        const img = GameAssets.frontFor(this.enemy.species, this.enemy.shiny)
+        const enAlive = this.enemy && this.enemy.hp > 0 && this.enemy.status !== 'SLP' && this.enemy.status !== 'FRZ';
+        const useF2 = enAlive && (Math.floor(nowMs / 430) % 2 === 1);
+        const img = (useF2 && GameAssets.frontF2For(this.enemy.species, this.enemy.shiny))
+          || GameAssets.frontFor(this.enemy.species, this.enemy.shiny)
           || Sprites.creature(this.enemy.species);
         this.drawCombatant(ctx, e, img, null);
       }
     }
 
-    // Draw Player (5-frame Red Back-Throw or Pokemon Back-Sprite)
+    // Draw Player (5-frame Void Custom Back-Throw or Void Pokemon Back-Sprite)
     if (p.vis && (p.flash <= 0 || Math.floor(p.flash / 3) % 2 === 0)) {
       if (p.isTrainer) {
         const throwStrip = GameAssets.trainerBackThrow();
         const trBack = GameAssets.trainerBack();
         if (throwStrip) {
           const fi = Math.min(4, Math.max(0, p.trFrame || 0));
-          this.drawCombatant(ctx, p, throwStrip, { x: fi * 64, y: 0, w: 64, h: 64 });
+          const fw = Math.round(throwStrip.width / 5);
+          const fh = throwStrip.height;
+          this.drawCombatant(ctx, p, throwStrip, { x: fi * fw, y: 0, w: fw, h: fh });
         } else if (trBack) {
           this.drawCombatant(ctx, p, trBack, null);
         }
       } else {
         const img = GameAssets.backFor(this.active.species, this.active.shiny)
           || Sprites.creature(this.active.species);
-        this.drawCombatant(ctx, p, img, null);
+        const pAlive = this.active && this.active.hp > 0 && this.active.status !== 'SLP' && this.active.status !== 'FRZ';
+        const bobDy = pAlive ? (Math.round(Math.sin(nowMs * 0.0045) * 0.65 * 2) / 2) : 0;
+        const pDraw = bobDy ? { ...p, dy: p.dy + bobDy } : p;
+        this.drawCombatant(ctx, pDraw, img, null);
       }
     }
 
@@ -2355,29 +2402,41 @@ class BattleSession {
 
     ctx.restore(); // end 240x112 arena clip
 
-    // 3. Authentic GBA FireRed Bottom Battle Message Bar Frame (y = 118..160)
+    // 3. Pokémon Void Celestial Bottom Battle Bar Frame (y = 118..160)
     const barY = AY + AH;
     const barH = 160 - barY;
-    ctx.fillStyle = '#283038';
+    ctx.fillStyle = '#090c1c';
     ctx.fillRect(-4, barY, W + 8, barH + 4);
-    ctx.fillStyle = '#c8a848';
-    ctx.fillRect(2, barY + 2, W - 4, barH - 4);
-    ctx.fillStyle = '#e8d078';
-    ctx.fillRect(3, barY + 3, W - 6, 1);
-    ctx.fillStyle = '#204858';
-    ctx.fillRect(5, barY + 4, W - 10, barH - 8);
+    const voidBar = GameAssets.battleVoidBar();
+    if (voidBar) {
+      ctx.drawImage(voidBar, 2, barY + 1, W - 4, barH - 2);
+    } else {
+      const bGrad = ctx.createLinearGradient(0, barY, 0, 160);
+      bGrad.addColorStop(0, '#13152c');
+      bGrad.addColorStop(1, '#0c1022');
+      ctx.fillStyle = '#4880a5';
+      ctx.fillRect(2, barY + 1, W - 4, barH - 2);
+      ctx.fillStyle = '#7abbd3';
+      ctx.fillRect(3, barY + 2, W - 6, barH - 4);
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(4, barY + 3, W - 8, barH - 6);
+    }
 
-    // 4. GBA Horizontal Split Scanline Curtain Wipe during battle intro!
+    // 4. Void Split Scanline Curtain Wipe during battle intro (midnight indigo + cyan edge)
     if (this.scene.curtain > 0.005) {
       const c = this.scene.curtain;
-      ctx.fillStyle = '#08080c';
       const bandH = 4;
       const span = (W + 16) * c;
       for (let y = 0, row = 0; y < 160; y += bandH, row++) {
+        ctx.fillStyle = '#070b1a';
         if (row % 2 === 0) {
           ctx.fillRect(-8, y, span, bandH);
+          ctx.fillStyle = '#48dcff';
+          ctx.fillRect(span - 10, y, 2, bandH);
         } else {
           ctx.fillRect(W + 8 - span, y, span, bandH);
+          ctx.fillStyle = '#48dcff';
+          ctx.fillRect(W + 8 - span, y, 2, bandH);
         }
       }
     }

@@ -69,37 +69,128 @@ const BUILDING_BODY = {
 // Whole-building images drawn over grassed footprints (tile rects).
 // The body is anchored bottom-center on the footprint; every tile the body
 // covers by >=8px becomes solid (except the 'D' door tile).
-const MAP_DECALS = {
-  hometown: [
-    { img: 'house_player', x0: 5, y0: 4, x1: 9, y1: 7 },    // player's house
-    { img: 'house_rival',  x0: 14, y0: 4, x1: 18, y1: 7 },  // Rex's house
-    { img: 'lab',          x0: 13, y0: 9, x1: 19, y1: 13 }, // Ada's lab
-  ],
-  stonegate: [
-    { img: 'house', x0: 5, y0: 5, x1: 11, y1: 7 },     // gym
-    { img: 'center', x0: 2, y0: 11, x1: 6, y1: 13 },   // healing center
-    { img: 'mart', x0: 13, y0: 11, x1: 17, y1: 13 },   // mart
-  ],
-};
+// The outdoor towns now use full Pokémon Void map paintings (tilePx: 32), whose
+// buildings are already baked into the background, so no decals are needed.
+const MAP_DECALS = {};
 
 // RMXP-style charsets: 4 frames per row, rows = down / left / right / up.
 const CHAR_ROW = { down: 0, left: 1, right: 2, up: 3 };
 const CHAR_FILES = ['player', 'parent', 'prof', 'rival', 'leader', 'hiker',
-  'clerk', 'nurse', 'scout', 'picnic', 'villager', 'villager2', 'rival_mom'];
+  'clerk', 'nurse', 'scout', 'picnic', 'villager', 'villager2', 'rival_mom',
+  'rival_nya', 'rival_ronan', 'rival_seren',
+  'rival_ronan_run', 'rival_nya_run', 'rival_seren_run',
+  'void_prof', 'void_pecan', 'void_aide', 'void_mom', 'void_lillia',
+  'void_glasses', 'void_scholar', 'void_clara', 'void_farmer', 'void_lass',
+  'void_elder', 'void_host', 'void_yui', 'void_cowboy', 'void_boy'];
+// Pokémon Void walk & run sheets: 256x256 (4x4 frames of 64px).
+const VOID_CHAR_FILES = new Set([
+  'rival_nya', 'rival_ronan', 'rival_seren',
+  'rival_ronan_run', 'rival_nya_run', 'rival_seren_run',
+  'void_prof', 'void_pecan', 'void_aide', 'void_mom', 'void_lillia',
+  'void_glasses', 'void_scholar', 'void_clara', 'void_farmer', 'void_lass',
+  'void_elder', 'void_host', 'void_yui', 'void_cowboy', 'void_boy',
+]);
+
+// Printable/persistent player appearance (Pokémon Void 3 protagonists x 4 skins x 4 hairs,
+// + 42 Void hair colour ramps, optional 2-tone accent and 3 battle poses).
+const PlayerAvatar = (() => {
+  const STORAGE_KEY = 'pokelearn_avatar_v1';
+  const BODIES = [
+    { id: 'nya', label: 'NYA' },
+    { id: 'ronan', label: 'RONAN' },
+    { id: 'seren', label: 'SEREN' },
+  ];
+  const BODY_IDS = new Set(BODIES.map(b => b.id));
+  const PALETTE_SIZE = (typeof VOID_PLAYER_ASSETS !== 'undefined' && VOID_PLAYER_ASSETS.PALETTE)
+    ? VOID_PLAYER_ASSETS.PALETTE.length : 42;
+  let _cached = null;
+
+  function clampInt(v, lo, hi, dflt) {
+    const n = parseInt(v, 10);
+    return (n >= lo && n <= hi) ? n : dflt;
+  }
+
+  function normalize(raw) {
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const body = BODY_IDS.has(src.body) ? src.body : 'nya';
+    const skin = clampInt(src.skin, 1, 4, 1);
+    const hair = clampInt(src.hair, 1, 4, 1);
+    const pose = clampInt(src.pose, 1, 3, 1);
+    const main = clampInt(src.main, 0, PALETTE_SIZE, 0);       // 0 = original art colours
+    const secondary = clampInt(src.secondary, 0, PALETTE_SIZE, 0);
+    const twoTone = !!src.twoTone;
+    const cleanName = String(src.name == null ? '' : src.name)
+      .replace(/[\r\n\t<>]/g, '')
+      .trim()
+      .slice(0, 12);
+    return { body, skin, hair, pose, main, secondary, twoTone, name: cleanName || 'TRAINER' };
+  }
+
+  function load() {
+    if (_cached) return { ..._cached };
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          _cached = normalize(JSON.parse(raw));
+          return { ..._cached };
+        }
+      }
+    } catch (e) { /* ignore storage restrictions */ }
+    _cached = normalize(null);
+    return { ..._cached };
+  }
+
+  function get() {
+    if (typeof Game !== 'undefined' && Game && Game.player && Game.player.avatar) {
+      return normalize(Game.player.avatar);
+    }
+    return load();
+  }
+
+  function set(av) {
+    const norm = normalize(av);
+    _cached = norm;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(norm));
+      }
+    } catch (e) { /* ignore storage restrictions */ }
+    if (typeof Game !== 'undefined' && Game && Game.player) {
+      Game.player.avatar = { ...norm };
+    }
+    if (typeof GameAssets !== 'undefined' && GameAssets.clearCustomCache) {
+      GameAssets.clearCustomCache();
+    }
+    return { ...norm };
+  }
+
+  function layerUrl(body, view, part, idx) {
+    return `assets/custom/${body}/${view}/${part}/${idx}.png`;
+  }
+
+  return { BODIES, normalize, load, get, set, layerUrl };
+})();
 
 const GameAssets = {
   // Lazily populated caches — an Image is created the first time something
   // actually needs it (current map's sheets, on-screen NPC kinds, the
   // species in the active battle...), never all at once at boot.
-  front: {}, back: {}, items: {},
+  front: {}, frontF2: {}, back: {}, items: {},
   sheets: {}, chars: {}, buildings: {}, fx: {}, battleBg: null,
+  customLayers: {}, customComposites: {}, customPortraitUrls: {},
 
   TRAINER_SPRITE_FILE: {
-    tr_rex:   'rival_early',
-    tr_cal:   'scout',
-    tr_mira:  'picnic',
-    tr_rocco: 'hiker',
-    tr_mason: 'leader_mason',
+    tr_rex:    'rival_ronan',
+    tr_nya:    'rival_nya',
+    tr_seren:  'rival_seren',
+    tr_cal:    'schoolboy',
+    tr_mira:   'lass',
+    tr_rocco:  'herder',
+    tr_forest: 'farmer',
+    tr_mason:  'leader_clara',
+    prof_ada:  'professor',
+    pecan:     'pecan',
   },
 
   STAT_WAVE_INDEX: {
@@ -167,12 +258,40 @@ const GameAssets = {
     const i = this._lazy(this.front, key, `assets/sprites/${dir}/${n}.png`);
     return this._ready(i) ? i : null;
   },
+  frontF2For(species, shiny) {
+    const n = DEX_NUM[species];
+    if (!n) return null;
+    const key = shiny ? species + '_s' : species;
+    const dir = shiny ? 'front-shiny-f2' : 'front-f2';
+    const i = this._lazy(this.frontF2, key, `assets/sprites/${dir}/${n}.png`);
+    return this._ready(i) ? i : null;
+  },
   backFor(species, shiny) {
     const n = DEX_NUM[species];
     if (!n) return null;
     const key = shiny ? species + '_s' : species;
     const dir = shiny ? 'back-shiny' : 'back';
     const i = this._lazy(this.back, key, `assets/sprites/${dir}/${n}.png`);
+    return this._ready(i) ? i : null;
+  },
+  iconUrl(species) {
+    const n = DEX_NUM[species];
+    return n ? `assets/sprites/icons/${n}.png` : null;
+  },
+  titleHero() {
+    const i = this._lazy(this.front, '_title_hero', 'assets/ui/title/mega_charizard_x_blend.png?v=8');
+    return this._ready(i) ? i : null;
+  },
+  battleVoidBar() {
+    const i = this._lazy(this.sheets, 'void_battle_bar', 'assets/ui/battle/void_battle_bar.png');
+    return this._ready(i) ? i : null;
+  },
+  voidCelestialBg() {
+    const i = this._lazy(this.sheets, 'void_celestial_bg', 'assets/ui/title/void_celestial_bg.png');
+    return this._ready(i) ? i : null;
+  },
+  professorFront() {
+    const i = this._lazy(this.sheets, 'tr_professor', 'assets/trainers/professor.png');
     return this._ready(i) ? i : null;
   },
   itemIconUrl(itemId) {
@@ -191,9 +310,13 @@ const GameAssets = {
   battleArenaKey(mapId) {
     const m = mapId || ((typeof Game !== 'undefined' && Game.player) ? Game.player.map : null);
     if (m === 'gym') return 'gym';
-    if (m === 'lab' || m === 'bedroom' || m === 'house' || m === 'rexhouse' || m === 'radio_studio' || m === 'healstone' || m === 'shop1') {
-      return 'lab';
-    }
+    const indoorMaps = [
+      'lab', 'bedroom', 'house', 'rexhouse', 'seren_house', 'radio_studio',
+      'saudade_h1', 'saudade_h2', 'saudade_h3', 'old_gym',
+      'healstone', 'shop1', 'study_library',
+      'limerico_barn', 'limerico_h1', 'limerico_h2', 'limerico_h3', 'limerico_h4',
+    ];
+    if (indoorMaps.includes(m)) return 'lab';
     return 'grass';
   },
   battleBackground(mapId) {
@@ -221,10 +344,25 @@ const GameAssets = {
     return this._ready(i) ? i : null;
   },
   mapBackground(mapId) {
-    const supported = ['hometown', 'bedroom', 'house', 'rexhouse', 'lab'];
+    // Void outdoor maps declare their own painted background (32px tiles).
+    const m = (typeof MAPS !== 'undefined') ? MAPS[mapId] : null;
+    if (m && m.bg) {
+      const vi = this._lazy(this.sheets, 'map_' + mapId, `${m.bg}?v=18`);
+      return this._ready(vi) ? vi : null;
+    }
+    const supported = ['bedroom', 'house', 'rexhouse', 'lab'];
     if (!supported.includes(mapId)) return null;
-    const i = this._lazy(this.sheets, 'map_' + mapId, `assets/maps/${mapId}.png`);
+    const i = this._lazy(this.sheets, 'map_' + mapId, `assets/maps/${mapId}.png?v=18`);
     return this._ready(i) ? i : null;
+  },
+  mapOverhead(mapId) {
+    if (mapId !== 'hometown') return null;
+    const ov = this._lazy(this.sheets, 'map_ov_' + mapId, 'assets/maps/void/saudade_overhead.png?v=18');
+    return this._ready(ov) ? ov : null;
+  },
+  // Any of the 21 Pokémon Void area paintings (used by the Region Atlas).
+  voidMapUrl(slug) {
+    return `assets/maps/void/${slug}.png`;
   },
   trainerFront(id) {
     const file = this.TRAINER_SPRITE_FILE[id] || null;
@@ -232,11 +370,67 @@ const GameAssets = {
     const i = this._lazy(this.sheets, 'tr_' + file, `assets/trainers/${file}.png`);
     return this._ready(i) ? i : null;
   },
+  clearCustomCache() {
+    this.customComposites = {};
+    this.customPortraitUrls = {};
+  },
+  _customLayer(body, view, part, idx, onLoad) {
+    const url = PlayerAvatar.layerUrl(body, view, part, idx);
+    const img = this._lazy(this.customLayers, url, url);
+    if (onLoad && !this._ready(img) && typeof img.addEventListener === 'function') {
+      img.addEventListener('load', onLoad, { once: true });
+    }
+    return img;
+  },
+  customComposite(view, avatarOverride, onLoad) {
+    if (typeof PlayerAvatar === 'undefined' || typeof document === 'undefined') return null;
+    const av = avatarOverride ? PlayerAvatar.normalize(avatarOverride) : PlayerAvatar.get();
+    // Preferred path: full Pokémon Void player-assets compositor (42 hair ramps,
+    // 2-tone, poses, Run/Fishing/Plate/UI folders). Falls back to the legacy
+    // assets/custom layers, and finally to the code-drawn art in the caller.
+    if (typeof VoidPlayerRenderer !== 'undefined' && typeof VOID_PLAYER_ASSETS !== 'undefined') {
+      const vcv = VoidPlayerRenderer.getCached(av, view, onLoad);
+      if (vcv) return vcv;
+    }
+    if (!['front', 'overworld', 'back', 'portrait'].includes(view)) return null;
+    const k = `${view}_${av.body}_${av.skin}_${av.hair}`;
+    if (this.customComposites[k]) return this.customComposites[k];
+    const skinImg = this._customLayer(av.body, view, 'skin', av.skin, onLoad);
+    const hairImg = this._customLayer(av.body, view, 'hair', av.hair, onLoad);
+    if (!this._ready(skinImg) || !this._ready(hairImg)) return null;
+    const cv = document.createElement('canvas');
+    cv.width = skinImg.width;
+    cv.height = skinImg.height;
+    const cx = cv.getContext('2d');
+    cx.imageSmoothingEnabled = false;
+    cx.drawImage(skinImg, 0, 0);
+    cx.drawImage(hairImg, 0, 0);
+    this.customComposites[k] = cv;
+    return cv;
+  },
+  playerPortraitUrl(avatarOverride) {
+    if (typeof PlayerAvatar === 'undefined') return 'assets/portraits/player.png';
+    const av = avatarOverride ? PlayerAvatar.normalize(avatarOverride) : PlayerAvatar.get();
+    const k = `${av.body}_${av.skin}_${av.hair}_${av.main}_${av.secondary}_${av.twoTone ? 1 : 0}`;
+    if (this.customPortraitUrls[k]) return this.customPortraitUrls[k];
+    const cv = this.customComposite('portrait', av);
+    if (cv && typeof cv.toDataURL === 'function') {
+      let url = null;
+      try { url = cv.toDataURL(); } catch (e) { url = null; } // tainted on file://
+      if (url) {
+        this.customPortraitUrls[k] = url;
+        return url;
+      }
+    }
+    return 'assets/portraits/player.png';
+  },
   trainerBack() {
     const i = this._lazy(this.sheets, 'tr_player_back', 'assets/trainers/player_back.png');
     return this._ready(i) ? i : null;
   },
   trainerBackThrow() {
+    const custom = this.customComposite('back');
+    if (custom) return custom;
     const i = this._lazy(this.sheets, 'tr_player_back_throw', 'assets/trainers/player_back_throw.png');
     return this._ready(i) ? i : null;
   },
@@ -321,11 +515,33 @@ const GameAssets = {
   // and the same body-to-tile proportions as the source game).
   // frame: 0..3 walk cycle (0 = idle). Returns false for drawn fallback.
   drawActor(ctx, kind, facing, frame, px, py) {
+    if (kind === 'baked') return true;
+    if (kind === 'player' || kind === 'player_run') {
+      const custom = (kind === 'player_run' && this.customComposite('run')) || this.customComposite('overworld');
+      if (custom) {
+        const fw = custom.width / 4, fh = custom.height / 4;
+        const row = CHAR_ROW[facing] !== undefined ? CHAR_ROW[facing] : 0;
+        const dw = 26, dh = 26;
+        const dx = Math.round((px + 8 - dw / 2) * 2) / 2;
+        const dy = Math.round((py + 16.5 - dh * (60 / 64)) * 2) / 2;
+        ctx.drawImage(custom, frame * fw, row * fh, fw, fh, dx, dy, dw, dh);
+        return true;
+      }
+    }
+    if (kind === 'player_run') kind = 'player';
     if (!CHAR_FILES.includes(kind)) return false;
-    const img = this._lazy(this.chars, kind, `assets/characters/${kind}.png`);
+    const img = this._lazy(this.chars, kind, `assets/characters/${kind}.png?v=18`);
     if (!this._ready(img)) return false;
     const fw = img.width / 4, fh = img.height / 4;
     const row = CHAR_ROW[facing] !== undefined ? CHAR_ROW[facing] : 0;
+    if (VOID_CHAR_FILES.has(kind)) {
+      // 64px Void frames: same scale + feet anchor as the custom player sheet
+      const vw = 26, vh = 26;
+      const vx = Math.round((px + 8 - vw / 2) * 2) / 2;
+      const vy = Math.round((py + 16.5 - vh * (60 / 64)) * 2) / 2;
+      ctx.drawImage(img, frame * fw, row * fh, fw, fh, vx, vy, vw, vh);
+      return true;
+    }
     const dw = fw / 2, dh = fh / 2;
     // half-logical-pixel rounding = whole device pixels on the 2x canvas
     const dx = Math.round((px + 8 - dw / 2) * 2) / 2;
@@ -339,14 +555,18 @@ const GameAssets = {
   // everything is cached by the time it's needed. Accessors stay lazy-safe.
   preloadAll() {
     for (const species of Object.keys(DEX_NUM)) {
-      this.frontFor(species); this.backFor(species);
-      this.frontFor(species, true); this.backFor(species, true);
+      this.frontFor(species); this.frontF2For(species); this.backFor(species);
+      this.frontFor(species, true); this.frontF2For(species, true); this.backFor(species, true);
     }
     for (const id of Object.keys(ITEM_ICON_FILE)) this.itemIconImg(id);
     for (const s of ['outdoor', 'indoor', 'flowers']) this._sheet(s);
     for (const b of ['house', 'house_player', 'house_rival', 'lab', 'center', 'mart']) this._building(b);
-    for (const kind of CHAR_FILES) this._lazy(this.chars, kind, `assets/characters/${kind}.png`);
-    for (const m of ['hometown', 'bedroom', 'house', 'rexhouse', 'lab']) this.mapBackground(m);
+    for (const kind of CHAR_FILES) this._lazy(this.chars, kind, `assets/characters/${kind}.png?v=18`);
+    for (const m of ['bedroom', 'house', 'rexhouse', 'lab']) this.mapBackground(m);
+    if (typeof MAPS !== 'undefined') {
+      for (const id of Object.keys(MAPS)) if (MAPS[id].bg) this.mapBackground(id);
+    }
+    this.mapOverhead('hometown');
     for (const a of ['grass', 'lab', 'gym']) {
       this.battleBackground(a);
       this.battleSky(a);
@@ -354,8 +574,15 @@ const GameAssets = {
       this.battlePlayerPad(a);
     }
     for (const tid of Object.keys(this.TRAINER_SPRITE_FILE)) this.trainerFront(tid);
+    this.professorFront();
+    this.battleVoidBar();
+    this.voidCelestialBg();
     this.trainerBack();
     this.trainerBackThrow();
     for (const fn of this.BATTLE_FX_FILES) this.battleFx(fn);
+    this.titleHero();
+    for (const v of ['front', 'overworld', 'run', 'back', 'portrait']) {
+      this.customComposite(v);
+    }
   },
 };

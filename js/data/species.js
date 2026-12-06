@@ -1,13 +1,14 @@
-// ===== Species data: National Dex #001-#020, Gen 3 stats =====
+// ===== Species data: Pokémon Void Dex roster mapped to slots #1-#20 =====
+// Internal keys ('bulbasaur'..'raticate') stay stable so maps, encounters,
+// code-drawn fallbacks, and saves stay 100% compatible.
 // base: [hp, atk, def, spa, spd, spe]
-// catchRate: 0-255. expYield: Gen 3 base experience.
-// learnset: FireRed level-up moves (trimmed to the implemented move pool).
+// catchRate: 0-255. expYield: base experience.
 // All blurb text is original flavor writing.
 const SPECIES = {
-  // --- Bulbasaur line ---
+  // --- Tamatoo line (Void #001-#003) ---
   bulbasaur: {
-    name: 'BULBASAUR', types: ['GRASS', 'POISON'], base: [45, 49, 49, 65, 65, 45],
-    catchRate: 45, expYield: 64,
+    name: 'TAMATOO', types: ['GRASS'], base: [54, 58, 58, 40, 50, 50],
+    catchRate: 140, expYield: 64,
     evolve: { at: 16, to: 'ivysaur' },
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 4, move: 'growl' },
@@ -16,34 +17,34 @@ const SPECIES = {
       { lv: 20, move: 'razorleaf' }, { lv: 25, move: 'sweetscent' },
       { lv: 32, move: 'growth' },
     ],
-    blurb: 'The seed on its back drinks sunlight and grows along with it.',
+    blurb: 'A stout earth-tending sprout whose leafy crown draws strength from rich soil.',
   },
   ivysaur: {
-    name: 'IVYSAUR', types: ['GRASS', 'POISON'], base: [60, 62, 63, 80, 80, 60],
-    catchRate: 45, expYield: 141,
+    name: 'TERRADUA', types: ['GRASS', 'ROCK'], base: [64, 83, 83, 55, 65, 65],
+    catchRate: 45, expYield: 142,
     evolve: { at: 32, to: 'venusaur' },
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'growl' }, { lv: 1, move: 'leechseed' },
       { lv: 10, move: 'vinewhip' }, { lv: 15, move: 'poisonpowder' }, { lv: 15, move: 'sleeppowder' },
       { lv: 22, move: 'razorleaf' }, { lv: 29, move: 'sweetscent' }, { lv: 38, move: 'growth' },
     ],
-    blurb: 'Its heavy bud bends its legs, but the bloom to come is worth the weight.',
+    blurb: 'Dense stone plates reinforce its hide while twin roots anchor its charging stance.',
   },
   venusaur: {
-    name: 'VENUSAUR', types: ['GRASS', 'POISON'], base: [80, 82, 83, 100, 100, 80],
-    catchRate: 45, expYield: 208,
+    name: 'TERRATLUS', types: ['GRASS', 'ROCK'], base: [84, 103, 118, 70, 80, 75],
+    catchRate: 45, expYield: 236,
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'growl' }, { lv: 1, move: 'leechseed' },
       { lv: 1, move: 'vinewhip' }, { lv: 15, move: 'poisonpowder' }, { lv: 15, move: 'sleeppowder' },
       { lv: 22, move: 'razorleaf' }, { lv: 29, move: 'sweetscent' }, { lv: 41, move: 'growth' },
     ],
-    blurb: 'The great flower on its back perfumes whole valleys after rain.',
+    blurb: 'An ancient sentinel carrying living cliffs and canopy blooms atop its broad shell.',
   },
 
-  // --- Charmander line ---
+  // --- Flaret line (Void #004-#006) ---
   charmander: {
-    name: 'CHARMANDER', types: ['FIRE'], base: [39, 52, 43, 60, 50, 65],
-    catchRate: 45, expYield: 65,
+    name: 'FLARET', types: ['FIRE'], base: [45, 60, 45, 52, 45, 63],
+    catchRate: 140, expYield: 62,
     evolve: { at: 16, to: 'charmeleon' },
     learnset: [
       { lv: 1, move: 'scratch' }, { lv: 1, move: 'growl' },
@@ -51,10 +52,10 @@ const SPECIES = {
       { lv: 19, move: 'smokescreen' }, { lv: 25, move: 'scaryface' },
       { lv: 31, move: 'flamethrower' }, { lv: 37, move: 'slash' },
     ],
-    blurb: 'The flame on its tail burns steady when it is healthy and happy.',
+    blurb: 'Quick-footed and fearless, it bounds across starlit ridges trailing hot sparks.',
   },
   charmeleon: {
-    name: 'CHARMELEON', types: ['FIRE'], base: [58, 64, 58, 80, 65, 80],
+    name: 'WARRPEN', types: ['FIRE', 'COSMIC'], base: [60, 81, 57, 77, 57, 83],
     catchRate: 45, expYield: 142,
     evolve: { at: 36, to: 'charizard' },
     learnset: [
@@ -62,23 +63,23 @@ const SPECIES = {
       { lv: 13, move: 'metalclaw' }, { lv: 20, move: 'smokescreen' },
       { lv: 27, move: 'scaryface' }, { lv: 34, move: 'flamethrower' }, { lv: 41, move: 'slash' },
     ],
-    blurb: 'Hot-headed and proud. The night sky glows faintly above its lair.',
+    blurb: 'Starfire dances along its crest as it leaps through thin mountain air.',
   },
   charizard: {
-    name: 'CHARIZARD', types: ['FIRE', 'FLYING'], base: [78, 84, 78, 109, 85, 100],
-    catchRate: 45, expYield: 209,
+    name: 'GALELIADEA', types: ['FIRE', 'COSMIC'], base: [75, 96, 72, 102, 72, 113],
+    catchRate: 45, expYield: 240,
     learnset: [
       { lv: 1, move: 'scratch' }, { lv: 1, move: 'growl' }, { lv: 1, move: 'ember' },
       { lv: 1, move: 'metalclaw' }, { lv: 20, move: 'smokescreen' }, { lv: 27, move: 'scaryface' },
       { lv: 34, move: 'flamethrower' }, { lv: 36, move: 'wingattack' }, { lv: 44, move: 'slash' },
     ],
-    blurb: 'Its wingbeats fan its tail flame white-hot. It answers to no leash.',
+    blurb: 'Blazing like a comet in mid-descent, its cosmic plumes outrun midnight gusts.',
   },
 
-  // --- Squirtle line ---
+  // --- Cubble line (Void #007-#009) ---
   squirtle: {
-    name: 'SQUIRTLE', types: ['WATER'], base: [44, 48, 65, 50, 64, 43],
-    catchRate: 45, expYield: 66,
+    name: 'CUBBLE', types: ['WATER'], base: [65, 36, 58, 50, 68, 33],
+    catchRate: 140, expYield: 63,
     evolve: { at: 16, to: 'wartortle' },
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 4, move: 'tailwhip' },
@@ -86,95 +87,95 @@ const SPECIES = {
       { lv: 13, move: 'watergun' }, { lv: 18, move: 'bite' },
       { lv: 23, move: 'rapidspin' },
     ],
-    blurb: 'Its round shell sheds water and worry alike. A patient little paddler.',
+    blurb: 'A calm tidepool thinker that blows iridescent bubbles while plotting its next move.',
   },
   wartortle: {
-    name: 'WARTORTLE', types: ['WATER'], base: [59, 63, 80, 65, 80, 58],
-    catchRate: 45, expYield: 143,
+    name: 'POPNAUT', types: ['WATER', 'NORMAL'], base: [75, 46, 68, 80, 88, 58],
+    catchRate: 45, expYield: 142,
     evolve: { at: 36, to: 'blastoise' },
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'tailwhip' }, { lv: 1, move: 'bubble' },
       { lv: 10, move: 'withdraw' }, { lv: 13, move: 'watergun' },
       { lv: 19, move: 'bite' }, { lv: 25, move: 'rapidspin' },
     ],
-    blurb: 'The fur on its tail darkens with age. Old ones are said to bring luck.',
+    blurb: 'Buoyant and theatrical, it spins pressurized surf jets to dazzle opponents.',
   },
   blastoise: {
-    name: 'BLASTOISE', types: ['WATER'], base: [79, 83, 100, 85, 105, 78],
-    catchRate: 45, expYield: 210,
+    name: 'KODINAUT', types: ['WATER', 'NORMAL'], base: [95, 66, 88, 115, 108, 58],
+    catchRate: 45, expYield: 239,
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'tailwhip' }, { lv: 1, move: 'bubble' },
       { lv: 1, move: 'withdraw' }, { lv: 13, move: 'watergun' },
       { lv: 19, move: 'bite' }, { lv: 25, move: 'rapidspin' },
     ],
-    blurb: 'The cannons on its shell can punch through a cliff face — or open a coconut.',
+    blurb: 'An abyssal veteran clad in deep-sea gear that commands crushing ocean surges.',
   },
 
-  // --- Caterpie line ---
+  // --- Reetle line (Void #017-#019) ---
   caterpie: {
-    name: 'CATERPIE', types: ['BUG'], base: [45, 30, 35, 20, 20, 45],
-    catchRate: 255, expYield: 53,
+    name: 'REETLE', types: ['BUG'], base: [35, 30, 30, 25, 30, 40],
+    catchRate: 255, expYield: 36,
     evolve: { at: 7, to: 'metapod' },
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'stringshot' },
     ],
-    blurb: 'It eats its own weight in leaves daily and dreams of wings.',
+    blurb: 'A scrappy little beetle that charges headlong into brush twice its height.',
   },
   metapod: {
-    name: 'METAPOD', types: ['BUG'], base: [50, 20, 55, 25, 25, 30],
-    catchRate: 120, expYield: 72,
+    name: 'CONCEWN', types: ['BUG', 'GROUND'], base: [55, 50, 80, 45, 60, 45],
+    catchRate: 120, expYield: 117,
     evolve: { at: 10, to: 'butterfree' },
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'harden' },
     ],
-    blurb: 'Inside the green shell, everything is being rebuilt. Please do not knock.',
+    blurb: 'Wrapped in packed clay and silk, it gathers momentum beneath a tough husk.',
   },
   butterfree: {
-    name: 'BUTTERFREE', types: ['BUG', 'FLYING'], base: [60, 45, 50, 80, 80, 70],
-    catchRate: 45, expYield: 160,
+    name: 'RIHNIHILATE', types: ['BUG', 'GROUND'], base: [80, 120, 100, 45, 70, 90],
+    catchRate: 45, expYield: 253,
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 10, move: 'confusion' },
       { lv: 13, move: 'poisonpowder' }, { lv: 14, move: 'stunspore' },
       { lv: 15, move: 'sleeppowder' }, { lv: 18, move: 'supersonic' },
       { lv: 28, move: 'gust' }, { lv: 34, move: 'psybeam' },
     ],
-    blurb: 'Its wing scales scatter in the sun like slow snow. Loves flower fields.',
+    blurb: 'Its armored horn cleaves boulders apart when it charges across dry trails.',
   },
 
-  // --- Weedle line ---
+  // --- Scalfling line (Void #038-#040) ---
   weedle: {
-    name: 'WEEDLE', types: ['BUG', 'POISON'], base: [40, 35, 30, 20, 20, 50],
-    catchRate: 255, expYield: 52,
+    name: 'SCALFLING', types: ['NORMAL', 'POISON'], base: [70, 50, 32, 29, 32, 27],
+    catchRate: 190, expYield: 50,
     evolve: { at: 7, to: 'kakuna' },
     learnset: [
       { lv: 1, move: 'poisonsting' }, { lv: 1, move: 'stringshot' },
     ],
-    blurb: 'The spike on its head is no decoration. Pick it up at your own risk.',
+    blurb: 'Unpredictable and bold, it wards off predators with bright venom plumes.',
   },
   kakuna: {
-    name: 'KAKUNA', types: ['BUG', 'POISON'], base: [45, 25, 50, 25, 25, 35],
-    catchRate: 120, expYield: 71,
+    name: 'BISION', types: ['NORMAL', 'POISON'], base: [90, 70, 52, 49, 52, 47],
+    catchRate: 120, expYield: 131,
     evolve: { at: 10, to: 'beedrill' },
     learnset: [
       { lv: 1, move: 'poisonsting' }, { lv: 1, move: 'harden' },
     ],
-    blurb: 'It hangs from branches, perfectly still — except when it is not.',
+    blurb: 'Heavy hooves thunder through tall grass while toxic spores shroud its charge.',
   },
   beedrill: {
-    name: 'BEEDRILL', types: ['BUG', 'POISON'], base: [65, 80, 40, 45, 80, 75],
-    catchRate: 45, expYield: 159,
+    name: 'TAUROCNID', types: ['NORMAL', 'POISON'], base: [120, 100, 72, 64, 72, 92],
+    catchRate: 45, expYield: 231,
     learnset: [
       { lv: 1, move: 'poisonsting' }, { lv: 10, move: 'furyattack' },
       { lv: 20, move: 'twineedle' }, { lv: 30, move: 'pursuit' },
       { lv: 35, move: 'pinmissile' }, { lv: 40, move: 'agility' },
     ],
-    blurb: 'Three lances, one temper. Its drone is the forest\'s final warning.',
+    blurb: 'Territorial and formidable, a single glare stops careless trespassers cold.',
   },
 
-  // --- Pidgey line ---
+  // --- Sicklet line (Void #010-#012) ---
   pidgey: {
-    name: 'PIDGEY', types: ['NORMAL', 'FLYING'], base: [40, 45, 40, 35, 35, 56],
-    catchRate: 255, expYield: 55,
+    name: 'SICKLET', types: ['FLYING'], base: [43, 31, 39, 56, 47, 63],
+    catchRate: 255, expYield: 49,
     evolve: { at: 18, to: 'pidgeotto' },
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 5, move: 'sandattack' },
@@ -182,50 +183,50 @@ const SPECIES = {
       { lv: 25, move: 'twister' }, { lv: 31, move: 'featherdance' },
       { lv: 39, move: 'agility' },
     ],
-    blurb: 'A common, mild-tempered bird. It kicks up sand when cornered.',
+    blurb: 'Despite its ragged feathers, this clever fledgling outmaneuvers larger birds.',
   },
   pidgeotto: {
-    name: 'PIDGEOTTO', types: ['NORMAL', 'FLYING'], base: [63, 60, 55, 50, 50, 71],
-    catchRate: 120, expYield: 113,
+    name: 'BUZZANT', types: ['FLYING', 'POISON'], base: [57, 46, 56, 74, 68, 87],
+    catchRate: 120, expYield: 119,
     evolve: { at: 36, to: 'pidgeot' },
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'sandattack' }, { lv: 1, move: 'gust' },
       { lv: 13, move: 'quickattack' }, { lv: 27, move: 'twister' },
       { lv: 34, move: 'featherdance' }, { lv: 43, move: 'agility' },
     ],
-    blurb: 'It patrols a wide territory and never forgets a face — or a slight.',
+    blurb: 'Patrolling twilight skies on silent wings, it weaves sharp winds around foes.',
   },
   pidgeot: {
-    name: 'PIDGEOT', types: ['NORMAL', 'FLYING'], base: [83, 80, 75, 70, 70, 91],
-    catchRate: 45, expYield: 172,
+    name: 'GRIMAZOS', types: ['FLYING', 'POISON'], base: [86, 73, 68, 97, 74, 95],
+    catchRate: 45, expYield: 243,
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'sandattack' }, { lv: 1, move: 'gust' },
       { lv: 13, move: 'quickattack' }, { lv: 27, move: 'twister' },
       { lv: 34, move: 'featherdance' }, { lv: 44, move: 'agility' },
     ],
-    blurb: 'Its dive splits ponds clean to the bed. The crest is pure showmanship.',
+    blurb: 'Cloaked in dark feathers with a beak like a mask, it commands the night wind.',
   },
 
-  // --- Rattata line ---
+  // --- Powse line (Void #032-#033) ---
   rattata: {
-    name: 'RATTATA', types: ['NORMAL'], base: [30, 56, 35, 25, 35, 72],
-    catchRate: 255, expYield: 57,
+    name: 'POWSE', types: ['NORMAL'], base: [25, 71, 37, 61, 37, 65],
+    catchRate: 190, expYield: 61,
     evolve: { at: 20, to: 'raticate' },
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'tailwhip' },
       { lv: 4, move: 'quickattack' }, { lv: 13, move: 'hyperfang' },
       { lv: 20, move: 'pursuit' }, { lv: 27, move: 'superfang' },
     ],
-    blurb: 'It will gnaw on anything once. Twice, if it was tasty.',
+    blurb: 'Small and volatile, its whiskers crackle before every spring-loaded dash.',
   },
   raticate: {
-    name: 'RATICATE', types: ['NORMAL'], base: [55, 81, 60, 50, 70, 97],
-    catchRate: 127, expYield: 116,
+    name: 'BOOMURINE', types: ['NORMAL', 'FIRE'], base: [50, 111, 57, 121, 57, 100],
+    catchRate: 75, expYield: 176,
     learnset: [
       { lv: 1, move: 'tackle' }, { lv: 1, move: 'tailwhip' }, { lv: 1, move: 'quickattack' },
       { lv: 13, move: 'hyperfang' }, { lv: 20, move: 'pursuit' }, { lv: 30, move: 'superfang' },
     ],
-    blurb: 'Its fangs never stop growing, so neither does its appetite for trouble.',
+    blurb: 'Stores explosive thermal charge in its fur and strikes with blinding speed.',
   },
 };
 

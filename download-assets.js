@@ -8,7 +8,7 @@ const https = require('https');
 
 const ROOT = __dirname;
 const DIRS = ['assets', 'assets/sprites', 'assets/sprites/front', 'assets/sprites/back',
-  'assets/sprites/front-shiny', 'assets/sprites/back-shiny', 'assets/items'];
+  'assets/sprites/front-shiny', 'assets/sprites/back-shiny', 'assets/items', 'assets/ui/title'];
 for (const d of DIRS) fs.mkdirSync(path.join(ROOT, d), { recursive: true });
 
 // First 20 National Dex entries with their official Chinese names
@@ -99,6 +99,10 @@ async function fetchTo(dest, urls) {
     ]);
     if (!ok) fails++;
   }
+  const okHero = await fetchTo('assets/ui/title/mega_charizard_x.png', [
+    `${API_BASE}pokemon/10034.png`,
+  ]);
+  if (!okHero) fails++;
   console.log(fails ? `${fails} DOWNLOADS FAILED` : 'ALL ASSETS DOWNLOADED');
   process.exit(fails ? 1 : 0);
 })();

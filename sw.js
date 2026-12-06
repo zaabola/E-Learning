@@ -1,6 +1,6 @@
 // Simple cache-first service worker so the installed PWA runs offline.
 // Live `/api/` calls and local dev localhost bypass cache so AI telemetry stays real-time.
-const CACHE = 'firered-kq-v4';
+const CACHE = 'pokelearn-v18';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {

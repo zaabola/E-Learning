@@ -6,7 +6,7 @@ global.window = {};
 global.Image = function () {};
 
 let src = '';
-for (const f of ['data/types.js', 'data/moves.js', 'data/species.js', 'data/items.js', 'data/maps.js', 'data/sprites.js', 'data/assets.js', 'ai_tutor.js']) {
+for (const f of ['data/types.js', 'data/moves.js', 'data/species.js', 'data/items.js', 'data/maps.js', 'data/sprites.js', 'data/void_player_assets.js', 'data/void_region.js', 'data/assets.js', 'ai_tutor.js']) {
   src += fs.readFileSync(path.join(__dirname, 'js', f), 'utf8') + '\n';
 }
 // Run data files + validation body in one scope so consts are visible.
@@ -35,8 +35,32 @@ for (const [id, m] of Object.entries(MAPS)) {
     if (ch === undefined) err(`${id} warp ${key} -> out of bounds ${wp.map} ${wp.x},${wp.y}`);
     else if (SOLID_TILES.has(ch)) err(`${id} warp ${key} -> lands on solid '${ch}' in ${wp.map}`);
   }
+  // every door tile ('D') in the map must declare a destination warp
+  m.rows.forEach((r, y) => {
+    for (let x = 0; x < r.length; x++) {
+      if (r[x] === 'D' && !(m.warps && m.warps[`${x},${y}`])) {
+        err(`${id} door 'D' at ${x},${y} has no warp entry`);
+      }
+    }
+  });
   for (const [dir, target] of Object.entries(m.links || {})) {
-    if (!MAPS[target]) err(`${id} link ${dir} -> missing map ${target}`);
+    // links are either a map id (legacy: keep column, wrap row) or { map, x, y, facing }
+    const tid = typeof target === 'string' ? target : target && target.map;
+    if (!MAPS[tid]) { err(`${id} link ${dir} -> missing map ${tid}`); continue; }
+    if (typeof target === 'object') {
+      const ch = MAPS[tid].rows[target.y]?.[target.x];
+      if (ch === undefined || SOLID_TILES.has(ch)) err(`${id} link ${dir} -> lands on '${ch}' in ${tid}`);
+    }
+  }
+  // 32px-tile Void maps need a valid PNG background image on disk
+  if (m.tilePx) {
+    if (m.tilePx !== 32) err(`${id} unsupported tilePx ${m.tilePx}`);
+    if (!m.bg || !fs.existsSync(path.join(__dirname, m.bg))) err(`${id} missing background ${m.bg}`);
+    else {
+      const hdr = fs.readFileSync(path.join(__dirname, m.bg));
+      const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      if (hdr.length < 24 || !hdr.subarray(0, 8).equals(pngMagic)) err(`${id} invalid PNG background ${m.bg}`);
+    }
   }
   // signs on solid sign tiles
   for (const key of Object.keys(m.signs || {})) {
@@ -139,6 +163,7 @@ for (const arena of ['grass', 'lab', 'gym']) {
 }
 checkPng('assets/trainers/player_back.png');
 checkPng('assets/trainers/player_back_throw.png');
+checkPng('assets/trainers/professor_alt.png');
 for (const tf of Object.values(GameAssets.TRAINER_SPRITE_FILE)) {
   checkPng(`assets/trainers/${tf}.png`);
 }
@@ -146,8 +171,140 @@ for (const fn of GameAssets.BATTLE_FX_FILES) {
   checkPng(`assets/battle_fx/${fn}.png`);
 }
 for (const n of Object.values(DEX_NUM)) {
-  for (const dir of ['front', 'front-shiny', 'back', 'back-shiny']) {
+  for (const dir of ['front', 'front-f2', 'front-shiny', 'front-shiny-f2', 'back', 'back-shiny', 'icons']) {
     checkPng(`assets/sprites/${dir}/${n}.png`);
+  }
+}
+for (const id of SHOP_STOCK) {
+  const f = ITEM_ICON_FILE[id];
+  if (!f) err(`missing ITEM_ICON_FILE for ${id}`);
+  else checkPng(`assets/items/${f}.png`);
+}
+checkPng('assets/items/growth-badge.png');
+checkPng('assets/items/culinary-badge.png');
+for (const bUi of ['void_battle_bar', 'void_pill_fight', 'void_pill_bag', 'void_pill_switch', 'void_pill_run']) {
+  checkPng(`assets/ui/battle/${bUi}.png`);
+}
+
+// 9. Character customization Void layers & PlayerAvatar normalization
+for (const body of ['nya', 'ronan', 'seren']) {
+  for (const view of ['front', 'overworld', 'back', 'portrait']) {
+    for (const part of ['skin', 'hair']) {
+      for (let i = 1; i <= 4; i++) checkPng(`assets/custom/${body}/${view}/${part}/${i}.png`);
+    }
+  }
+  for (const sw of ['skin_ui', 'hair_ui']) {
+    for (let i = 1; i <= 4; i++) checkPng(`assets/custom/${body}/${sw}/${i}.png`);
+  }
+}
+if (typeof PlayerAvatar === 'undefined' || typeof PlayerAvatar.normalize !== 'function') {
+  err('PlayerAvatar global missing or invalid');
+} else {
+  const defAv = PlayerAvatar.normalize(null);
+  const badAv = PlayerAvatar.normalize({ body: 'invalid', skin: 9, hair: 0, pose: 9, main: 99, secondary: -3, twoTone: 'yes', name: '<b>Hero</b>' });
+  const goodAv = PlayerAvatar.normalize({ body: 'seren', skin: 3, hair: 4, pose: 2, main: 18, secondary: 31, twoTone: true, name: 'Nova' });
+  if (defAv.body !== 'nya' || defAv.skin !== 1 || defAv.hair !== 1 || defAv.pose !== 1 || defAv.main !== 0 || defAv.secondary !== 0 || defAv.twoTone !== false || defAv.name !== 'TRAINER') err('PlayerAvatar default bad');
+  if (badAv.body !== 'nya' || badAv.skin !== 1 || badAv.hair !== 1 || badAv.pose !== 1 || badAv.main !== 0 || badAv.secondary !== 0 || badAv.twoTone !== true || badAv.name !== 'bHero/b') err('PlayerAvatar sanitize bad');
+  if (goodAv.body !== 'seren' || goodAv.skin !== 3 || goodAv.hair !== 4 || goodAv.pose !== 2 || goodAv.main !== 18 || goodAv.secondary !== 31 || !goodAv.twoTone || goodAv.name !== 'Nova') err('PlayerAvatar valid clamp bad');
+}
+
+// 10. Pokémon Void Region Atlas (21 maps, 45 polygons), full 333 player-assets, and 3 Rivals
+if (!Array.isArray(window.VOID_REGION) || window.VOID_REGION.length !== 45) {
+  err(`VOID_REGION expected 45 polygons, got ${window.VOID_REGION && window.VOID_REGION.length}`);
+} else {
+  window.VOID_REGION.forEach((r, idx) => {
+    if (!r.name || !r.slug || typeof r.path !== 'string' || !Array.isArray(r.cells)) err(`VOID_REGION[${idx}] invalid entry`);
+  });
+}
+if (!Array.isArray(window.VOID_MAP_CATALOG) || window.VOID_MAP_CATALOG.length !== 21) {
+  err(`VOID_MAP_CATALOG expected 21 maps, got ${window.VOID_MAP_CATALOG && window.VOID_MAP_CATALOG.length}`);
+} else {
+  window.VOID_MAP_CATALOG.forEach((m) => {
+    if (!m.slug || !m.file || !m.name || !m.concept || !m.summary) err(`VOID_MAP_CATALOG incomplete: ${m.slug}`);
+    checkPng(`assets/maps/void/${m.file}`);
+    if (m.overworldMapId && !MAPS[m.overworldMapId]) err(`VOID_MAP_CATALOG ${m.slug} references missing map ${m.overworldMapId}`);
+  });
+}
+const vpa = window.VOID_PLAYER_ASSETS;
+if (!vpa || !Array.isArray(vpa.PALETTE) || vpa.PALETTE.length !== 42 || !Array.isArray(vpa.POSES) || vpa.POSES.length !== 3 || !Array.isArray(vpa.files) || vpa.files.length !== 333) {
+  err('VOID_PLAYER_ASSETS schema/counts invalid');
+} else {
+  for (const rel of vpa.files) checkPng(`assets/${rel}`);
+}
+checkPng('assets/player-assets/badges/GROWTH_BADGE.png');
+checkPng('assets/player-assets/badges/CULINARY_BADGE.png');
+for (const r of ['nya', 'ronan', 'seren']) {
+  checkPng(`assets/characters/rival_${r}.png`);
+  checkPng(`assets/trainers/rival_${r}.png`);
+}
+for (const kind of CHAR_FILES) {
+  checkPng(`assets/characters/${kind}.png`);
+}
+for (const tr of ['pecan', 'kayden', 'farmer', 'florist', 'herder', 'lass', 'leader_clara', 'scientist', 'schoolboy', 'student_f', 'student_m', 'void_grunt_m', 'void_grunt_f']) {
+  checkPng(`assets/trainers/${tr}.png`);
+}
+for (const interior of ['bedroom', 'upstairs_hall', 'moms_room', 'house', 'ronan_house', 'seren_house', 'radio_studio', 'neighbor_1', 'neighbor_2', 'neighbor_3', 'old_gym', 'lab', 'healstone', 'shop1', 'study_library', 'gym', 'limerico_barn', 'limerico_h1', 'limerico_h2', 'limerico_h3', 'limerico_h4']) {
+  checkPng(`assets/maps/void_interiors/${interior}.png`);
+}
+for (const qUi of ['main_quest_accepted', 'main_quest_completed']) {
+  checkPng(`assets/ui/quest/${qUi}.png`);
+}
+checkPng('assets/maps/void/saudade_overhead.png');
+
+// Regression checks for Saudade Town collision & Radio Studio bounds
+if (MAPS.radio_studio.rows.length !== 12 || MAPS.radio_studio.rows[0].length !== 16) {
+  err('radio_studio must be 16x12');
+}
+for (const npc of (MAPS.radio_studio.npcs || [])) {
+  if (SOLID_TILES.has(MAPS.radio_studio.rows[npc.y]?.[npc.x])) {
+    err(`radio_studio npc ${npc.id} sits on solid tile`);
+  }
+}
+for (const [wx, wy] of [[32, 27], [35, 28], [48, 51], [15, 25]]) {
+  if (SOLID_TILES.has(MAPS.hometown.rows[wy]?.[wx])) err(`hometown open road (${wx},${wy}) wrongly solid`);
+}
+for (const [sx, sy] of [[50, 39], [58, 43], [66, 43], [37, 37], [37, 38], [21, 45], [58, 45], [43, 44]]) {
+  if (!SOLID_TILES.has(MAPS.hometown.rows[sy]?.[sx])) err(`hometown prop/base (${sx},${sy}) must be solid`);
+}
+const OGG_MAGIC = Buffer.from('OggS');
+function checkOgg(rel) {
+  const full = path.join(__dirname, rel);
+  if (!fs.existsSync(full)) { err(`missing OGG audio ${rel}`); return; }
+  const buf = fs.readFileSync(full);
+  if (buf.length < 16 || !buf.subarray(0, 4).equals(OGG_MAGIC)) err(`invalid OggS header ${rel}`);
+}
+for (const bgm of ['battle_gym', 'battle_rival', 'battle_trainer', 'battle_wild', 'center', 'gym', 'house', 'intro', 'lab', 'library', 'limerico', 'mart', 'pecan', 'route1', 'saudade', 'title', 'victory']) {
+  checkOgg(`assets/audio/bgm/${bgm}.ogg`);
+}
+for (const me of ['badge_get', 'heal', 'item_get', 'pkmn_get', 'quest_complete', 'quest_received', 'save']) {
+  checkOgg(`assets/audio/me/${me}.ogg`);
+}
+for (const se of ['bump', 'cancel', 'cursor', 'door_enter', 'door_exit', 'exclaim', 'menu_open', 'select']) {
+  checkOgg(`assets/audio/se/${se}.ogg`);
+}
+for (const port of ['prof', 'prof_smile', 'pecan', 'mom', 'rival', 'nia', 'seren', 'nurse', 'kaden']) {
+  checkPng(`assets/portraits/${port}.png`);
+}
+for (const rs of ['ronan', 'nya', 'seren']) {
+  checkPng(`assets/characters/rival_${rs}_run.png`);
+}
+// Verify both escort cutscene paths are 100% obstacle-free & non-hidden-NPC-free
+for (const [mid, pts] of [
+  ['hometown', [[28,16],[28,18],[27,18],[27,46],[48,46],[48,63]]],
+  ['lab_grounds', [[23,30],[23,24],[25,24],[25,14]]],
+]) {
+  const m = MAPS[mid];
+  const vis = new Set((m.npcs || []).filter(n => !n.hiddenIf).map(n => `${n.x},${n.y}`));
+  for (let i = 0; i < pts.length - 1; i++) {
+    let [x, y] = pts[i];
+    const [tx, ty] = pts[i + 1];
+    while (true) {
+      const ch = m.rows[y]?.[x];
+      if (!ch || SOLID_TILES.has(ch)) err(`escort path blocked in ${mid} at ${x},${y} ('${ch}')`);
+      if (vis.has(`${x},${y}`)) err(`escort path hits NPC in ${mid} at ${x},${y}`);
+      if (x === tx && y === ty) break;
+      if (x < tx) x++; else if (x > tx) x--; else if (y < ty) y++; else if (y > ty) y--;
+    }
   }
 }
 

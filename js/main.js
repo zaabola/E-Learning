@@ -8,14 +8,15 @@ const Game = {
 
 function newPlayer() {
   return {
-    map: 'bedroom', x: 3, y: 5, facing: 'down',
+    map: 'bedroom', x: 8, y: 5, facing: 'right',
+    avatar: (typeof PlayerAvatar !== 'undefined' ? PlayerAvatar.get() : { body: 'nya', skin: 1, hair: 1, name: 'TRAINER' }),
     party: [],
     vault: [],
     bag: {},
     money: 3000,
     badges: [],
     flags: {},
-    respawn: { map: 'house', x: 4, y: 5 },
+    respawn: { map: 'house', x: 7, y: 9 },
   };
 }
 
@@ -39,57 +40,111 @@ function mainLoop(ts) {
   }
 }
 
-// ---------------- title screen (FireRed-style: warm gradient + Charizard) ----------------
+// ---------------- title screen (POKÉLEARN: midnight blue-flame sky + Mega Charizard X) ----------------
 function drawTitle(ctx, ts) {
   const t = ts / 1000;
   const W = Game.viewW, CX = W / 2;
   const grad = ctx.createLinearGradient(0, 0, 0, 160);
-  grad.addColorStop(0, '#2a0c08');
-  grad.addColorStop(0.55, '#8a2410');
-  grad.addColorStop(1, '#e87828');
+  grad.addColorStop(0, '#060a16');
+  grad.addColorStop(0.50, '#0d2044');
+  grad.addColorStop(0.85, '#16528e');
+  grad.addColorStop(1, '#247ac0');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, 160);
 
-  // ember motes drifting upward
-  ctx.fillStyle = 'rgba(248,200,72,.8)';
-  for (let i = 0; i < 18; i++) {
+  // adaptive hero anchor: shifts gently into the showcase gap between the two cards
+  const shift = Math.max(0, (W - 240) * 0.24);
+  const hx = Math.round((CX - 54 - shift) * 2) / 2;
+  const bob = Math.sin(t * 1.6) * 2.5;
+  const hy = Math.round((40 + bob) * 2) / 2;
+
+  // pulsing blue-flame aura behind Mega Charizard X
+  const pulse = 0.34 + Math.sin(t * 2.4) * 0.06;
+  const aura = ctx.createRadialGradient(hx + 52, hy + 52, 8, hx + 52, hy + 52, 76);
+  aura.addColorStop(0, `rgba(0, 200, 255, ${pulse})`);
+  aura.addColorStop(0.5, 'rgba(24, 108, 220, 0.16)');
+  aura.addColorStop(1, 'rgba(6, 14, 34, 0)');
+  ctx.fillStyle = aura;
+  ctx.fillRect(0, 0, W, 160);
+
+  // background blue dragon-fire embers rising skyward
+  const emberPalette = ['rgba(120,232,255,.85)', 'rgba(0,178,255,.85)', 'rgba(220,248,255,.85)'];
+  for (let i = 0; i < 22; i++) {
+    ctx.fillStyle = emberPalette[i % emberPalette.length];
     const ex = (i * 53 + Math.sin(t * 0.7 + i) * 18 + W) % W;
     const ey = 160 - ((t * (14 + i * 3) + i * 37) % 175);
-    ctx.fillRect(ex, ey, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1);
+    ctx.fillRect(Math.round(ex), Math.round(ey), i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1);
   }
 
-  // dark ridge silhouette
-  ctx.fillStyle = '#1c0a06';
+  // two-layer midnight volcanic ridges
+  ctx.fillStyle = '#0c1a36';
   ctx.beginPath();
-  ctx.ellipse(CX - 70, 185, 120, 48, 0, Math.PI, 0);
-  ctx.ellipse(CX + 80, 192, 130, 55, 0, Math.PI, 0);
+  ctx.ellipse(CX - 90, 188, 130, 50, 0, Math.PI, 0);
+  ctx.ellipse(CX + 95, 190, 135, 52, 0, Math.PI, 0);
   ctx.fill();
 
-  // Charizard hero (local sprite asset, drawn-art fallback)
-  const hero = GameAssets.frontFor('charizard') || Sprites.creature('charizard');
-  const bob = Math.sin(t * 1.6) * 3;
-  ctx.drawImage(hero, CX - 52, 44 + bob, 104, 104);
+  ctx.fillStyle = '#060b16';
+  ctx.beginPath();
+  ctx.ellipse(CX - 70, 185, 120, 46, 0, Math.PI, 0);
+  ctx.ellipse(CX + 80, 192, 130, 54, 0, Math.PI, 0);
+  ctx.fill();
+
+  // grounding shadow beneath Mega Charizard X
+  ctx.fillStyle = 'rgba(2, 6, 14, 0.55)';
+  ctx.beginPath();
+  ctx.ellipse(hx + 46, 143, 30 - bob * 0.6, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Mega Charizard X hero with atmospheric cyan backlight & full fallbacks
+  let hero = GameAssets.titleHero && GameAssets.titleHero();
+  if (!hero) {
+    const direct = GameAssets._lazy(GameAssets.front, '_title_hero', 'assets/ui/title/mega_charizard_x_blend.png?v=8');
+    hero = (GameAssets._ready(direct) ? direct : null) || GameAssets.frontFor('charizard', true) || GameAssets.frontFor('charizard') || Sprites.creature('charizard');
+  }
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 188, 255, 0.55)';
+  ctx.shadowBlur = 10;
+  ctx.drawImage(hero, hx, hy, 108, 108);
+  ctx.restore();
+
+  // foreground drifting blue sparks around hero
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(170,244,255,.9)' : 'rgba(64,204,255,.85)';
+    const sx = hx + 8 + ((i * 29 + Math.sin(t * 1.4 + i) * 14 + 92) % 92);
+    const sy = 148 - ((t * (18 + i * 2.5) + i * 19) % 108);
+    ctx.fillRect(Math.round(sx), Math.round(sy), i % 3 === 0 ? 2 : 1, 1);
+  }
 
   ctx.textAlign = 'center';
-  ctx.font = '23px "Press Start 2P", monospace';
-  ctx.fillStyle = '#5a1004';
-  ctx.fillText('FIRERED', CX + 2, 38);
-  ctx.fillStyle = '#f8a020';
-  ctx.fillText('FIRERED', CX, 35);
-  ctx.fillStyle = '#f8d048';
-  ctx.fillText('FIRERED', CX - 1, 33);
-  ctx.fillStyle = '#f8e8d0';
-  ctx.font = '7px "Press Start 2P", monospace';
-  ctx.fillText('A FAN-MADE GBA-STYLE ADVENTURE', CX, 52);
-  if (Math.floor(t * 1.6) % 2 === 0) {
-    ctx.fillStyle = '#fff';
-    ctx.fillText('FAN PROJECT — NOT AFFILIATED', CX, 154);
+  ctx.font = '20px "Press Start 2P", monospace';
+  ctx.fillStyle = '#051028';
+  ctx.fillText('POKÉLEARN', CX + 2, 37);
+  ctx.fillText('POKÉLEARN', CX, 37);
+  ctx.fillStyle = '#103878';
+  ctx.fillText('POKÉLEARN', CX + 2, 36);
+  ctx.fillStyle = '#f4a420';
+  ctx.fillText('POKÉLEARN', CX, 34);
+  ctx.fillStyle = '#ffe662';
+  ctx.fillText('POKÉLEARN', CX - 1, 32);
+
+  ctx.font = '6.5px "Press Start 2P", monospace';
+  ctx.fillStyle = '#051024';
+  ctx.fillText('AI INTERACTIVE LEARNING RPG', CX + 1, 51);
+  ctx.fillStyle = '#d8f4ff';
+  ctx.fillText('AI INTERACTIVE LEARNING RPG', CX, 50);
+
+  if (Math.floor(t * 1.5) % 2 === 0) {
+    ctx.fillStyle = '#040a18';
+    ctx.fillText('TURN COURSES INTO ADVENTURES!', CX + 1, 155);
+    ctx.fillStyle = '#d8f6ff';
+    ctx.fillText('TURN COURSES INTO ADVENTURES!', CX, 154);
   }
   ctx.textAlign = 'left';
 }
 
 async function titleFlow() {
   Game.mode = 'title';
+  Sfx.playBgm('title');
   while (true) {
     const res = await UI.titleCourseMenu({ hasSave: SaveSys.hasLocal() });
     const label = res && res.action;
@@ -120,6 +175,55 @@ async function titleFlow() {
         UI.toast('Invalid save code!');
       }
     }
+    if (label === 'DEMO BATTLE') {
+      await UI.fadeOut(180);
+      Game.player = newPlayer();
+      Game.player.map = 'route1';
+      Game.player.party = [
+        makeCreature('charmander', 7),
+        makeCreature('bulbasaur', 7),
+        makeCreature('squirtle', 7),
+      ];
+      Game.player.bag = { potion: 3, superpotion: 1, pokeball: 5, greatball: 2 };
+      Game.player.flags.starter = true;
+      Game.player.flags.starter_id = 'charmander';
+      Game.mode = 'boot';
+      await UI.fadeIn(80);
+      await Battle.start({
+        trainer: {
+          flag: 'tr_rex',
+          name: 'Rival RONAN',
+          party: [['squirtle', 6], ['pidgey', 5]],
+          prize: 240,
+        },
+      });
+      await UI.fadeOut(180);
+      Game.player = null;
+      Game.mode = 'title';
+      await UI.fadeIn(180);
+      continue;
+    }
+    if (label === 'DEMO OVERWORLD') {
+      await UI.fadeOut(200);
+      Game.player = newPlayer();
+      Game.player.bag = { potion: 2, pokeball: 5 };
+      Game.mode = 'overworld';
+      Sfx.playMapBgm(Game.player.map);
+      await UI.fadeIn(220);
+      UI.showLocationBanner((MAPS[Game.player.map] && MAPS[Game.player.map].name) || 'YOUR ROOM');
+      Game.busy = true;
+      try {
+        await UI.sayLines([
+          'Morning light pours across your room in SAUDADE TOWN! Today you meet Prof. HICKORY at his Solar Lab.',
+          'Check your STUDY DESK (Notes to Knowledge), MIRROR (appearance), CAMERA / PC (Oral Studio), or take the NORTH DOORWAY into the hallway!',
+          '(ARROWS/WASD: move   hold X: run   Z: talk/confirm   X: back   ENTER: menu   M: sound)',
+        ]);
+      } finally {
+        Game.busy = false;
+        Input.clearPressed();
+      }
+      return;
+    }
   }
 }
 
@@ -127,6 +231,7 @@ async function enterWorld(isNew, uploadedCourse = null) {
   Game.busy = true;
   try {
     let courseTitle = 'your uploaded course';
+    let statusObj = null;
     if (typeof AITutor !== 'undefined') {
       if (isNew) {
         if (uploadedCourse && uploadedCourse.course_id) {
@@ -138,25 +243,37 @@ async function enterWorld(isNew, uploadedCourse = null) {
       } else {
         await AITutor.syncFromPlayerSave();
       }
+      statusObj = AITutor.getStatus ? AITutor.getStatus() : null;
+      if (statusObj && statusObj.course_title) courseTitle = statusObj.course_title;
     }
-    await UI.fadeOut(350);
-    Game.mode = 'overworld';
-    await UI.fadeIn(350);
+
+    const story = (typeof AITutor !== 'undefined' && AITutor.getCourseStory) ? AITutor.getCourseStory() : null;
+
     if (isNew) {
-      const story = (typeof AITutor !== 'undefined' && AITutor.getCourseStory) ? AITutor.getCourseStory() : null;
+      await UI.fadeOut(240);
+      await UI.incomingCallIntro({
+        courseTitle,
+        concepts: (statusObj && statusObj.concepts) || [],
+        story,
+      });
+    } else {
+      await UI.fadeOut(350);
+    }
+
+    Game.mode = 'overworld';
+    Sfx.playMapBgm(Game.player.map);
+    await UI.fadeIn(350);
+    UI.showLocationBanner((MAPS[Game.player.map] && MAPS[Game.player.map].name) || 'YOUR ROOM');
+
+    if (isNew) {
+      await UI.sayLines([
+        `YOU: Okay... Professor HICKORY and PECAN are waiting downstairs for me to begin "${courseTitle}"!`,
+        `YOU: Let's inspect my STUDY DESK (Notes to Knowledge) or MIRROR if needed, then head through the NORTH DOORWAY downstairs!`,
+      ]);
       if (story && Array.isArray(story.story_intro) && story.story_intro.length) {
-        const lines = [];
-        if (story.quest_title) lines.push(`QUEST: ${story.quest_title}`);
-        lines.push(...story.story_intro);
-        lines.push('(ARROWS/WASD: move   Z: talk/confirm   X: back   ENTER: menu   M: sound)');
-        await UI.sayLines(lines);
+        await UI.sayLines([...story.story_intro, '(ARROWS/WASD: move   hold X: run   Z: talk/confirm   ENTER: menu   M: sound)']);
       } else {
-        await UI.sayLines([
-          'Morning light spills through your bedroom window in WILLOWBROOK...',
-          `Today your adaptive learning adventure on "${courseTitle}" begins at Professor ADA's Lab!`,
-          'Press ENTER -> DINO LAB to inspect the extracted photos from your course, or JOURNAL for Study Notes!',
-          '(ARROWS/WASD: move   Z: talk/confirm   X: back   ENTER: menu   M: sound)',
-        ]);
+        await UI.say('(ARROWS/WASD: move   hold X: run   Z: talk/confirm   X: back   ENTER: menu   M: sound)');
       }
     }
   } finally {

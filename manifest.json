@@ -1,13 +1,13 @@
 {
-  "name": "FIRERED — Fan-Made GBA-Style Adventure",
-  "short_name": "FIRERED",
-  "description": "Fan-made FireRed-style monster-catching RPG in vanilla JS. A single-shot prompt trial of the Claude model Fable 5.",
+  "name": "POKÉLEARN — AI Interactive Learning RPG",
+  "short_name": "POKÉLEARN",
+  "description": "AI-powered interactive learning RPG — turn your courses into an adventure.",
   "start_url": ".",
   "scope": ".",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#6e0c06",
-  "theme_color": "#c81810",
+  "background_color": "#060a16",
+  "theme_color": "#0d2044",
   "icons": [
     { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

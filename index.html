@@ -6,25 +6,25 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#c81810">
-<title>FIRERED — A Fan-Made GBA-Style Adventure</title>
-<meta name="description" content="A fan-made FireRed-style monster-catching RPG, playable right in your browser. Catch, battle, and earn the Granite Badge. Built in a single shot by the Claude model Fable 5.">
+<meta name="theme-color" content="#0d2044">
+<title>POKÉLEARN — AI Interactive Learning RPG</title>
+<meta name="description" content="POKÉLEARN — AI interactive learning RPG, playable right in your browser. Turn your courses into an adventure.">
 
 <!-- Link-sharing previews (Open Graph: WhatsApp, Facebook, Discord, etc.) -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="FIRERED">
-<meta property="og:title" content="FIRERED — A Fan-Made GBA-Style Adventure">
-<meta property="og:description" content="A fan-made FireRed-style monster-catching RPG, playable right in your browser. Catch, battle, and earn the Granite Badge. Built in a single shot by the Claude model Fable 5.">
+<meta property="og:site_name" content="POKÉLEARN">
+<meta property="og:title" content="POKÉLEARN — AI Interactive Learning RPG">
+<meta property="og:description" content="POKÉLEARN — AI interactive learning RPG, playable right in your browser. Turn your courses into an adventure.">
 <meta property="og:url" content="https://fire-red-rpg.vercel.app/">
 <meta property="og:image" content="https://fire-red-rpg.vercel.app/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="FIRERED — pixel Charizard on a fire-red background">
+<meta property="og:image:alt" content="POKÉLEARN — AI Interactive Learning RPG">
 
 <!-- Twitter / X card -->
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="FIRERED — A Fan-Made GBA-Style Adventure">
-<meta name="twitter:description" content="A fan-made FireRed-style monster-catching RPG, playable right in your browser. Built in a single shot by the Claude model Fable 5.">
+<meta name="twitter:title" content="POKÉLEARN — AI Interactive Learning RPG">
+<meta name="twitter:description" content="POKÉLEARN — AI interactive learning RPG, playable right in your browser. Turn your courses into an adventure.">
 <meta name="twitter:image" content="https://fire-red-rpg.vercel.app/assets/og-image.png">
 
 <link rel="manifest" href="manifest.json">
@@ -33,7 +33,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=18">
 </head>
 <body>
 <div id="wrap">
@@ -42,9 +42,12 @@
          so 32px source art renders at native detail -->
     <canvas id="game" width="480" height="320"></canvas>
 
-    <!-- Battle HUD (info boxes) -->
+    <!-- Battle HUD (Pokémon Void Celestial Databoxes) -->
     <div id="enemy-box" class="info-box hidden">
-      <div class="ib-row1"><span class="ib-name"></span><span class="ib-lv"></span></div>
+      <div class="ib-row1">
+        <span class="ib-name-wrap"><span class="ib-name"></span><span class="ib-shiny hidden" title="Shiny">&#9733;</span></span>
+        <span class="ib-lv"></span>
+      </div>
       <div class="ib-row2">
         <span class="ib-status"></span>
         <div class="hp-outer"><div class="hp-label">HP</div><div class="hp-track"><div class="hp-fill"></div></div></div>
@@ -53,13 +56,16 @@
       <div class="ib-balls"></div>
     </div>
     <div id="player-box" class="info-box hidden">
-      <div class="ib-row1"><span class="ib-name"></span><span class="ib-lv"></span></div>
+      <div class="ib-row1">
+        <span class="ib-name-wrap"><span class="ib-name"></span><span class="ib-shiny hidden" title="Shiny">&#9733;</span></span>
+        <span class="ib-lv"></span>
+      </div>
       <div class="ib-row2">
         <span class="ib-status"></span>
         <div class="hp-outer"><div class="hp-label">HP</div><div class="hp-track"><div class="hp-fill"></div></div></div>
       </div>
       <div class="ib-hpnum"></div>
-      <div class="exp-track"><div class="exp-fill"></div></div>
+      <div class="exp-row"><span class="exp-label">EXP</span><div class="exp-track"><div class="exp-fill"></div></div></div>
     </div>
 
     <!-- Dialog box -->
@@ -103,26 +109,30 @@
   <div>
     <div style="font-size:42px">&#128260;</div>
     <p>Please rotate your device</p>
-    <p style="font-size:10px;opacity:.7">WILDVALE plays in landscape</p>
+    <p style="font-size:10px;opacity:.7">POKÉLEARN plays in landscape</p>
   </div>
 </div>
 
-<script src="js/audio.js"></script>
-<script src="js/data/types.js"></script>
+<script src="js/audio.js?v=18"></script>
+<script src="js/data/types.js?v=11"></script>
 <script src="js/data/moves.js"></script>
-<script src="js/data/species.js"></script>
+<script src="js/data/species.js?v=11"></script>
 <script src="js/data/sprites.js"></script>
-<script src="js/data/assets.js"></script>
+<script src="js/data/void_player_assets.js?v=18"></script>
+<script src="js/void_player_renderer.js?v=18"></script>
+<script src="js/data/void_region.js?v=18"></script>
+<script src="js/void_map_gestures.js?v=18"></script>
+<script src="js/data/assets.js?v=18"></script>
 <script src="js/data/items.js"></script>
-<script src="js/data/maps.js"></script>
-<script src="js/ai_tutor.js"></script>
+<script src="js/data/maps.js?v=18"></script>
+<script src="js/ai_tutor.js?v=18"></script>
 <script src="js/presentation_coach.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/ui.js?v=18"></script>
 <script src="js/podcast_studio.js"></script>
 <script src="js/notes_studio.js"></script>
-<script src="js/save.js"></script>
-<script src="js/battle.js"></script>
-<script src="js/overworld.js"></script>
-<script src="js/main.js"></script>
+<script src="js/save.js?v=18"></script>
+<script src="js/battle.js?v=18"></script>
+<script src="js/overworld.js?v=18"></script>
+<script src="js/main.js?v=18"></script>
 </body>
 </html>

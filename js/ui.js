@@ -87,29 +87,71 @@ const UI = (() => {
   const $ = id => document.getElementById(id);
   let dlg, dlgText, dlgArrow, dlgPortraitWrap, dlgPortrait, dlgName, menuLayer, fadeEl;
 
+  let audioUnlockBound = false;
   function init() {
     dlg = $('dialog'); dlgText = $('dialog-text'); dlgArrow = $('dialog-arrow');
     dlgPortraitWrap = $('dialog-portrait-wrap');
     dlgPortrait = $('dialog-portrait');
     dlgName = $('dialog-name');
     menuLayer = $('menu-layer'); fadeEl = $('fade');
+    if (!audioUnlockBound) {
+      audioUnlockBound = true;
+      window.addEventListener('pointerdown', () => {
+        if (typeof Sfx !== 'undefined' && Sfx.unlock) Sfx.unlock();
+      }, { passive: true });
+    }
   }
 
-  // Speaker profile map for portraits and badges (Pokemon Void visual reference)
+  // Speaker profile map for portraits and badges (official Pokémon Void 90x90 & Trainer art)
   const SPEAKER_PROFILES = {
-    'MAPLE': { name: 'Prof. Ada', portrait: 'assets/portraits/prof.png' },
-    'PROF': { name: 'Prof. Ada', portrait: 'assets/portraits/prof.png' },
-    'ADA': { name: 'Prof. Ada', portrait: 'assets/portraits/prof.png' },
-    'MOM': { name: 'Mom', portrait: 'assets/portraits/mom.png' },
-    'REX': { name: 'Rex', portrait: 'assets/portraits/rival.png' },
-    'NURSE': { name: 'Nurse Joy', portrait: 'assets/portraits/nurse.png' },
-    'CLERK': { name: 'Shop Clerk', portrait: 'assets/portraits/seren.png' },
-    'LIN': { name: 'Technician Lin', portrait: 'assets/portraits/nia.png' },
-    'RIVAL_MOM': { name: "Rex's Mother", portrait: 'assets/portraits/rival_mom.png' },
-    'MOTHER': { name: "Rex's Mother", portrait: 'assets/portraits/rival_mom.png' },
-    'DAISY': { name: "Rex's Mother", portrait: 'assets/portraits/rival_mom.png' },
-    'CLARA': { name: 'Librarian Clara', portrait: 'assets/portraits/rival_mom.png' },
-    'SAM': { name: 'Scholar Sam', portrait: 'assets/portraits/nia.png' },
+    'HICKORY':      { name: 'Prof. Hickory',   portrait: 'assets/portraits/prof.png' },
+    'PROF':         { name: 'Prof. Hickory',   portrait: 'assets/portraits/prof.png' },
+    'ADA':          { name: 'Prof. Hickory',   portrait: 'assets/portraits/prof.png' },
+    'PECAN':        { name: 'Assistant Pecan', portrait: 'assets/portraits/pecan.png' },
+    'MOM':          { name: 'Mom',             portrait: 'assets/portraits/mom.png' },
+    'REX':          { name: 'Rival Ronan',     portrait: 'assets/portraits/rival.png' },
+    'RONAN':        { name: 'Rival Ronan',     portrait: 'assets/portraits/rival.png' },
+    'NYA':          { name: 'Rival Nya',       portrait: 'assets/portraits/nia.png' },
+    'SEREN':        { name: 'Rival Seren',     portrait: 'assets/portraits/seren.png' },
+    'CLARA':        { name: 'Leader Clara',    portrait: 'assets/trainers/leader_clara.png' },
+    'MASON':        { name: 'Leader Clara',    portrait: 'assets/trainers/leader_clara.png' },
+    'KAIA':         { name: 'Coach Kaia',      portrait: 'assets/trainers/student_f.png' },
+    'ELLA':         { name: 'Host Ella',       portrait: 'assets/trainers/florist.png' },
+    'KAYDEN':       { name: 'Kayden',          portrait: 'assets/portraits/kaden.png' },
+    'LEO':          { name: 'Co-Host Leo',     portrait: 'assets/portraits/kaden.png' },
+    'SAM':          { name: 'Scholar Sam',     portrait: 'assets/trainers/student_m.png' },
+    'NURSE':        { name: 'Nurse Joyce',     portrait: 'assets/portraits/nurse.png' },
+    'JOYCE':        { name: 'Nurse Joyce',     portrait: 'assets/portraits/nurse.png' },
+    'CLERK':        { name: 'Clerk Otto',      portrait: 'assets/trainers/student_m.png' },
+    'OTTO':         { name: 'Clerk Otto',      portrait: 'assets/trainers/student_m.png' },
+    'TOMAS':        { name: 'Lab Aide Tomas',  portrait: 'assets/trainers/scientist.png' },
+    'AIDE':         { name: 'Lab Aide Tomas',  portrait: 'assets/trainers/scientist.png' },
+    'AIDE_TOMAS':   { name: 'Lab Aide Tomas',  portrait: 'assets/trainers/scientist.png' },
+    'CAL':          { name: 'Scout Cal',       portrait: 'assets/trainers/schoolboy.png' },
+    'MIRA':         { name: 'Picnicker Mira',  portrait: 'assets/trainers/lass.png' },
+    'SIESTA':       { name: 'Rancher Siesta',  portrait: 'assets/trainers/herder.png' },
+    'FOREST':       { name: 'Rancher Forest',  portrait: 'assets/trainers/farmer.png' },
+    'HEIMSKUR':     { name: 'Heimskur',        portrait: 'assets/trainers/farmer.png' },
+    'BORIS':        { name: 'Farmer Boris',    portrait: 'assets/trainers/farmer.png' },
+    'FARMER_BORIS': { name: 'Farmer Boris',    portrait: 'assets/trainers/farmer.png' },
+    'RYKER':        { name: 'Ryker',           portrait: 'assets/trainers/herder.png' },
+    'YUI':          { name: 'Yui',             portrait: 'assets/trainers/florist.png' },
+    'MAPLE':        { name: 'Maple',           portrait: 'assets/trainers/lass.png' },
+    'DR_VANCE':     { name: 'Dr. Vance',       portrait: 'assets/trainers/scientist.png' },
+    'VANCE':        { name: 'Dr. Vance',       portrait: 'assets/trainers/scientist.png' },
+    'LUMI':         { name: 'Lumi',            portrait: 'assets/trainers/schoolboy.png' },
+    'LILLIA':       { name: 'Lillia',          portrait: 'assets/portraits/rival_mom.png' },
+    'LINDA':        { name: 'Linda',           portrait: 'assets/portraits/rival_mom.png' },
+    'ZERYN':        { name: 'Zeryn',           portrait: 'assets/trainers/student_m.png' },
+    'JINJOE':       { name: 'Jinjoe',          portrait: 'assets/trainers/student_f.png' },
+    'DAISY':        { name: 'Daisy',           portrait: 'assets/trainers/lass.png' },
+    'STEFAN':       { name: 'Stefan',          portrait: 'assets/trainers/kayden.png' },
+    'SCHOLAR_TIM':  { name: 'Scholar Tim',     portrait: 'assets/trainers/student_m.png' },
+    'TIM':          { name: 'Scholar Tim',     portrait: 'assets/trainers/student_m.png' },
+    'RONAN_S_MOM':  { name: "Ronan's Mom",     portrait: 'assets/portraits/rival_mom.png' },
+    'OLWEN':        { name: 'Olwen',           portrait: 'assets/portraits/rival_mom.png' },
+    'RIVAL_MOM':    { name: "Ronan's Mom",     portrait: 'assets/portraits/rival_mom.png' },
+    'MOTHER':       { name: "Ronan's Mom",     portrait: 'assets/portraits/rival_mom.png' },
   };
 
   // Creature thumbnail: real front sprite if loaded, else the drawn fallback.
@@ -143,24 +185,43 @@ const UI = (() => {
     let speakerName = opts.name || null;
     let speakerPortrait = opts.portrait || null;
     
-    // Automatically detect Speaker tag (e.g. "MAPLE: Welcome to Netoria!")
-    const prefixMatch = rawText.match(/^([A-Za-z0-9_]+):\s*([\s\S]*)$/);
+    // Automatically detect Speaker tag (e.g. "HICKORY: Welcome to Drapalla!", "YOU: ...", "???: ...")
+    const prefixMatch = rawText.match(/^([A-Za-z0-9_'. ?]{2,20}):\s*([\s\S]*)$/);
     if (prefixMatch) {
-      const tag = prefixMatch[1].toUpperCase();
-      if (SPEAKER_PROFILES[tag]) {
-        speakerName = speakerName || SPEAKER_PROFILES[tag].name;
-        speakerPortrait = speakerPortrait || SPEAKER_PROFILES[tag].portrait;
+      const rawSpeaker = prefixMatch[1].trim();
+      const normTag = rawSpeaker.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const playerName = (typeof Game !== 'undefined' && Game.player && Game.player.avatar && Game.player.avatar.name)
+        ? String(Game.player.avatar.name).trim()
+        : 'YOU';
+      const playerTag = playerName.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      if (rawSpeaker === '???') {
+        speakerName = speakerName || '???';
         displayText = prefixMatch[2];
+      } else if (normTag === 'YOU' || normTag === 'PLAYER' || (playerTag && normTag === playerTag)) {
+        speakerName = speakerName || playerName || 'YOU';
+        speakerPortrait = speakerPortrait || (typeof GameAssets !== 'undefined' && GameAssets.playerPortraitUrl
+          ? GameAssets.playerPortraitUrl()
+          : 'assets/portraits/player.png');
+        displayText = prefixMatch[2];
+      } else {
+        const prof = SPEAKER_PROFILES[rawSpeaker.toUpperCase()] || SPEAKER_PROFILES[normTag];
+        if (prof) {
+          speakerName = speakerName || prof.name;
+          speakerPortrait = speakerPortrait || prof.portrait;
+          displayText = prefixMatch[2];
+        }
       }
     }
-    
-    if (speakerPortrait && dlgPortrait && dlgPortraitWrap) {
+
+    const hasPortrait = !!(speakerPortrait && dlgPortrait && dlgPortraitWrap);
+    dlg.classList.toggle('no-portrait', !hasPortrait);
+    if (hasPortrait) {
       dlgPortrait.src = speakerPortrait;
       dlgPortraitWrap.classList.remove('hidden');
     } else if (dlgPortraitWrap) {
       dlgPortraitWrap.classList.add('hidden');
     }
-    
+
     if (speakerName && dlgName) {
       dlgName.textContent = speakerName;
       dlgName.classList.remove('hidden');
@@ -171,14 +232,17 @@ const UI = (() => {
     dlgText.textContent = '';
     let i = 0, skipped = false;
     const unsub = Input.listen(['a', 'b', 'start'], () => { skipped = true; });
-    while (i < displayText.length) {
-      if (skipped) { dlgText.textContent = displayText; break; }
-      i += 2;
-      dlgText.textContent = displayText.slice(0, i);
-      if (i % 6 === 0) Sfx.blip();
-      await wait(24);
+    try {
+      while (i < displayText.length) {
+        if (skipped) { dlgText.textContent = displayText; break; }
+        i += 2;
+        dlgText.textContent = displayText.slice(0, i);
+        if (i % 6 === 0) Sfx.blip();
+        await wait(24);
+      }
+    } finally {
+      unsub();
     }
-    unsub();
     if (opts.noWait) { if (!opts.keep) hideDialog(); return; }
     dlgArrow.classList.remove('hidden');
     await Input.waitButton('a', 'b', 'start');
@@ -189,12 +253,13 @@ const UI = (() => {
 
   async function sayLines(lines, opts = {}) {
     for (let i = 0; i < lines.length; i++) {
-      await say(lines[i], { keep: opts.keep || i < lines.length - 1 });
+      await say(lines[i], { ...opts, keep: opts.keep || i < lines.length - 1 });
     }
   }
 
   function setPrompt(text) {
     dlg.classList.remove('hidden');
+    dlg.classList.add('no-portrait');
     dlgArrow.classList.add('hidden');
     if (dlgPortraitWrap) dlgPortraitWrap.classList.add('hidden');
     if (dlgName) dlgName.classList.add('hidden');
@@ -203,6 +268,7 @@ const UI = (() => {
 
   function hideDialog() {
     dlg.classList.add('hidden');
+    dlg.classList.add('no-portrait');
     dlgText.textContent = '';
     dlgArrow.classList.add('hidden');
     if (dlgPortraitWrap) dlgPortraitWrap.classList.add('hidden');
@@ -310,6 +376,7 @@ const UI = (() => {
     return {
       root,
       name: root.querySelector('.ib-name'),
+      shiny: root.querySelector('.ib-shiny'),
       lv: root.querySelector('.ib-lv'),
       st: root.querySelector('.ib-status'),
       fill: root.querySelector('.hp-fill'),
@@ -328,12 +395,13 @@ const UI = (() => {
       e.root.classList.add('slide-enter');
     }
     e.name.textContent = creatureName(c);
+    if (e.shiny) e.shiny.classList.toggle('hidden', !c.shiny);
     e.lv.textContent = 'Lv' + c.level;
     setStatusChip(side, c.status);
     const frac = Math.max(0, c.hp / c.maxHp);
     e.fill.style.width = (frac * 100) + '%';
     e.fill.className = 'hp-fill ' + hpClass(frac);
-    if (e.hpnum) e.hpnum.textContent = `${Math.max(0, c.hp)}/ ${c.maxHp}`;
+    if (e.hpnum) e.hpnum.textContent = `${Math.max(0, c.hp)}/${c.maxHp}`;
     if (e.exp && side === 'player') e.exp.style.width = (expProgress(c) * 100) + '%';
   }
 
@@ -419,7 +487,7 @@ const UI = (() => {
         const frac = Math.max(0, hp / max);
         e.fill.style.width = (frac * 100) + '%';
         e.fill.className = 'hp-fill ' + hpClass(frac);
-        if (e.hpnum) e.hpnum.textContent = `${Math.max(0, hp)}/ ${max}`;
+        if (e.hpnum) e.hpnum.textContent = `${Math.max(0, hp)}/${max}`;
         if (k < 1) requestAnimationFrame(step); else res();
       }
       requestAnimationFrame(step);
@@ -440,171 +508,362 @@ const UI = (() => {
     });
   }
 
-  // ----- battle move menu -----
-  async function moveMenu(c) {
-    const box = document.createElement('div');
-    box.className = 'menu gba-box grid-menu';
-    Object.assign(box.style, {
-      left: '10px', bottom: '10px', width: '486px', height: '108px',
-      padding: '18px 20px',
-    });
-    const panel = document.createElement('div');
-    panel.className = 'gba-box';
-    panel.id = 'move-panel';
-    menuLayer.appendChild(box);
-    menuLayer.appendChild(panel);
-    const items = c.moves.map(m => {
-      const d = document.createElement('div');
-      d.className = 'mi';
-      d.textContent = MOVES[m.id].name;
-      box.appendChild(d);
-      return d;
-    });
-    let idx = 0;
-    const paint = () => {
-      items.forEach((d, i) => d.classList.toggle('sel', i === idx));
-      const m = c.moves[idx];
-      const tName = MOVES[m.id].type;
-      const tr = (GameAssets.TYPE_ICON_RECT && GameAssets.battleFx('type_status_icons'))
-        ? GameAssets.TYPE_ICON_RECT[tName]
-        : null;
-      const typeHtml = tr
-        ? `TYPE/ <span class="fr-type-badge" style="background-position:${-tr.x * 2}px ${-tr.y * 2}px" title="${tName}"></span>`
-        : `TYPE/${tName}`;
-      panel.innerHTML = `PP&nbsp;&nbsp;${m.pp}/${m.maxPp}<br>${typeHtml}`;
-    };
-    paint();
-    try {
-      while (true) {
-        const k = await Input.waitButton('up', 'down', 'left', 'right', 'a', 'b', 'start');
-        if (k === 'a' || k === 'start') {
-          if (c.moves[idx].pp <= 0) { Sfx.cancel(); setPrompt("There's no PP left for this move!"); await wait(900); continue; }
-          Sfx.select(); return idx;
-        }
-        if (k === 'b') { Sfx.cancel(); return -1; }
-        const n = items.length;
-        let next = idx;
-        if (k === 'left' && idx % 2 === 1) next = idx - 1;
-        if (k === 'right' && idx % 2 === 0 && idx + 1 < n) next = idx + 1;
-        if (k === 'up' && idx >= 2) next = idx - 2;
-        if (k === 'down' && idx + 2 < n) next = idx + 2;
-        if (next !== idx) { idx = next; Sfx.cursor(); paint(); }
+  function typeBadgeStyle(typeName) {
+    const s = (typeof VOID_TYPE_STYLE !== 'undefined' && VOID_TYPE_STYLE[typeName])
+      ? VOID_TYPE_STYLE[typeName]
+      : { bg: '#26344c', glow: '#6aa8d8', fg: '#eef6ff' };
+    return `background:${s.bg};border-color:${s.glow};color:${s.fg}`;
+  }
+
+  // ----- Pokémon Void 2x2 Battle Command Panel (FIGHT / BAG / PARTY / RUN) -----
+  function battleActionMenu(activeCreature) {
+    return new Promise((resolve) => {
+      setPrompt(`What will ${creatureName(activeCreature)} do?`);
+      if (dlg) dlg.classList.add('battle-prompt-split');
+
+      const box = document.createElement('div');
+      box.className = 'void-battle-cmd';
+      const defs = [
+        { id: 'fight', label: 'FIGHT', glyph: '&#10022;' },
+        { id: 'bag',   label: 'BAG',   icon: 'assets/items/potion.png' },
+        { id: 'party', label: 'PARTY', icon: 'assets/items/poke-ball.png' },
+        { id: 'run',   label: 'RUN',   glyph: '&#9664;' },
+      ];
+      let idx = 0;
+      let closed = false;
+      let unsub = null;
+
+      const btns = defs.map((d, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `vcmd-btn vcmd-${d.id}`;
+        const icoHtml = d.icon
+          ? `<img class="vcmd-ico" src="${d.icon}" alt="" onerror="this.style.display='none'" />`
+          : `<span class="vcmd-glyph">${d.glyph}</span>`;
+        b.innerHTML = `<span class="vcmd-arrow">&#9654;</span>${icoHtml}<span class="vcmd-lbl">${d.label}</span>`;
+        b.onmouseenter = () => {
+          if (closed || idx === i) return;
+          idx = i; Sfx.cursor(); paint();
+        };
+        b.onclick = () => {
+          if (closed) return;
+          idx = i; Sfx.select(); finish(i);
+        };
+        box.appendChild(b);
+        return b;
+      });
+      menuLayer.appendChild(box);
+
+      function paint() {
+        btns.forEach((b, i) => b.classList.toggle('sel', i === idx));
       }
-    } finally {
-      box.remove(); panel.remove();
+
+      function finish(choice) {
+        if (closed) return;
+        closed = true;
+        if (unsub) { unsub(); unsub = null; }
+        if (dlg) dlg.classList.remove('battle-prompt-split');
+        box.remove();
+        resolve(choice);
+      }
+
+      function armInput() {
+        if (closed) return;
+        if (unsub) unsub();
+        unsub = Input.listen(['up', 'down', 'left', 'right', 'a', 'start'], (k) => {
+          unsub = null;
+          if (closed) return;
+          if (k === 'a' || k === 'start') { Sfx.select(); finish(idx); return; }
+          let next = idx;
+          if (k === 'left' && idx % 2 === 1) next = idx - 1;
+          else if (k === 'right' && idx % 2 === 0) next = idx + 1;
+          else if (k === 'up' && idx >= 2) next = idx - 2;
+          else if (k === 'down' && idx < 2) next = idx + 2;
+          if (next !== idx) { idx = next; Sfx.cursor(); paint(); }
+          armInput();
+        });
+      }
+
+      paint();
+      armInput();
+    });
+  }
+
+  // ----- Pokémon Void Battle Move Deck -----
+  function moveMenu(c) {
+    return new Promise((resolve) => {
+      if (dlg) dlg.classList.remove('battle-prompt-split');
+      hideDialog();
+
+      const box = document.createElement('div');
+      box.className = 'void-move-grid';
+      const panel = document.createElement('div');
+      panel.className = 'void-move-panel';
+      panel.id = 'move-panel';
+      menuLayer.appendChild(box);
+      menuLayer.appendChild(panel);
+
+      let idx = 0;
+      let closed = false;
+      let unsub = null;
+      let noPpLocked = false;
+
+      const items = c.moves.map((m, i) => {
+        const mv = MOVES[m.id];
+        const ts = (typeof VOID_TYPE_STYLE !== 'undefined' && VOID_TYPE_STYLE[mv.type])
+          ? VOID_TYPE_STYLE[mv.type]
+          : { bg: '#26344c', glow: '#6aa8d8', fg: '#eef6ff' };
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'vmove-btn' + (m.pp <= 0 ? ' depleted' : '');
+        btn.style.setProperty('--mtype-glow', ts.glow);
+        btn.style.setProperty('--mtype-bg', ts.bg);
+        btn.innerHTML =
+          `<span class="vm-top"><span class="vm-arrow">&#9654;</span><span class="vm-name">${escHtml(mv.name)}</span></span>` +
+          `<span class="vm-meta"><span class="vm-type-tag" style="${typeBadgeStyle(mv.type)}">${escHtml(mv.type)}</span>` +
+          `<span class="vm-pp">PP ${m.pp}/${m.maxPp}</span></span>`;
+        btn.onmouseenter = () => {
+          if (closed || idx === i) return;
+          idx = i; Sfx.cursor(); paint();
+        };
+        btn.onclick = () => {
+          if (closed || noPpLocked) return;
+          idx = i;
+          tryPick();
+        };
+        box.appendChild(btn);
+        return btn;
+      });
+
+      function paint() {
+        items.forEach((d, i) => d.classList.toggle('sel', i === idx));
+        const m = c.moves[idx];
+        const mv = MOVES[m.id];
+        const catLbl = mv.cat === 'phys' ? 'PHYS' : mv.cat === 'spec' ? 'SPEC' : 'STAT';
+        const pwrLbl = mv.power > 0 ? `PWR ${mv.power}` : 'EFFECT';
+        panel.innerHTML =
+          `<div class="vmp-head">` +
+            `<span class="void-type-pill" style="${typeBadgeStyle(mv.type)}">${escHtml(mv.type)}</span>` +
+            `<span class="vmp-cat">${catLbl}</span>` +
+          `</div>` +
+          `<div class="vmp-stats">` +
+            `<span>${pwrLbl}</span>` +
+            `<span class="${m.pp <= 2 ? 'vmp-lowpp' : ''}">PP ${m.pp}/${m.maxPp}</span>` +
+          `</div>` +
+          `<button type="button" id="vmp-back" class="vmp-back-btn">X: BACK</button>`;
+        const backBtn = panel.querySelector('#vmp-back');
+        if (backBtn) backBtn.onclick = () => { if (!closed) { Sfx.cancel(); finish(-1); } };
+      }
+
+      function finish(choice) {
+        if (closed) return;
+        closed = true;
+        if (unsub) { unsub(); unsub = null; }
+        box.remove();
+        panel.remove();
+        resolve(choice);
+      }
+
+      function tryPick() {
+        if (c.moves[idx].pp <= 0) {
+          Sfx.cancel();
+          noPpLocked = true;
+          panel.querySelector('.vmp-stats').innerHTML = '<span class="vmp-lowpp">No PP left!</span>';
+          setTimeout(() => {
+            noPpLocked = false;
+            if (!closed) { paint(); armInput(); }
+          }, 700);
+          return;
+        }
+        Sfx.select();
+        finish(idx);
+      }
+
+      function armInput() {
+        if (closed || noPpLocked) return;
+        if (unsub) unsub();
+        unsub = Input.listen(['up', 'down', 'left', 'right', 'a', 'b', 'start'], (k) => {
+          unsub = null;
+          if (closed) return;
+          if (k === 'b') { Sfx.cancel(); finish(-1); return; }
+          if (k === 'a' || k === 'start') { tryPick(); return; }
+          const n = items.length;
+          let next = idx;
+          if (k === 'left' && idx % 2 === 1) next = idx - 1;
+          else if (k === 'right' && idx % 2 === 0 && idx + 1 < n) next = idx + 1;
+          else if (k === 'up' && idx >= 2) next = idx - 2;
+          else if (k === 'down' && idx + 2 < n) next = idx + 2;
+          if (next !== idx) { idx = next; Sfx.cursor(); paint(); }
+          armInput();
+        });
+      }
+
+      paint();
+      armInput();
+    });
+  }
+
+  function partyIconEl(c) {
+    const iUrl = GameAssets.iconUrl ? GameAssets.iconUrl(c.species) : null;
+    if (iUrl) {
+      const icon = document.createElement('div');
+      icon.className = 'void-party-icon' + (c.hp <= 0 ? ' fainted' : '');
+      icon.style.backgroundImage = `url('${iUrl}')`;
+      if (c.shiny) icon.style.filter = 'drop-shadow(0 0 4px #ffd84a)';
+      return icon;
     }
+    return creatureThumb(c.species, 48, c.shiny);
   }
 
   // ----- party screen -----
   // mode: 'view' | 'switch' | 'target'  forced: can't cancel
-  async function partyScreen(opts = {}) {
-    const party = Game.player.party;
-    const scr = document.createElement('div');
-    scr.className = 'full-screen';
-    scr.innerHTML = `<div class="fs-title">${opts.title || 'PARTY'}</div>
-      <div class="fs-foot">${opts.forced ? 'Z: choose' : 'Z: choose &nbsp; X: back'}</div>`;
-    const list = document.createElement('div');
-    scr.appendChild(list);
-    menuLayer.appendChild(scr);
+  function partyScreen(opts = {}) {
+    return new Promise((resolve) => {
+      const party = Game.player.party;
+      const scr = document.createElement('div');
+      scr.className = 'full-screen void-screen';
+      scr.innerHTML = `<div class="fs-title">${opts.title || 'PARTY'}</div>
+        <div class="fs-foot"><span>${opts.forced ? 'Z / CLICK: choose' : 'Z / CLICK: choose &nbsp; X: back'}</span>${opts.forced ? '' : '<button type="button" class="fs-back-btn">BACK</button>'}</div>`;
+      const list = document.createElement('div');
+      scr.appendChild(list);
+      menuLayer.appendChild(scr);
 
-    if (!party.length) {
-      list.innerHTML = '<div style="font-size:12px;color:#9ab;padding:20px;line-height:1.8">Your party is empty.<br>Visit Prof. MAPLE\'s lab for your first partner!</div>';
-      await Input.waitButton('a', 'b', 'start');
-      Sfx.cancel();
-      scr.remove();
-      return -1;
-    }
+      let closed = false;
+      let unsub = null;
+      let idx = 0;
 
-    function render(sel) {
-      list.innerHTML = '';
-      party.forEach((c, i) => {
-        const slot = document.createElement('div');
-        slot.className = 'party-slot' + (i === sel ? ' sel' : '') + (c.hp <= 0 ? ' fainted' : '');
-        const cv = creatureThumb(c.species, 48, c.shiny);
-        const frac = Math.max(0, c.hp / c.maxHp);
-        const cls = frac > 0.5 ? '' : frac > 0.2 ? 'mid' : 'low';
-        const stTag = c.hp <= 0 ? 'FNT' : c.status;
-        slot.appendChild(cv);
-        const info = document.createElement('div');
-        info.className = 'ps-info';
-        info.innerHTML = `<div class="ps-name">${creatureName(c)} <span style="color:#9ab">Lv${c.level}</span>
-            ${stTag ? `<span class="ps-st st-${stTag}">${stTag}</span>` : ''}</div>
-          <div class="ps-hpline"><div class="ps-hptrack"><div class="ps-hpfill ${cls}" style="width:${frac * 100}%"></div></div>
-          <span>${Math.max(0, c.hp)}/${c.maxHp}</span></div>`;
-        slot.appendChild(info);
-        list.appendChild(slot);
-      });
-    }
-
-    let idx = 0;
-    render(idx);
-    try {
-      while (true) {
-        const k = await Input.waitButton('up', 'down', 'a', 'b', 'start');
-        if (k === 'up') { idx = (idx - 1 + party.length) % party.length; Sfx.cursor(); render(idx); }
-        else if (k === 'down') { idx = (idx + 1) % party.length; Sfx.cursor(); render(idx); }
-        else if (k === 'b') {
-          if (opts.forced) { Sfx.cancel(); continue; }
-          Sfx.cancel(); return -1;
-        }
-        else if (k === 'a' || k === 'start') { Sfx.select(); return idx; }
+      function finish(val) {
+        if (closed) return;
+        closed = true;
+        if (unsub) { unsub(); unsub = null; }
+        scr.remove();
+        resolve(val);
       }
-    } finally {
-      scr.remove();
-    }
+
+      const backBtnP = scr.querySelector('.fs-back-btn');
+      if (backBtnP) backBtnP.onclick = () => { if (!closed) { Sfx.cancel(); finish(-1); } };
+
+      if (!party.length) {
+        list.innerHTML = '<div style="font-size:12px;color:#9ab;padding:20px;line-height:1.8">Your party is empty.<br>Visit Prof. HICKORY\'s Solar Lab for your first partner!</div>';
+        unsub = Input.listen(['a', 'b', 'start'], () => { Sfx.cancel(); finish(-1); });
+        return;
+      }
+
+      function render() {
+        list.innerHTML = '';
+        party.forEach((c, i) => {
+          const slot = document.createElement('div');
+          slot.className = 'party-slot' + (i === idx ? ' sel' : '') + (c.hp <= 0 ? ' fainted' : '');
+          slot.appendChild(partyIconEl(c));
+          const frac = Math.max(0, c.hp / c.maxHp);
+          const cls = frac > 0.5 ? '' : frac > 0.2 ? 'mid' : 'low';
+          const stTag = c.hp <= 0 ? 'FNT' : c.status;
+          const info = document.createElement('div');
+          info.className = 'ps-info';
+          info.innerHTML = `<div class="ps-name">${creatureName(c)}${c.shiny ? ' <span style="color:#ffd84a">&#9733;</span>' : ''} <span style="color:#9be4ff">Lv${c.level}</span>
+              ${stTag ? `<span class="ps-st st-${stTag}">${stTag}</span>` : ''}</div>
+            <div class="ps-hpline"><div class="ps-hptrack"><div class="ps-hpfill ${cls}" style="width:${frac * 100}%"></div></div>
+            <span>${Math.max(0, c.hp)}/${c.maxHp}</span></div>`;
+          slot.appendChild(info);
+          slot.onmouseenter = () => { if (!closed && idx !== i) { idx = i; Sfx.cursor(); render(); } };
+          slot.onclick = () => { if (!closed) { idx = i; Sfx.select(); finish(i); } };
+          list.appendChild(slot);
+        });
+      }
+
+      function armInput() {
+        if (closed) return;
+        if (unsub) unsub();
+        unsub = Input.listen(['up', 'down', 'a', 'b', 'start'], (k) => {
+          unsub = null;
+          if (closed) return;
+          if (k === 'up') { idx = (idx - 1 + party.length) % party.length; Sfx.cursor(); render(); armInput(); }
+          else if (k === 'down') { idx = (idx + 1) % party.length; Sfx.cursor(); render(); armInput(); }
+          else if (k === 'b') {
+            if (opts.forced) { Sfx.cancel(); armInput(); return; }
+            Sfx.cancel(); finish(-1);
+          } else if (k === 'a' || k === 'start') {
+            Sfx.select(); finish(idx);
+          }
+        });
+      }
+
+      render();
+      armInput();
+    });
   }
 
   // ----- bag screen -----
   // Returns itemId or null. opts: {inBattle}
-  async function bagScreen(opts = {}) {
-    const entries = Object.entries(Game.player.bag).filter(([, n]) => n > 0);
-    const scr = document.createElement('div');
-    scr.className = 'full-screen';
-    scr.innerHTML = `<div class="fs-title">BAG</div>
-      <div class="fs-foot">Z: use &nbsp; X: back</div>`;
-    const list = document.createElement('div');
-    const desc = document.createElement('div');
-    desc.className = 'bag-desc';
-    scr.appendChild(list); scr.appendChild(desc);
-    menuLayer.appendChild(scr);
+  function bagScreen(opts = {}) {
+    return new Promise((resolve) => {
+      const entries = Object.entries(Game.player.bag).filter(([, n]) => n > 0);
+      const scr = document.createElement('div');
+      scr.className = 'full-screen void-screen';
+      scr.innerHTML = `<div class="fs-title">BAG</div>
+        <div class="fs-foot"><span>Z / CLICK: use &nbsp; X: back</span><button type="button" class="fs-back-btn">BACK</button></div>`;
+      const list = document.createElement('div');
+      const desc = document.createElement('div');
+      desc.className = 'bag-desc';
+      scr.appendChild(list); scr.appendChild(desc);
+      menuLayer.appendChild(scr);
 
-    if (!entries.length) {
-      list.innerHTML = '<div style="font-size:12px;color:#9ab;padding:20px">The bag is empty.</div>';
-      await Input.waitButton('a', 'b', 'start');
-      Sfx.cancel();
-      scr.remove();
-      return null;
-    }
+      let closed = false;
+      let unsub = null;
+      let idx = 0;
 
-    let idx = 0;
-    const render = () => {
-      list.innerHTML = '';
-      entries.forEach(([id, n], i) => {
-        const row = document.createElement('div');
-        row.className = 'bag-row' + (i === idx ? ' sel' : '');
-        row.innerHTML = `<span>${itemIconHtml(id)}${ITEMS[id].name}</span><span>x${String(n).padStart(2, ' ')}</span>`;
-        list.appendChild(row);
-      });
-      desc.textContent = ITEMS[entries[idx][0]].desc;
-    };
-    render();
-    try {
-      while (true) {
-        const k = await Input.waitButton('up', 'down', 'a', 'b', 'start');
-        if (k === 'up') { idx = (idx - 1 + entries.length) % entries.length; Sfx.cursor(); render(); }
-        else if (k === 'down') { idx = (idx + 1) % entries.length; Sfx.cursor(); render(); }
-        else if (k === 'b') { Sfx.cancel(); return null; }
-        else if (k === 'a' || k === 'start') { Sfx.select(); return entries[idx][0]; }
+      function finish(val) {
+        if (closed) return;
+        closed = true;
+        if (unsub) { unsub(); unsub = null; }
+        scr.remove();
+        resolve(val);
       }
-    } finally {
-      scr.remove();
-    }
+
+      const backBtnB = scr.querySelector('.fs-back-btn');
+      if (backBtnB) backBtnB.onclick = () => { if (!closed) { Sfx.cancel(); finish(null); } };
+
+      if (!entries.length) {
+        list.innerHTML = '<div style="font-size:12px;color:#9ab;padding:20px">The bag is empty.</div>';
+        unsub = Input.listen(['a', 'b', 'start'], () => { Sfx.cancel(); finish(null); });
+        return;
+      }
+
+      function render() {
+        list.innerHTML = '';
+        entries.forEach(([id, n], i) => {
+          const row = document.createElement('div');
+          row.className = 'bag-row' + (i === idx ? ' sel' : '');
+          row.innerHTML = `<span>${itemIconHtml(id)}${ITEMS[id].name}</span><span>x${String(n).padStart(2, ' ')}</span>`;
+          row.onmouseenter = () => { if (!closed && idx !== i) { idx = i; Sfx.cursor(); render(); } };
+          row.onclick = () => { if (!closed) { idx = i; Sfx.select(); finish(entries[i][0]); } };
+          list.appendChild(row);
+        });
+        desc.textContent = ITEMS[entries[idx][0]].desc;
+      }
+
+      function armInput() {
+        if (closed) return;
+        if (unsub) unsub();
+        unsub = Input.listen(['up', 'down', 'a', 'b', 'start'], (k) => {
+          unsub = null;
+          if (closed) return;
+          if (k === 'up') { idx = (idx - 1 + entries.length) % entries.length; Sfx.cursor(); render(); armInput(); }
+          else if (k === 'down') { idx = (idx + 1) % entries.length; Sfx.cursor(); render(); armInput(); }
+          else if (k === 'b') { Sfx.cancel(); finish(null); }
+          else if (k === 'a' || k === 'start') { Sfx.select(); finish(entries[idx][0]); }
+        });
+      }
+
+      render();
+      armInput();
+    });
   }
 
   // ----- shop -----
   async function shopScreen() {
     const scr = document.createElement('div');
-    scr.className = 'full-screen';
+    scr.className = 'full-screen void-screen';
     scr.innerHTML = `<div class="fs-title">POKE MART</div>
       <div class="money-chip gba-box">$<span id="shop-money"></span></div>
       <div class="fs-foot">Z: buy &nbsp; LEFT/RIGHT: qty &nbsp; X: leave</div>`;
@@ -651,43 +910,71 @@ const UI = (() => {
     }
   }
 
-  // ----- starter choice -----
-  async function starterChoice() {
-    const ids = ['bulbasaur', 'charmander', 'squirtle'];
-    const scr = document.createElement('div');
-    scr.className = 'full-screen';
-    scr.innerHTML = `<div class="fs-title" style="text-align:center;margin-top:20px">CHOOSE YOUR PARTNER!</div>
-      <div id="starter-row"></div>
-      <div class="fs-foot">LEFT/RIGHT: browse &nbsp; Z: choose &nbsp; X/ESC: back</div>`;
-    menuLayer.appendChild(scr);
-    const row = scr.querySelector('#starter-row');
-    const cards = ids.map(id => {
-      const sp = SPECIES[id];
-      const card = document.createElement('div');
-      card.className = 'starter-card';
-      card.appendChild(creatureThumb(id, 96));
-      const t = sp.types[0];
-      card.insertAdjacentHTML('beforeend',
-        `<div class="sc-name">${sp.name}</div>
-         <div class="sc-type" style="background:${TYPES[t].color}">${t}</div>
-         <div class="sc-blurb">${sp.blurb}</div>`);
-      row.appendChild(card);
-      return card;
-    });
-    let idx = 1;
-    const paint = () => cards.forEach((c, i) => c.classList.toggle('sel', i === idx));
-    paint();
-    try {
-      while (true) {
-        const k = await Input.waitButton('left', 'right', 'a', 'b', 'start');
-        if (k === 'left') { idx = (idx + 2) % 3; Sfx.cursor(); paint(); }
-        else if (k === 'right') { idx = (idx + 1) % 3; Sfx.cursor(); paint(); }
-        else if (k === 'b') { Sfx.cancel(); return null; }
-        else { Sfx.select(); return ids[idx]; }
+  // ----- starter choice (Prof. Void sprite + Void starter cards) -----
+  function starterChoice() {
+    return new Promise((resolve) => {
+      const ids = ['bulbasaur', 'charmander', 'squirtle'];
+      const scr = document.createElement('div');
+      scr.className = 'full-screen void-screen';
+      scr.innerHTML =
+        `<div class="starter-prof-hdr">` +
+          `<img class="starter-prof-img" src="assets/trainers/professor.png" alt="Professor" onerror="this.style.display='none'" />` +
+          `<div class="starter-prof-txt">` +
+            `<div class="fs-title" style="margin:0 0 6px">CHOOSE YOUR PARTNER!</div>` +
+            `<div class="starter-prof-sub">Prof. HICKORY: Pick your Void research partner to begin your journey!</div>` +
+          `</div>` +
+        `</div>` +
+        `<div id="starter-row"></div>` +
+        `<div class="fs-foot">LEFT/RIGHT / CLICK: browse &nbsp; Z: choose &nbsp; X/ESC: back</div>`;
+      menuLayer.appendChild(scr);
+
+      const row = scr.querySelector('#starter-row');
+      let idx = 1;
+      let closed = false;
+      let unsub = null;
+
+      function finish(val) {
+        if (closed) return;
+        closed = true;
+        if (unsub) { unsub(); unsub = null; }
+        scr.remove();
+        resolve(val);
       }
-    } finally {
-      scr.remove();
-    }
+
+      const cards = ids.map((id, i) => {
+        const sp = SPECIES[id];
+        const card = document.createElement('div');
+        card.className = 'starter-card';
+        card.appendChild(creatureThumb(id, 96));
+        const t = sp.types[0];
+        card.insertAdjacentHTML('beforeend',
+          `<div class="sc-name">${sp.name}</div>
+           <div class="sc-type void-type-pill" style="${typeBadgeStyle(t)}">${t}</div>
+           <div class="sc-blurb">${sp.blurb}</div>`);
+        card.onmouseenter = () => { if (!closed && idx !== i) { idx = i; Sfx.cursor(); paint(); } };
+        card.onclick = () => { if (!closed) { idx = i; Sfx.select(); finish(id); } };
+        row.appendChild(card);
+        return card;
+      });
+
+      function paint() { cards.forEach((c, i) => c.classList.toggle('sel', i === idx)); }
+
+      function armInput() {
+        if (closed) return;
+        if (unsub) unsub();
+        unsub = Input.listen(['left', 'right', 'a', 'b', 'start'], (k) => {
+          unsub = null;
+          if (closed) return;
+          if (k === 'left') { idx = (idx + 2) % 3; Sfx.cursor(); paint(); armInput(); }
+          else if (k === 'right') { idx = (idx + 1) % 3; Sfx.cursor(); paint(); armInput(); }
+          else if (k === 'b') { Sfx.cancel(); finish(null); }
+          else { Sfx.select(); finish(ids[idx]); }
+        });
+      }
+
+      paint();
+      armInput();
+    });
   }
 
   // ----- save / import modals -----
@@ -695,16 +982,28 @@ const UI = (() => {
     return new Promise((resolve) => {
       const scr = document.createElement('div');
       scr.className = 'full-screen save-modal';
-      scr.innerHTML = `<div class="fs-title">SAVE CODE</div>
-        <div style="font-size:10px;line-height:1.8;color:#b8c4cc;margin-bottom:10px">
-          Copy this code somewhere safe. Use IMPORT CODE on the title screen to restore.<br>
-          (Also saved to this browser.)</div>
-        <textarea readonly></textarea>
-        <div class="modal-btns">
-          <button id="sm-copy">COPY</button>
-          <button id="sm-close">CLOSE</button>
+      scr.innerHTML = `
+        <div class="ts-card save-void-card">
+          <div class="ts-card-top">
+            <div class="ts-tab ts-tab-ready">
+              <img class="ts-badge-icon" src="assets/ui/quest/checked_icon.png" alt="" onerror="this.style.display='none'" />
+              <span>SAVE CODE</span>
+            </div>
+            <div class="ts-model-pill">LOCAL + EXPORT</div>
+          </div>
+          <div class="save-void-desc">
+            Copy this code somewhere safe. Use IMPORT CODE on the title screen to restore. (Also saved to this browser.)
+          </div>
+          <textarea class="save-void-textarea" readonly></textarea>
+          <div class="save-void-foot">
+            <span class="save-void-hint">ESC / X : CLOSE</span>
+            <div class="save-void-actions">
+              <button type="button" id="sm-copy" class="ts-btn ts-btn-primary save-void-btn">COPY CODE</button>
+              <button type="button" id="sm-close" class="ts-btn save-void-btn">CLOSE</button>
+            </div>
+          </div>
         </div>
-        <div class="fs-foot">X: close</div>`;
+      `;
       const ta = scr.querySelector('textarea');
       ta.value = code;
       menuLayer.appendChild(scr);
@@ -732,15 +1031,28 @@ const UI = (() => {
     return new Promise((resolve) => {
       const scr = document.createElement('div');
       scr.className = 'full-screen save-modal';
-      scr.innerHTML = `<div class="fs-title">IMPORT SAVE CODE</div>
-        <div style="font-size:10px;line-height:1.8;color:#b8c4cc;margin-bottom:10px">
-          Paste your save code below, then press LOAD.</div>
-        <textarea></textarea>
-        <div class="modal-btns">
-          <button id="im-load">LOAD</button>
-          <button id="im-cancel">CANCEL</button>
+      scr.innerHTML = `
+        <div class="ts-card save-void-card">
+          <div class="ts-card-top">
+            <div class="ts-tab">
+              <img class="ts-badge-icon" src="assets/ui/quest/ongoing_icon.png" alt="" onerror="this.style.display='none'" />
+              <span>IMPORT SAVE CODE</span>
+            </div>
+            <div class="ts-model-pill">POKÉLEARN SAVE</div>
+          </div>
+          <div class="save-void-desc">
+            Paste your save code below, then press LOAD to resume your adventure.
+          </div>
+          <textarea class="save-void-textarea" placeholder="Paste your save code here..."></textarea>
+          <div class="save-void-foot">
+            <span class="save-void-hint">ESC : CANCEL</span>
+            <div class="save-void-actions">
+              <button type="button" id="im-load" class="ts-btn ts-btn-primary save-void-btn">&#9654; LOAD</button>
+              <button type="button" id="im-cancel" class="ts-btn save-void-btn">CANCEL</button>
+            </div>
+          </div>
         </div>
-        <div class="fs-foot">ESC: cancel</div>`;
+      `;
       const ta = scr.querySelector('textarea');
       menuLayer.appendChild(scr);
       ta.focus();
@@ -757,6 +1069,880 @@ const UI = (() => {
         done(code);
       };
       scr.querySelector('#im-cancel').onclick = () => { Sfx.cancel(); done(null); };
+    });
+  }
+
+  function _voidCharDir(body) {
+    return body === 'ronan' ? 'Ronan' : (body === 'seren' ? 'Seren' : 'Nya');
+  }
+
+  function _paletteHex(entry) {
+    const mid = entry && entry[1] ? entry[1][2] : 0x7a88b8;
+    return '#' + (mid >>> 0).toString(16).padStart(6, '0');
+  }
+
+  function customizeModal() {
+    return new Promise((resolve) => {
+      const base = (typeof PlayerAvatar !== 'undefined')
+        ? PlayerAvatar.get()
+        : { body: 'nya', skin: 1, hair: 1, pose: 1, main: 0, secondary: 0, twoTone: false, name: 'TRAINER' };
+      const bodies = (typeof PlayerAvatar !== 'undefined')
+        ? PlayerAvatar.BODIES
+        : [{ id: 'nya', label: 'NYA' }, { id: 'ronan', label: 'RONAN' }, { id: 'seren', label: 'SEREN' }];
+      const voidData = (typeof VOID_PLAYER_ASSETS !== 'undefined') ? VOID_PLAYER_ASSETS : null;
+      const palette = (voidData && Array.isArray(voidData.PALETTE)) ? voidData.PALETTE : [];
+      const poses = (voidData && Array.isArray(voidData.POSES) && voidData.POSES.length)
+        ? voidData.POSES
+        : [{ id: 1, name: 'Normal' }, { id: 2, name: 'Clumsy' }, { id: 3, name: 'Sporadic' }];
+
+      const DIRS = ['down', 'left', 'up', 'right'];
+      const DIR_LABELS = { down: 'FRONT', left: 'LEFT', up: 'BACK', right: 'RIGHT' };
+      const ANIM_MODES = [
+        { view: 'overworld', label: 'WALK', speed: 190 },
+        { view: 'run', label: 'RUN', speed: 120 },
+        { view: 'fishing', label: 'FISH', speed: 240 },
+      ];
+
+      const draft = { ...base };
+      let colorTarget = 'main'; // 'main' | 'secondary'
+      let dirIdx = 0;
+      let animIdx = 0;
+      let walkFrame = 0;
+      let lastWalk = -1;
+      let rafId = null;
+      let closed = false;
+
+      const scr = document.createElement('div');
+      scr.className = 'full-screen cust-modal';
+      scr.innerHTML = `
+        <div class="ts-card cust-void-card">
+          <div class="ts-card-top">
+            <div class="ts-tab">
+              <img class="ts-badge-icon" src="assets/ui/quest/ongoing_icon.png" alt="" onerror="this.style.display='none'" />
+              <span>CHARACTER STUDIO</span>
+            </div>
+            <div class="ts-model-pill">POKÉMON VOID · ${palette.length || 42} HAIR SHADES</div>
+          </div>
+
+          <div class="cust-grid">
+            <div class="cust-preview-panel">
+              <div class="cust-portrait-badge" title="Dialog Portrait (UI)">
+                <canvas id="cm-portrait" class="cust-portrait-canvas" width="90" height="90"></canvas>
+              </div>
+              <div class="cust-plate-badge" title="Trainer Plate">
+                <canvas id="cm-plate" class="cust-portrait-canvas" width="128" height="128"></canvas>
+              </div>
+              <canvas id="cm-front" class="cust-front-canvas" width="160" height="160"></canvas>
+              <div class="cust-walk-strip">
+                <canvas id="cm-walk" class="cust-walk-canvas" width="64" height="64"></canvas>
+                <div class="cust-strip-btns">
+                  <button type="button" id="cm-mode" class="cust-turn-btn">&#9654; <span id="cm-mode-lbl">WALK</span></button>
+                  <button type="button" id="cm-turn" class="cust-turn-btn">&#8635; <span id="cm-dir-lbl">FRONT</span></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="cust-controls">
+              <div class="cust-two-col">
+                <div class="cust-section">
+                  <label class="cust-label" for="cm-name">TRAINER NAME</label>
+                  <input type="text" id="cm-name" class="ts-title-input cust-name-input" maxlength="12" value="${escHtml(draft.name)}" placeholder="TRAINER" />
+                </div>
+                <div class="cust-section">
+                  <div class="cust-label">CHARACTER</div>
+                  <div id="cm-bodies" class="cust-body-row"></div>
+                </div>
+              </div>
+
+              <div class="cust-two-col">
+                <div class="cust-section">
+                  <div class="cust-label">SKIN TONE</div>
+                  <div id="cm-skins" class="cust-swatch-row"></div>
+                </div>
+                <div class="cust-section">
+                  <div class="cust-label">HAIR STYLE</div>
+                  <div id="cm-hairs" class="cust-swatch-row"></div>
+                </div>
+              </div>
+
+              <div class="cust-section">
+                <div class="cust-label">BATTLE POSE</div>
+                <div id="cm-poses" class="cust-pose-row"></div>
+              </div>
+
+              <div class="cust-section cust-color-sec">
+                <div class="cust-color-bar">
+                  <span class="cust-label">HAIR COLOR</span>
+                  <div class="cust-color-tabs">
+                    <button type="button" id="cm-tab-main" class="cust-mini-tab active">MAIN</button>
+                    <button type="button" id="cm-tab-sec" class="cust-mini-tab">ACCENT</button>
+                    <label class="cust-2tone-chk"><input type="checkbox" id="cm-twotone" /> 2-TONE</label>
+                  </div>
+                  <span id="cm-color-name" class="cust-color-name">Original</span>
+                </div>
+                <div id="cm-palette" class="cust-palette-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cust-foot">
+            <button type="button" id="cm-rand" class="ts-btn cust-btn">&#127922; RANDOM</button>
+            <div class="cust-foot-right">
+              <button type="button" id="cm-save" class="ts-btn ts-btn-primary cust-btn">&#10004; SAVE</button>
+              <button type="button" id="cm-cancel" class="ts-btn cust-btn">CANCEL</button>
+            </div>
+          </div>
+        </div>
+      `;
+      menuLayer.appendChild(scr);
+
+      const frontCv = scr.querySelector('#cm-front');
+      const portCv = scr.querySelector('#cm-portrait');
+      const plateCv = scr.querySelector('#cm-plate');
+      const walkCv = scr.querySelector('#cm-walk');
+      const fCtx = frontCv.getContext('2d');
+      const pCtx = portCv.getContext('2d');
+      const plCtx = plateCv.getContext('2d');
+      const wCtx = walkCv.getContext('2d');
+      const nameEl = scr.querySelector('#cm-name');
+      const dirLbl = scr.querySelector('#cm-dir-lbl');
+      const modeLbl = scr.querySelector('#cm-mode-lbl');
+      const bodiesEl = scr.querySelector('#cm-bodies');
+      const skinsEl = scr.querySelector('#cm-skins');
+      const hairsEl = scr.querySelector('#cm-hairs');
+      const posesEl = scr.querySelector('#cm-poses');
+      const paletteEl = scr.querySelector('#cm-palette');
+      const colorNameEl = scr.querySelector('#cm-color-name');
+      const tabMainBtn = scr.querySelector('#cm-tab-main');
+      const tabSecBtn = scr.querySelector('#cm-tab-sec');
+      const twoToneChk = scr.querySelector('#cm-twotone');
+
+      function drawWalk() {
+        if (closed) return;
+        const dir = DIRS[dirIdx];
+        const mode = ANIM_MODES[animIdx];
+        const row = (typeof CHAR_ROW !== 'undefined' && CHAR_ROW[dir] !== undefined) ? CHAR_ROW[dir] : 0;
+        const sheet = (typeof GameAssets !== 'undefined' && GameAssets.customComposite)
+          ? GameAssets.customComposite(mode.view, draft, drawPreviews)
+          : null;
+        wCtx.imageSmoothingEnabled = false;
+        wCtx.clearRect(0, 0, 64, 64);
+        if (sheet) {
+          const fw = sheet.width / 4;
+          const fh = sheet.height / 4;
+          const scale = Math.min(64 / fw, 64 / fh);
+          const dw = Math.round(fw * scale);
+          const dh = Math.round(fh * scale);
+          wCtx.drawImage(sheet, walkFrame * fw, row * fh, fw, fh, (64 - dw) / 2, (64 - dh) / 2, dw, dh);
+        } else if (typeof Sprites !== 'undefined') {
+          wCtx.drawImage(Sprites.human('player', dir), 16, 12, 32, 40);
+        }
+      }
+
+      function drawPreviews() {
+        if (closed) return;
+        const front = (typeof GameAssets !== 'undefined' && GameAssets.customComposite)
+          ? GameAssets.customComposite('front', draft, drawPreviews)
+          : null;
+        fCtx.imageSmoothingEnabled = false;
+        fCtx.clearRect(0, 0, 160, 160);
+        if (front) {
+          fCtx.drawImage(front, 0, 0, 160, 160);
+        } else if (typeof Sprites !== 'undefined') {
+          fCtx.drawImage(Sprites.human('player', 'down'), 32, 16, 96, 128);
+        }
+
+        const port = (typeof GameAssets !== 'undefined' && GameAssets.customComposite)
+          ? GameAssets.customComposite('portrait', draft, drawPreviews)
+          : null;
+        pCtx.imageSmoothingEnabled = false;
+        pCtx.clearRect(0, 0, 90, 90);
+        if (port) pCtx.drawImage(port, 0, 0, 90, 90);
+
+        const plate = (typeof GameAssets !== 'undefined' && GameAssets.customComposite)
+          ? GameAssets.customComposite('plate', draft, drawPreviews)
+          : null;
+        plCtx.imageSmoothingEnabled = false;
+        plCtx.clearRect(0, 0, 128, 128);
+        if (plate) plCtx.drawImage(plate, 0, 0, 128, 128);
+
+        drawWalk();
+      }
+
+      function refreshControls() {
+        const cDir = _voidCharDir(draft.body);
+        bodiesEl.innerHTML = bodies.map(b =>
+          `<button type="button" data-body="${b.id}" class="ts-btn ts-btn-sm ${draft.body === b.id ? 'ts-btn-primary' : ''}">${b.label}</button>`
+        ).join('');
+        bodiesEl.querySelectorAll('button').forEach(btn => {
+          btn.onclick = () => {
+            if (draft.body === btn.dataset.body) return;
+            draft.body = btn.dataset.body;
+            Sfx.cursor();
+            refreshControls();
+            drawPreviews();
+          };
+        });
+
+        skinsEl.innerHTML = [1, 2, 3, 4].map(n =>
+          `<button type="button" data-skin="${n}" class="cust-swatch ${draft.skin === n ? 'active' : ''}" title="Skin ${n}">` +
+            `<img src="assets/player-assets/${cDir}/skin_ui/${n}.png" alt="${n}" onerror="this.onerror=null;this.src='assets/custom/${draft.body}/skin_ui/${n}.png'" />` +
+          `</button>`
+        ).join('');
+        skinsEl.querySelectorAll('button').forEach(btn => {
+          btn.onclick = () => {
+            draft.skin = Number(btn.dataset.skin);
+            Sfx.cursor();
+            refreshControls();
+            drawPreviews();
+          };
+        });
+
+        hairsEl.innerHTML = [1, 2, 3, 4].map(n =>
+          `<button type="button" data-hair="${n}" class="cust-swatch ${draft.hair === n ? 'active' : ''}" title="Hair ${n}">` +
+            `<img src="assets/player-assets/${cDir}/hair_ui/${n}.png" alt="${n}" onerror="this.onerror=null;this.src='assets/custom/${draft.body}/hair_ui/${n}.png'" />` +
+          `</button>`
+        ).join('');
+        hairsEl.querySelectorAll('button').forEach(btn => {
+          btn.onclick = () => {
+            draft.hair = Number(btn.dataset.hair);
+            Sfx.cursor();
+            refreshControls();
+            drawPreviews();
+          };
+        });
+
+        posesEl.innerHTML = poses.map(p =>
+          `<button type="button" data-pose="${p.id}" class="ts-btn ts-btn-sm cust-pose-btn ${draft.pose === p.id ? 'ts-btn-primary' : ''}">${escHtml(p.name.toUpperCase())}</button>`
+        ).join('');
+        posesEl.querySelectorAll('button').forEach(btn => {
+          btn.onclick = () => {
+            draft.pose = Number(btn.dataset.pose);
+            Sfx.cursor();
+            refreshControls();
+            drawPreviews();
+          };
+        });
+
+        twoToneChk.checked = !!draft.twoTone;
+        tabMainBtn.classList.toggle('active', colorTarget === 'main');
+        tabSecBtn.classList.toggle('active', colorTarget === 'secondary');
+        tabSecBtn.classList.toggle('dim', !draft.twoTone);
+        const curIdx = colorTarget === 'secondary' ? draft.secondary : draft.main;
+        colorNameEl.textContent = curIdx > 0 && palette[curIdx - 1] ? palette[curIdx - 1][0] : 'Original';
+
+        let chips = `<button type="button" data-cidx="0" class="cust-color-chip cust-color-orig ${curIdx === 0 ? 'active' : ''}" title="Original Hair Color">ORIG</button>`;
+        for (let i = 0; i < palette.length; i++) {
+          const idx = i + 1;
+          const entry = palette[i];
+          const hex = _paletteHex(entry);
+          chips += `<button type="button" data-cidx="${idx}" class="cust-color-chip ${curIdx === idx ? 'active' : ''}" style="background:${hex}" title="${escHtml(entry[0])}"></button>`;
+        }
+        paletteEl.innerHTML = chips;
+        paletteEl.querySelectorAll('button').forEach(btn => {
+          btn.onclick = () => {
+            const val = Number(btn.dataset.cidx);
+            if (colorTarget === 'secondary') {
+              draft.secondary = val;
+              if (val > 0) draft.twoTone = true;
+            } else {
+              draft.main = val;
+            }
+            Sfx.cursor();
+            refreshControls();
+            drawPreviews();
+          };
+        });
+      }
+
+      tabMainBtn.onclick = () => {
+        colorTarget = 'main';
+        Sfx.cursor();
+        refreshControls();
+      };
+      tabSecBtn.onclick = () => {
+        colorTarget = 'secondary';
+        draft.twoTone = true;
+        if (!draft.secondary) draft.secondary = draft.main || 18;
+        Sfx.cursor();
+        refreshControls();
+        drawPreviews();
+      };
+      twoToneChk.onchange = () => {
+        draft.twoTone = !!twoToneChk.checked;
+        if (!draft.twoTone && colorTarget === 'secondary') colorTarget = 'main';
+        if (draft.twoTone && !draft.secondary) draft.secondary = draft.main ? ((draft.main % Math.max(1, palette.length)) + 1) : 18;
+        Sfx.cursor();
+        refreshControls();
+        drawPreviews();
+      };
+
+      function done(result) {
+        if (closed) return;
+        closed = true;
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        unsub();
+        scr.remove();
+        Input.clearPressed();
+        resolve(result);
+      }
+
+      const unsub = Input.listen(['b'], () => { Sfx.cancel(); done(null); });
+
+      scr.querySelector('#cm-mode').onclick = () => {
+        animIdx = (animIdx + 1) % ANIM_MODES.length;
+        if (modeLbl) modeLbl.textContent = ANIM_MODES[animIdx].label;
+        Sfx.cursor();
+        drawWalk();
+      };
+
+      scr.querySelector('#cm-turn').onclick = () => {
+        dirIdx = (dirIdx + 1) % DIRS.length;
+        if (dirLbl) dirLbl.textContent = DIR_LABELS[DIRS[dirIdx]];
+        Sfx.cursor();
+        drawWalk();
+      };
+
+      scr.querySelector('#cm-rand').onclick = () => {
+        draft.body = bodies[randInt(0, bodies.length - 1)].id;
+        draft.skin = randInt(1, 4);
+        draft.hair = randInt(1, 4);
+        draft.pose = randInt(1, poses.length);
+        draft.main = palette.length ? randInt(0, palette.length) : 0;
+        draft.twoTone = palette.length > 0 && Math.random() < 0.35;
+        draft.secondary = draft.twoTone ? randInt(1, palette.length) : 0;
+        Sfx.cursor();
+        refreshControls();
+        drawPreviews();
+      };
+
+      scr.querySelector('#cm-save').onclick = () => {
+        draft.name = nameEl.value;
+        const saved = (typeof PlayerAvatar !== 'undefined') ? PlayerAvatar.set(draft) : { ...draft };
+        if (typeof GameAssets !== 'undefined' && GameAssets.customComposite) {
+          for (const v of ['front', 'overworld', 'run', 'back', 'portrait', 'plate', 'portrait2']) {
+            GameAssets.customComposite(v, saved);
+          }
+        }
+        Sfx.statUp();
+        toast(`Saved ${saved.name} (${saved.body.toUpperCase()})!`);
+        done(saved);
+      };
+
+      scr.querySelector('#cm-cancel').onclick = () => { Sfx.cancel(); done(null); };
+
+      refreshControls();
+      drawPreviews();
+
+      function tick(ts) {
+        if (closed) return;
+        const f = Math.floor(ts / ANIM_MODES[animIdx].speed) % 4;
+        if (f !== lastWalk) {
+          lastWalk = f;
+          walkFrame = f;
+          drawWalk();
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+      rafId = requestAnimationFrame(tick);
+    });
+  }
+
+  // Verified fast-travel spawn spots for playable Void hubs.
+  const REGION_TRAVEL_DEST = {
+    hometown:    { map: 'hometown',    x: 34, y: 37, facing: 'up' },
+    lab_grounds: { map: 'lab_grounds', x: 23, y: 17, facing: 'up' },
+    route1:      { map: 'route1',      x: 18, y: 26, facing: 'right' },
+    stonegate:   { map: 'stonegate',   x: 38, y: 22, facing: 'up' },
+  };
+  const MAP_TO_REGION_SLUG = {
+    hometown: 'saudade-town', bedroom: 'saudade-town', house: 'saudade-town',
+    rexhouse: 'saudade-town', seren_house: 'saudade-town', radio_studio: 'saudade-town',
+    saudade_h1: 'saudade-town', saudade_h2: 'saudade-town', saudade_h3: 'saudade-town',
+    old_gym: 'saudade-town',
+    lab_grounds: 'eventide-forest', lab: 'eventide-forest',
+    route1: 'route-1',
+    stonegate: 'limerico-town', healstone: 'limerico-town', shop1: 'limerico-town',
+    study_library: 'limerico-town', gym: 'limerico-town',
+    limerico_barn: 'limerico-town', limerico_h1: 'limerico-town', limerico_h2: 'limerico-town',
+    limerico_h3: 'limerico-town', limerico_h4: 'limerico-town',
+  };
+
+  function regionMapScreen(opts = {}) {
+    return new Promise((resolve) => {
+      const regions = (typeof VOID_REGION !== 'undefined' && Array.isArray(VOID_REGION)) ? VOID_REGION : [];
+      const catalog = (typeof VOID_MAP_CATALOG !== 'undefined' && Array.isArray(VOID_MAP_CATALOG)) ? VOID_MAP_CATALOG : [];
+      const curMap = opts.current || ((typeof Game !== 'undefined' && Game.player) ? Game.player.map : 'hometown');
+      const curRegionSlug = MAP_TO_REGION_SLUG[curMap] || 'saudade-town';
+
+      let viewMode = 'region'; // 'region' | 'area'
+      let selectedSlug = (catalog.find(c => c.overworldMapId === curMap) || catalog[0] || {}).slug || 'saudade-town';
+      let selectedRegionSlug = curRegionSlug;
+      let zoom = 1;
+      const zoomRef = { current: 1 };
+      const dragRef = { current: null };
+      const suppressClick = { current: false };
+      let closed = false;
+
+      const scr = document.createElement('div');
+      scr.className = 'full-screen region-modal';
+      scr.innerHTML = `
+        <div class="ts-card region-void-card">
+          <div class="ts-card-top region-topbar">
+            <div class="ts-tab">
+              <img class="ts-badge-icon" src="assets/ui/quest/ongoing_icon.png" alt="" onerror="this.style.display='none'" />
+              <span>DRAPALLA REGION ATLAS</span>
+            </div>
+            <div class="region-top-controls">
+              <button type="button" id="rm-mode-region" class="ts-btn ts-btn-sm region-mode-btn ts-btn-primary">OVERVIEW</button>
+              <button type="button" id="rm-mode-area" class="ts-btn ts-btn-sm region-mode-btn">AREA MAP</button>
+              <button type="button" id="rm-zoom-out" class="cust-turn-btn" title="Zoom Out">-</button>
+              <span id="rm-zoom-lbl" class="region-zoom-lbl">100%</span>
+              <button type="button" id="rm-zoom-in" class="cust-turn-btn" title="Zoom In">+</button>
+              <button type="button" id="rm-zoom-reset" class="cust-turn-btn" title="Reset Zoom">1:1</button>
+              <button type="button" id="rm-close" class="cust-turn-btn region-close-btn">CLOSE</button>
+            </div>
+          </div>
+
+          <div class="region-layout">
+            <div id="rm-viewport" class="region-viewport">
+              <div id="rm-stage" class="region-stage">
+                <img id="rm-img" class="region-img" alt="Drapalla Region" />
+                <svg id="rm-svg" class="region-svg" viewBox="0 0 480 320" preserveAspectRatio="none"></svg>
+                <div id="rm-pin" class="region-pin" title="You are here">HERE</div>
+              </div>
+            </div>
+
+            <div class="region-sidebar">
+              <div id="rm-detail" class="region-detail">
+                <div class="region-detail-head">
+                  <div id="rm-d-title" class="region-d-title">SAUDADE TOWN</div>
+                  <span id="rm-d-concept" class="region-d-concept"></span>
+                </div>
+                <div id="rm-d-desc" class="region-d-desc"></div>
+                <div class="region-d-actions">
+                  <button type="button" id="rm-inspect" class="ts-btn ts-btn-sm">INSPECT AREA</button>
+                  <button type="button" id="rm-travel" class="ts-btn ts-btn-sm ts-btn-primary hidden">TRAVEL HERE</button>
+                </div>
+              </div>
+              <div id="rm-list" class="region-list"></div>
+            </div>
+          </div>
+        </div>
+      `;
+      menuLayer.appendChild(scr);
+
+      const viewport = scr.querySelector('#rm-viewport');
+      const stage = scr.querySelector('#rm-stage');
+      const imgEl = scr.querySelector('#rm-img');
+      const svgEl = scr.querySelector('#rm-svg');
+      const pinEl = scr.querySelector('#rm-pin');
+      const zoomLbl = scr.querySelector('#rm-zoom-lbl');
+      const modeRegionBtn = scr.querySelector('#rm-mode-region');
+      const modeAreaBtn = scr.querySelector('#rm-mode-area');
+      const dTitle = scr.querySelector('#rm-d-title');
+      const dConcept = scr.querySelector('#rm-d-concept');
+      const dDesc = scr.querySelector('#rm-d-desc');
+      const inspectBtn = scr.querySelector('#rm-inspect');
+      const travelBtn = scr.querySelector('#rm-travel');
+      const listEl = scr.querySelector('#rm-list');
+
+      // Base fit dimensions inside the ~428x382 viewport
+      let baseW = 420;
+      let baseH = 280;
+
+      function updateStageSize() {
+        const w = Math.round(baseW * zoom);
+        const h = Math.round(baseH * zoom);
+        stage.style.width = w + 'px';
+        stage.style.height = h + 'px';
+        zoomLbl.textContent = Math.round(zoom * 100) + '%';
+      }
+
+      function zoomAt(nextZoom, clientX, clientY) {
+        const prev = zoom;
+        const clamped = Math.max(0.8, Math.min(4, nextZoom));
+        if (Math.abs(clamped - prev) < 0.005) return;
+        const rect = viewport.getBoundingClientRect();
+        const ox = clientX !== undefined ? (clientX - rect.left) : rect.width / 2;
+        const oy = clientY !== undefined ? (clientY - rect.top) : rect.height / 2;
+        const relX = (viewport.scrollLeft + ox) / (baseW * prev);
+        const relY = (viewport.scrollTop + oy) / (baseH * prev);
+        zoom = clamped;
+        zoomRef.current = clamped;
+        updateStageSize();
+        viewport.scrollLeft = Math.max(0, relX * baseW * zoom - ox);
+        viewport.scrollTop = Math.max(0, relY * baseH * zoom - oy);
+      }
+
+      // Wire VoidMapGestures for pointer drag + multi-touch pinch
+      const gestures = (typeof VoidMapGestures === 'function')
+        ? VoidMapGestures({
+            dragRef,
+            suppressClick,
+            zoomRef,
+            zoomAt,
+            setDragging: (on) => viewport.classList.toggle('dragging', !!on),
+          })
+        : null;
+
+      if (gestures) {
+        viewport.addEventListener('pointerdown', gestures.startDrag);
+        viewport.addEventListener('pointermove', gestures.moveDrag);
+        viewport.addEventListener('pointerup', gestures.endDrag);
+        viewport.addEventListener('pointercancel', gestures.endDrag);
+      }
+
+      function onWheel(e) {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+        zoomAt(zoom * factor, e.clientX, e.clientY);
+      }
+      viewport.addEventListener('wheel', onWheel, { passive: false });
+
+      function selectedEntry() {
+        return catalog.find(c => c.slug === selectedSlug)
+          || catalog.find(c => c.regionSlug === selectedRegionSlug)
+          || null;
+      }
+
+      function placeCurrentPin() {
+        if (viewMode !== 'region') { pinEl.classList.add('hidden'); return; }
+        const pathEl = svgEl.querySelector(`path[data-rslug="${curRegionSlug}"]`);
+        if (pathEl && typeof pathEl.getBBox === 'function') {
+          try {
+            const b = pathEl.getBBox();
+            if (b.width > 0 || b.height > 0) {
+              pinEl.style.left = (((b.x + b.width / 2) / 480) * 100) + '%';
+              pinEl.style.top = (((b.y + b.height / 2) / 320) * 100) + '%';
+              pinEl.classList.remove('hidden');
+              return;
+            }
+          } catch (e) { /* fallback */ }
+        }
+        pinEl.classList.add('hidden');
+      }
+
+      function buildRegionSvg() {
+        svgEl.innerHTML = regions.map(r => {
+          const cls = ['region-poly'];
+          if (r.slug === selectedRegionSlug) cls.push('active');
+          if (r.slug === curRegionSlug) cls.push('current');
+          return `<path data-rslug="${escHtml(r.slug)}" d="${escHtml(r.path)}" class="${cls.join(' ')}"><title>${escHtml(r.name)}</title></path>`;
+        }).join('');
+        svgEl.querySelectorAll('path').forEach(p => {
+          p.addEventListener('click', () => {
+            if (suppressClick.current) { suppressClick.current = false; return; }
+            const rslug = p.dataset.rslug;
+            selectedRegionSlug = rslug;
+            const match = catalog.find(c => c.regionSlug === rslug && c.overworldMapId)
+              || catalog.find(c => c.regionSlug === rslug);
+            if (match) selectedSlug = match.slug;
+            else selectedSlug = '__region__' + rslug;
+            Sfx.cursor();
+            renderState();
+          });
+        });
+      }
+
+      function renderDetailAndList() {
+        const entry = selectedEntry();
+        const regNode = regions.find(r => r.slug === selectedRegionSlug);
+        dTitle.textContent = entry ? entry.name : (regNode ? regNode.name.toUpperCase() : 'DRAPALLA');
+        dConcept.textContent = entry ? entry.concept : 'Void Region Landmark';
+        dDesc.textContent = entry
+          ? entry.summary
+          : `${regNode ? regNode.name : 'This landmark'} appears across the Drapalla Region overview. Select any starred HUB to travel there!`;
+
+        inspectBtn.textContent = viewMode === 'area' ? 'REGION OVERVIEW' : 'VIEW AREA ART';
+        inspectBtn.disabled = !entry;
+        inspectBtn.classList.toggle('dim', !entry);
+
+        const destId = entry && entry.overworldMapId;
+        if (destId && REGION_TRAVEL_DEST[destId]) {
+          travelBtn.classList.remove('hidden');
+          travelBtn.textContent = destId === curMap ? 'ALREADY HERE' : 'TRAVEL HERE';
+          travelBtn.disabled = (destId === curMap);
+        } else {
+          travelBtn.classList.add('hidden');
+        }
+
+        listEl.innerHTML = catalog.map(c => {
+          const isHub = !!c.overworldMapId;
+          const isCur = c.overworldMapId && c.overworldMapId === curMap;
+          const isSel = c.slug === selectedSlug;
+          return `<button type="button" data-slug="${escHtml(c.slug)}" class="region-item ${isSel ? 'active' : ''} ${isHub ? 'hub' : ''}">` +
+            `<span class="region-item-name">${escHtml(c.name)}</span>` +
+            (isCur ? `<span class="region-pill cur">HERE</span>` : (isHub ? `<span class="region-pill hub">&#9733; HUB</span>` : `<span class="region-pill">ART</span>`)) +
+          `</button>`;
+        }).join('');
+        listEl.querySelectorAll('button').forEach(btn => {
+          btn.onclick = () => {
+            const c = catalog.find(x => x.slug === btn.dataset.slug);
+            if (!c) return;
+            selectedSlug = c.slug;
+            selectedRegionSlug = c.regionSlug || 'drapalla-region';
+            Sfx.cursor();
+            if (viewMode === 'area') loadMapImage();
+            renderDetailAndList();
+            highlightSvg();
+          };
+        });
+      }
+
+      function highlightSvg() {
+        svgEl.querySelectorAll('path').forEach(p => {
+          p.classList.toggle('active', p.dataset.rslug === selectedRegionSlug);
+          p.classList.toggle('current', p.dataset.rslug === curRegionSlug);
+        });
+      }
+
+      function loadMapImage() {
+        const entry = selectedEntry();
+        const url = (viewMode === 'area' && entry)
+          ? `assets/maps/void/${entry.file}`
+          : 'assets/maps/void/drapalla-region.png';
+        svgEl.classList.toggle('hidden', viewMode !== 'region');
+        if (viewMode === 'region') {
+          baseW = 420; baseH = 280;
+          updateStageSize();
+        }
+        imgEl.onload = () => {
+          if (viewMode === 'area' && imgEl.naturalWidth && imgEl.naturalHeight) {
+            const fit = Math.min(420 / imgEl.naturalWidth, 350 / imgEl.naturalHeight);
+            baseW = Math.max(240, Math.round(imgEl.naturalWidth * fit));
+            baseH = Math.max(160, Math.round(imgEl.naturalHeight * fit));
+          } else {
+            baseW = 420; baseH = 280;
+          }
+          updateStageSize();
+          placeCurrentPin();
+        };
+        imgEl.src = url;
+      }
+
+      function renderState() {
+        modeRegionBtn.classList.toggle('ts-btn-primary', viewMode === 'region');
+        modeAreaBtn.classList.toggle('ts-btn-primary', viewMode === 'area');
+        loadMapImage();
+        highlightSvg();
+        renderDetailAndList();
+        placeCurrentPin();
+      }
+
+      function done(dest) {
+        if (closed) return;
+        closed = true;
+        viewport.removeEventListener('wheel', onWheel);
+        unsub();
+        scr.remove();
+        Input.clearPressed();
+        resolve(dest || null);
+      }
+
+      const unsub = Input.listen(['b'], () => { Sfx.cancel(); done(null); });
+      scr.querySelector('#rm-close').onclick = () => { Sfx.cancel(); done(null); };
+      scr.querySelector('#rm-zoom-in').onclick = () => { Sfx.cursor(); zoomAt(zoom * 1.3); };
+      scr.querySelector('#rm-zoom-out').onclick = () => { Sfx.cursor(); zoomAt(zoom / 1.3); };
+      scr.querySelector('#rm-zoom-reset').onclick = () => {
+        Sfx.cursor();
+        zoom = 1; zoomRef.current = 1;
+        updateStageSize();
+        viewport.scrollLeft = 0; viewport.scrollTop = 0;
+      };
+      modeRegionBtn.onclick = () => {
+        if (viewMode === 'region') return;
+        viewMode = 'region';
+        zoom = 1; zoomRef.current = 1;
+        Sfx.cursor();
+        renderState();
+      };
+      modeAreaBtn.onclick = () => {
+        if (viewMode === 'area') return;
+        if (!selectedEntry() && catalog.length) selectedSlug = catalog[0].slug;
+        viewMode = 'area';
+        zoom = 1; zoomRef.current = 1;
+        Sfx.cursor();
+        renderState();
+      };
+      inspectBtn.onclick = () => {
+        viewMode = viewMode === 'area' ? 'region' : 'area';
+        zoom = 1; zoomRef.current = 1;
+        Sfx.select();
+        renderState();
+      };
+      travelBtn.onclick = () => {
+        const entry = selectedEntry();
+        const dest = entry && REGION_TRAVEL_DEST[entry.overworldMapId];
+        if (!dest || dest.map === curMap) return;
+        Sfx.select();
+        done(dest);
+      };
+
+      buildRegionSvg();
+      renderState();
+    });
+  }
+
+  function trainerCardScreen() {
+    return new Promise((resolve) => {
+      const scr = document.createElement('div');
+      scr.className = 'full-screen trainer-card-modal';
+      menuLayer.appendChild(scr);
+      let closed = false;
+
+      function renderCard() {
+        if (closed) return;
+        const p = (typeof Game !== 'undefined' && Game.player) ? Game.player : {};
+        const av = (typeof PlayerAvatar !== 'undefined')
+          ? PlayerAvatar.get()
+          : { body: 'nya', skin: 1, hair: 1, pose: 1, main: 0, secondary: 0, twoTone: false, name: 'TRAINER' };
+        const voidData = (typeof VOID_PLAYER_ASSETS !== 'undefined') ? VOID_PLAYER_ASSETS : null;
+        const poses = (voidData && voidData.POSES) || [];
+        const palette = (voidData && voidData.PALETTE) || [];
+        const poseName = (poses[(av.pose || 1) - 1] && poses[(av.pose || 1) - 1].name) || 'Normal';
+        const colorName = (av.main > 0 && palette[av.main - 1]) ? palette[av.main - 1][0] : 'Original';
+        const locName = (typeof MAPS !== 'undefined' && p.map && MAPS[p.map]) ? MAPS[p.map].name : 'SAUDADE TOWN';
+        const flags = p.flags || {};
+        const badges = Array.isArray(p.badges) ? p.badges : [];
+        const party = Array.isArray(p.party) ? p.party : [];
+
+        const rivals = [
+          { name: 'RONAN', done: !!flags.tr_rex, img: 'assets/portraits/rival.png', note: 'Lab Trial' },
+          { name: 'NYA',   done: !!flags.tr_nya, img: 'assets/portraits/nia.png',   note: 'Route 1' },
+          { name: 'SEREN', done: !!flags.tr_seren, img: 'assets/portraits/seren.png', note: 'Limerico Town' },
+        ];
+        const allRivals = rivals.every(r => r.done);
+        const growthEarned = badges.length >= 1 || !!flags.tr_mason;
+        const culinaryEarned = badges.length >= 2 || allRivals;
+
+        scr.innerHTML = `
+          <div class="ts-card tcard-void-card">
+            <div class="ts-card-top">
+              <div class="ts-tab">
+                <img class="ts-badge-icon" src="assets/ui/quest/ongoing_icon.png" alt="" onerror="this.style.display='none'" />
+                <span>TRAINER CARD</span>
+              </div>
+              <div class="tcard-top-right">
+                <div class="ts-model-pill">${escHtml(av.name)} · ${escHtml(poseName.toUpperCase())}</div>
+                <button type="button" id="tc-close" class="cust-turn-btn">CLOSE</button>
+              </div>
+            </div>
+
+            <div class="tcard-grid">
+              <div class="tcard-hero">
+                <div class="tcard-minis">
+                  <canvas id="tc-plate" class="tcard-mini-cv" width="128" height="128" title="Player Plate"></canvas>
+                  <canvas id="tc-ui2" class="tcard-mini-cv" width="90" height="90" title="Trainer Card UI2"></canvas>
+                </div>
+                <canvas id="tc-front" class="tcard-front-cv" width="160" height="160"></canvas>
+                <div class="tcard-sub">${escHtml(av.body.toUpperCase())} · ${escHtml(colorName)}${av.twoTone ? ' (2T)' : ''}</div>
+                <button type="button" id="tc-edit" class="ts-btn ts-btn-sm ts-btn-primary">CUSTOMIZE LOOK</button>
+              </div>
+
+              <div class="tcard-info">
+                <div class="tcard-stats">
+                  <div class="tcard-stat"><span>LOCATION</span><strong>${escHtml(locName)}</strong></div>
+                  <div class="tcard-stat"><span>CREDITS</span><strong>$${Number(p.money || 0)}</strong></div>
+                  <div class="tcard-stat"><span>BADGES</span><strong>${badges.length} EARNED</strong></div>
+                  <div class="tcard-stat"><span>STARTER</span><strong>${flags.starter_id && SPECIES[flags.starter_id] ? escHtml(SPECIES[flags.starter_id].name) : 'NONE'}</strong></div>
+                </div>
+
+                <div class="tcard-block">
+                  <div class="cust-label">ACTIVE PARTY (${party.length}/6)</div>
+                  <div id="tc-party" class="tcard-party"></div>
+                </div>
+
+                <div class="tcard-block">
+                  <div class="cust-label">THREE RIVALS CHALLENGE</div>
+                  <div class="tcard-rivals">
+                    ${rivals.map(r => `
+                      <div class="tcard-rival ${r.done ? 'done' : ''}">
+                        <img src="${r.img}" alt="${r.name}" onerror="this.style.display='none'" />
+                        <div class="tcard-rival-meta">
+                          <strong>${r.name}</strong>
+                          <span>${r.done ? 'CLEARED' : r.note}</span>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="tcard-block">
+                  <div class="cust-label">VOID BADGE CASE</div>
+                  <div class="tcard-badges">
+                    <div class="tcard-badge ${growthEarned ? 'earned' : 'locked'}">
+                      <img src="assets/player-assets/badges/GROWTH_BADGE.png" alt="Growth Badge" onerror="this.style.display='none'" />
+                      <span>GROWTH BADGE · ${growthEarned ? 'EARNED' : 'LIMERICO GYM'}</span>
+                    </div>
+                    <div class="tcard-badge ${culinaryEarned ? 'earned' : 'locked'}">
+                      <img src="assets/player-assets/badges/CULINARY_BADGE.png" alt="Culinary Badge" onerror="this.style.display='none'" />
+                      <span>HARMONY BADGE · ${culinaryEarned ? 'EARNED' : 'BEAT 3 RIVALS'}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const partyEl = scr.querySelector('#tc-party');
+        if (party.length) {
+          party.forEach(mon => {
+            const slot = document.createElement('div');
+            slot.className = 'tcard-mon';
+            slot.appendChild(creatureThumb(mon.species, 28, mon.shiny));
+            const lv = document.createElement('span');
+            lv.textContent = 'Lv' + mon.lv;
+            slot.appendChild(lv);
+            partyEl.appendChild(slot);
+          });
+        } else {
+          partyEl.innerHTML = '<span class="tcard-empty">Visit Prof. HICKORY\'s lab to meet your first partner!</span>';
+        }
+
+        function drawSprites() {
+          if (closed) return;
+          const front = GameAssets.customComposite('front', av, drawSprites);
+          const plate = GameAssets.customComposite('plate', av, drawSprites);
+          const ui2 = GameAssets.customComposite('portrait2', av, drawSprites)
+            || GameAssets.customComposite('portrait', av, drawSprites);
+          const paint = (sel, img, w, h, fb) => {
+            const cv = scr.querySelector(sel);
+            if (!cv) return;
+            const cx = cv.getContext('2d');
+            cx.imageSmoothingEnabled = false;
+            cx.clearRect(0, 0, w, h);
+            if (img) cx.drawImage(img, 0, 0, w, h);
+            else if (fb) fb(cx);
+          };
+          paint('#tc-front', front, 160, 160, (cx) => {
+            if (typeof Sprites !== 'undefined') cx.drawImage(Sprites.human('player', 'down'), 32, 16, 96, 128);
+          });
+          paint('#tc-plate', plate, 128, 128);
+          paint('#tc-ui2', ui2, 90, 90);
+        }
+        drawSprites();
+
+        scr.querySelector('#tc-close').onclick = () => { Sfx.cancel(); done(); };
+        scr.querySelector('#tc-edit').onclick = async () => {
+          Sfx.select();
+          const res = await customizeModal();
+          if (res) renderCard();
+        };
+      }
+
+      function done() {
+        if (closed) return;
+        closed = true;
+        unsub();
+        scr.remove();
+        Input.clearPressed();
+        resolve();
+      }
+
+      const unsub = Input.listen(['b'], () => { Sfx.cancel(); done(); });
+      renderCard();
     });
   }
 
@@ -981,7 +2167,7 @@ const UI = (() => {
                 <div class="ai-verdict-banner ${v}">${vTitle}</div>
                 ${badgeBanner}
                 ${reactHtml}
-                <div class="ai-ref-box"><strong>Prof. Ada's Insight:</strong> ${escHtml(turnResult.reference_answer)}</div>
+                <div class="ai-ref-box"><strong>Prof. Hickory's Insight:</strong> ${escHtml(turnResult.reference_answer)}</div>
                 <div class="ai-telem-grid">
                   <div>GRADER: ${escHtml(turnResult.grader.graded_by)}</div>
                   <div>DKT MASTERY C${cid}: ${mBefore}% &rarr; <strong>${mAfter}%</strong></div>
@@ -1833,7 +3019,7 @@ const UI = (() => {
       let errorMsg = '';
 
       const wrap = document.createElement('div');
-      wrap.style.cssText = 'position:absolute;inset:0;pointer-events:auto;z-index:20;';
+      wrap.className = 'ts-overlay';
       menuLayer.appendChild(wrap);
 
       function done(result) {
@@ -1846,39 +3032,53 @@ const UI = (() => {
         const unlocked = Boolean(uploadedCourse && !uploading);
         const stMeta = (typeof AITutor !== 'undefined' && AITutor.getStatus) ? AITutor.getStatus() : {};
         const vlmTag = ((stMeta.models && stMeta.models.vlm && stMeta.models.vlm.short_name) || 'QWEN3-VL-8B').toUpperCase();
-        const dinoTag = ((stMeta.models && stMeta.models.dino && stMeta.models.dino.name) || 'LLMDET-LARGE').toUpperCase();
+        const dinoTag = ((stMeta.models && stMeta.models.dino && stMeta.models.dino.name) || 'LLMDET-LARGE')
+          .toUpperCase()
+          .replace(/\s*\(OFFLINE FALLBACK\)/i, ' · OFFLINE');
+        const statusIcon = unlocked ? 'checked_icon.png' : 'ongoing_icon.png';
         wrap.innerHTML = `
-          <div style="position:absolute;left:16px;bottom:42px;width:210px;background:rgba(12,20,34,0.95);border:3px solid #f0e8d0;border-radius:8px;padding:10px;box-shadow:0 6px 18px rgba(0,0,0,0.6)">
-            <div style="font-size:8px;color:#f8d048;margin-bottom:8px;text-align:center">MAIN MENU</div>
-            ${hasSave ? '<button type="button" id="ts-continue" class="ai-btn-primary" style="width:100%;margin-bottom:7px;background:#2a4870;border-color:#78b8f8">CONTINUE</button>' : ''}
-            <button type="button" id="ts-newgame" class="ai-btn-primary" ${unlocked ? '' : 'disabled'} style="width:100%;margin-bottom:7px;${unlocked ? 'background:#1d6b42;border-color:#58f898;color:#fff;cursor:pointer;box-shadow:0 0 12px rgba(88,248,152,0.45)' : 'background:#222c3c;border-color:#445268;color:#7888a0;opacity:0.58;cursor:not-allowed'}">
-              ${unlocked ? '&#9654; NEW GAME' : '&#128274; NEW GAME'}
-            </button>
-            <button type="button" id="ts-import" class="ai-btn-mini" style="width:100%;padding:6px 8px">IMPORT CODE</button>
-            <div style="font-family:var(--dialog-font);font-size:13.5px;color:${unlocked ? '#78f8a8' : '#b8c8dc'};margin-top:6px;line-height:1.2;text-align:center">
+          <div class="ts-card ts-menu-card">
+            <div class="ts-tab">MAIN MENU</div>
+            <div class="ts-menu-stack">
+              ${hasSave ? '<button type="button" id="ts-continue" class="ts-btn">CONTINUE</button>' : ''}
+              <button type="button" id="ts-newgame" class="ts-btn ${unlocked ? 'ts-btn-primary' : 'ts-btn-locked'}" ${unlocked ? '' : 'disabled'}>
+                ${unlocked ? '&#9654; NEW GAME' : '&#128274; NEW GAME'}
+              </button>
+              <button type="button" id="ts-import" class="ts-btn ts-btn-sm">IMPORT CODE</button>
+              <button type="button" id="ts-customize" class="ts-btn ts-btn-sm">CUSTOMIZE</button>
+              <div class="ts-demo-row">
+                <button type="button" id="ts-demo" class="ts-btn ts-btn-sm ts-btn-demo">&#9658; BATTLE</button>
+                <button type="button" id="ts-demo-ow" class="ts-btn ts-btn-sm ts-btn-ow">&#9733; WORLD</button>
+              </div>
+            </div>
+            <div class="ts-menu-hint ${unlocked ? 'ready' : ''}">
               ${unlocked ? 'Course verified! Click NEW GAME to begin.' : 'Upload a course on the right to unlock NEW GAME.'}
             </div>
           </div>
 
-          <div style="position:absolute;right:16px;bottom:42px;width:448px;background:rgba(12,20,34,0.95);border:3px solid ${unlocked ? '#58f898' : '#58a8f8'};border-radius:8px;padding:10px 12px;box-shadow:0 6px 18px rgba(0,0,0,0.6)">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-              <span style="font-size:8px;color:${unlocked ? '#58f898' : '#68c8ff'};white-space:nowrap">&#128218; INSERT COURSE</span>
-              <span style="font-size:7px;color:#f8d048;white-space:nowrap">${escHtml(vlmTag)} + ${escHtml(dinoTag)}</span>
+          <div class="ts-card ts-course-card ${unlocked ? 'ts-card-ready' : ''}">
+            <div class="ts-card-top">
+              <div class="ts-tab ${unlocked ? 'ts-tab-ready' : ''}">
+                <img class="ts-badge-icon" src="assets/ui/quest/${statusIcon}" alt="" onerror="this.style.display='none'" />
+                <span>INSERT COURSE</span>
+              </div>
+              <div class="ts-model-pill">${escHtml(vlmTag)} + ${escHtml(dinoTag)}</div>
             </div>
-            <div style="background:#09111c;border:1px dashed #4a82bc;border-radius:5px;padding:6px 8px;margin-bottom:6px">
-              <input type="file" id="ts-course-file" accept=".pdf,.pptx,.ppt,.docx,.doc,image/*" ${uploading ? 'disabled' : ''} style="width:100%;font-size:11.5px;color:#dce8f6;cursor:pointer" />
+            <div class="ts-file-slot">
+              <input type="file" id="ts-course-file" class="ts-file-input" accept=".pdf,.pptx,.ppt,.docx,.doc,image/*" ${uploading ? 'disabled' : ''} />
             </div>
-            <div style="display:flex;gap:6px;margin-bottom:6px">
-              <input type="text" id="ts-course-title" ${uploading ? 'disabled' : ''} value="${escHtml((uploadedCourse && uploadedCourse.course_title) || '')}" placeholder="Course Title (auto-filled from file name)" style="flex:1;background:#09111c;color:#fff;border:1px solid #35547a;border-radius:4px;padding:5px 8px;font-family:var(--dialog-font);font-size:15px" />
-              <button type="button" id="ts-upload-btn" class="ai-btn-primary" ${uploading ? 'disabled' : ''} style="width:auto;padding:5px 12px;white-space:nowrap">
+            <div class="ts-course-row">
+              <input type="text" id="ts-course-title" class="ts-title-input" ${uploading ? 'disabled' : ''} value="${escHtml((uploadedCourse && uploadedCourse.course_title) || '')}" placeholder="Course Title (auto-filled from file name)" />
+              <button type="button" id="ts-upload-btn" class="ts-btn ts-btn-upload" ${uploading ? 'disabled' : ''}>
                 ${uploading ? 'ANALYZING...' : (unlocked ? 'RE-UPLOAD' : '&#9889; UPLOAD')}
               </button>
             </div>
-            <div style="background:#0a1220;border:1px solid #2b4464;border-radius:4px;height:12px;overflow:hidden;margin-bottom:5px">
-              <div id="ts-prog-bar" style="height:100%;width:${progressPct}%;background:${unlocked ? '#38e888' : '#48a0f8'};transition:width 0.35s ease"></div>
+            <div class="ts-prog-track">
+              <div id="ts-prog-bar" class="ts-prog-fill ${unlocked ? 'ready' : ''}" style="width:${progressPct}%"></div>
             </div>
-            <div id="ts-prog-text" style="font-family:var(--dialog-font);font-size:14.5px;color:${errorMsg ? '#ff8888' : (unlocked ? '#78f8a8' : '#b8d4f0')};line-height:1.25">
-              ${escHtml(errorMsg || progressStep)}
+            <div class="ts-status-row ${errorMsg ? 'err' : (unlocked ? 'ready' : '')}">
+              <img class="ts-badge-icon" src="assets/ui/quest/${statusIcon}" alt="" onerror="this.style.display='none'" />
+              <span id="ts-prog-text">${escHtml(errorMsg || progressStep)}</span>
             </div>
           </div>
         `;
@@ -1890,6 +3090,24 @@ const UI = (() => {
         const impBtn = wrap.querySelector('#ts-import');
         if (impBtn) {
           impBtn.onclick = () => { Sfx.select(); done({ action: 'IMPORT CODE' }); };
+        }
+        const custBtn = wrap.querySelector('#ts-customize');
+        if (custBtn) {
+          custBtn.onclick = async () => {
+            Sfx.select();
+            custBtn.disabled = true;
+            try { await customizeModal(); } finally {
+              custBtn.disabled = false;
+            }
+          };
+        }
+        const demoBtn = wrap.querySelector('#ts-demo');
+        if (demoBtn) {
+          demoBtn.onclick = () => { Sfx.select(); done({ action: 'DEMO BATTLE' }); };
+        }
+        const demoOwBtn = wrap.querySelector('#ts-demo-ow');
+        if (demoOwBtn) {
+          demoOwBtn.onclick = () => { Sfx.select(); done({ action: 'DEMO OVERWORLD' }); };
         }
         const newBtn = wrap.querySelector('#ts-newgame');
         if (newBtn) {
@@ -3466,11 +4684,142 @@ const UI = (() => {
     });
   }
 
+  let locBannerTimer = null;
+  function showLocationBanner(title) {
+    const scr = $('screen');
+    if (!scr || !title) return;
+    if (locBannerTimer) { clearTimeout(locBannerTimer); locBannerTimer = null; }
+    const old = scr.querySelector('.void-loc-banner');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = 'void-loc-banner';
+    el.textContent = String(title).toUpperCase();
+    scr.appendChild(el);
+    locBannerTimer = setTimeout(() => { el.remove(); locBannerTimer = null; }, 2550);
+  }
+
+  let questBannerTimer = null;
+  function showQuestBanner(title, subtitle = '', opts = {}) {
+    const scr = $('screen');
+    if (!scr || !title) return;
+    if (questBannerTimer) { clearTimeout(questBannerTimer); questBannerTimer = null; }
+    const old = scr.querySelector('.void-quest-banner');
+    if (old) old.remove();
+    if (opts.completed) Sfx.questComplete();
+    else Sfx.questReceived();
+    const el = document.createElement('div');
+    el.className = 'void-quest-banner';
+    const artUrl = opts.completed
+      ? 'assets/ui/quest/main_quest_completed.png'
+      : 'assets/ui/quest/main_quest_accepted.png';
+    el.innerHTML = `
+      <img class="void-quest-banner-art" src="${artUrl}" onerror="this.remove()" alt="" />
+      <div class="void-quest-tag">&#9733; ${opts.completed ? 'QUEST COMPLETED' : 'QUEST ACCEPTED'}: ${escHtml(title)}</div>
+      ${subtitle ? `<div class="void-quest-sub">${escHtml(subtitle)}</div>` : ''}
+    `;
+    scr.appendChild(el);
+    questBannerTimer = setTimeout(() => { el.remove(); questBannerTimer = null; }, 3350);
+  }
+
+  async function incomingCallIntro(ctx = {}) {
+    const scr = $('screen');
+    if (!scr) return;
+    const courseTitle = ctx.courseTitle || 'your active course';
+    const concepts = Array.isArray(ctx.concepts) ? ctx.concepts : [];
+    const topConcepts = concepts.slice(0, 3).map(c => c.title || c.id).filter(Boolean);
+    const conceptNote = topConcepts.length
+      ? `Right now our lab curriculum highlights ${topConcepts.join(', ')}.`
+      : 'Our lab curriculum adapts smoothly to every lecture slide you explore.';
+
+    Sfx.playBgm('intro', { loop: true, vol: 0.42 });
+
+    const callEl = document.createElement('div');
+    callEl.className = 'void-call-screen ringing';
+    callEl.innerHTML = `
+      <div class="void-call-header"><span class="void-call-dot"></span><span class="call-status">INCOMING CALL...</span></div>
+      <div class="void-call-stage"></div>
+      <button type="button" class="void-call-ring-btn">ANSWER CALL (Z / ENTER)</button>
+    `;
+    scr.appendChild(callEl);
+    await fadeIn(220);
+
+    const statusEl = callEl.querySelector('.call-status');
+    const stageEl = callEl.querySelector('.void-call-stage');
+    const ringBtn = callEl.querySelector('.void-call-ring-btn');
+    let ringTimer = null;
+
+    try {
+      ringBtn.onclick = () => Input.press('a');
+      ringTimer = setInterval(() => {
+        if (callEl.classList.contains('ringing')) Sfx.blip();
+      }, 950);
+      Sfx.blip();
+      await Input.waitButton('a', 'b', 'start');
+      Sfx.select();
+      if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+      ringBtn.remove();
+      callEl.classList.remove('ringing');
+      statusEl.textContent = 'CONNECTED · DRAPALLA COMMS';
+
+      const profCard = document.createElement('div');
+      profCard.className = 'void-call-card';
+      profCard.innerHTML = `<img src="assets/portraits/prof.png" alt="Professor Hickory" /><div class="void-call-label">PROF. HICKORY</div>`;
+      stageEl.appendChild(profCard);
+
+      await say(`HICKORY: Hello there! Sorry for calling so early in the morning — this is Professor HICKORY from the Solar Lab!`);
+      await say(`HICKORY: Welcome to Drapalla's adaptive study expedition centered on "${courseTitle}"!`);
+
+      const profImg = profCard.querySelector('img');
+      if (profImg) profImg.src = 'assets/portraits/prof_smile.png';
+
+      const tamCard = document.createElement('div');
+      tamCard.className = 'void-call-card companion';
+      tamCard.appendChild(creatureThumb('bulbasaur', 84, false));
+      const tamLbl = document.createElement('div');
+      tamLbl.className = 'void-call-label';
+      tamLbl.textContent = 'TAMATOO';
+      tamCard.appendChild(tamLbl);
+      stageEl.appendChild(tamCard);
+      Sfx.statUp();
+
+      await say(`HICKORY: My partner TAMATOO and I just finished preparing three starter partners and calibrating your AI study gear. ${conceptNote}`);
+      await say(`HICKORY: Before you head down, let's verify your Trainer profile on our comm link — remind me who I'm speaking with!`);
+
+      await customizeModal();
+      if (typeof Game !== 'undefined' && Game.player && typeof PlayerAvatar !== 'undefined') {
+        Game.player.avatar = PlayerAvatar.get();
+      }
+      const chosenName = (typeof Game !== 'undefined' && Game.player && Game.player.avatar && Game.player.avatar.name)
+        ? Game.player.avatar.name
+        : 'TRAINER';
+
+      await say(`HICKORY: Of course — good morning, ${chosenName}! Come by my Solar Lab south of Saudade Town whenever you're ready.`);
+
+      const pecanCard = document.createElement('div');
+      pecanCard.className = 'void-call-card companion';
+      pecanCard.innerHTML = `<img src="assets/portraits/pecan.png" alt="Assistant Pecan" /><div class="void-call-label">PECAN</div>`;
+      stageEl.appendChild(pecanCard);
+
+      await say(`PECAN: Rise and shine, ${chosenName}! Ronan, Nya, Seren and I are waiting outside your front door — hurry downstairs!`);
+
+      statusEl.textContent = 'CALL ENDED';
+      callEl.classList.add('ended');
+      Sfx.cancel();
+      await wait(380);
+      await fadeOut(220);
+    } finally {
+      if (ringTimer) clearInterval(ringTimer);
+      callEl.remove();
+      hideDialog();
+    }
+  }
+
   return {
     init, say, sayLines, setPrompt, hideDialog, choose, yesNo, toast,
+    showLocationBanner, showQuestBanner, incomingCallIntro,
     fadeOut, fadeIn, flashScreen,
     setBox, setStatusChip, setEnemyBalls, hideBoxes, setBattleAiPill, animateHp, animateExp,
-    moveMenu, partyScreen, bagScreen, shopScreen, starterChoice,
-    saveModal, importModal, askEncounterModal, npcChatModal, oralCoachScreen, questScreen, dinoDiagramScreen, titleCourseMenu,
+    battleActionMenu, moveMenu, partyScreen, bagScreen, shopScreen, starterChoice,
+    saveModal, importModal, customizeModal, regionMapScreen, trainerCardScreen, askEncounterModal, npcChatModal, oralCoachScreen, questScreen, dinoDiagramScreen, titleCourseMenu,
   };
 })();

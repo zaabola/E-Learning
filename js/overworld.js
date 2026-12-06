@@ -8,12 +8,17 @@ const RIVAL_COUNTER = { bulbasaur: 'charmander', charmander: 'squirtle', squirtl
 const Overworld = (() => {
   const TILE = 16, VIEW_W = 240, VIEW_H = 160;
   const STEP_TIME = 0.18;   // seconds per tile
+const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
   const FACE_DELAY = 0.07;  // tap-to-turn grace period
 
   let moving = null;        // { fromX, fromY, t }
   let faceTimer = 0;
   let bumpCooldown = 0;
   let blockedDir = null;    // direction of a gate that just refused us; re-arm on release
+  let escortActors = [];
+  let escortPlayer = null;
+  let playerEmote = null;
+  const dustPuffs = [];
 
   function map() { return MAPS[Game.player.map]; }
   function mapW() { return map().rows[0].length; }
@@ -33,6 +38,7 @@ const Overworld = (() => {
     const ch = tileAt(x, y);
     if (ch === null) return true;
     if (SOLID_TILES.has(ch)) return true;
+    if (Game.player.map === 'moms_room' && !Game.player.flags.moms_room_gift && x === 8 && y === 4) return true;
     // tiles under a building image are solid (doors stay enterable)
     if (ch !== 'D' && GameAssets.decalSolid(Game.player.map, x, y)) return true;
     if (npcAt(x, y)) return true;
@@ -50,12 +56,16 @@ const Overworld = (() => {
 
   // ---------------- update ----------------
   function update(dt) {
+    for (let i = dustPuffs.length - 1; i >= 0; i--) {
+      dustPuffs[i].life -= dt;
+      if (dustPuffs[i].life <= 0) dustPuffs.splice(i, 1);
+    }
     if (Game.mode !== 'overworld' || Game.busy) return;
     const p = Game.player;
     if (bumpCooldown > 0) bumpCooldown -= dt;
 
     if (moving) {
-      moving.t += dt / STEP_TIME;
+      moving.t += dt / (moving.run ? RUN_STEP_TIME : STEP_TIME);
       if (moving.t >= 1) {
         moving = null;
         onStepComplete();
@@ -92,7 +102,12 @@ const Overworld = (() => {
       if (bumpCooldown <= 0) { Sfx.bump(); bumpCooldown = 0.4; }
       return;
     }
-    moving = { fromX: p.x, fromY: p.y, t: 0 };
+    // Holding B outdoors = Pokémon Void running shoes (Run sheet + faster steps + light dust puff).
+    const isRun = !!(Input.held.b && map().outdoor);
+    if (isRun && dustPuffs.length < 18) {
+      dustPuffs.push({ x: p.x * TILE + 8, y: p.y * TILE + 14, life: 0.24 });
+    }
+    moving = { fromX: p.x, fromY: p.y, t: 0, run: isRun };
     p.x = tx; p.y = ty;
   }
 
@@ -139,39 +154,255 @@ const Overworld = (() => {
   }
 
   // ---------------- warps & links ----------------
+  function expandWaypoints(pts) {
+    if (!pts || !pts.length) return [];
+    const out = [[pts[0][0], pts[0][1]]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      let [x, y] = pts[i];
+      const [tx, ty] = pts[i + 1];
+      while (x !== tx || y !== ty) {
+        if (x < tx) x++;
+        else if (x > tx) x--;
+        else if (y < ty) y++;
+        else if (y > ty) y--;
+        out.push([x, y]);
+      }
+    }
+    return out;
+  }
+
+  function sampleRunnerAt(path, delayTiles, sec, tileSec, run, endFacing) {
+    const L = path.length;
+    if (L <= 1) {
+      return { px: path[0][0] * TILE, py: path[0][1] * TILE, facing: endFacing || 'down', frame: 0, run: false, finished: true };
+    }
+    const startSec = (delayTiles || 0) * tileSec;
+    const u = Math.max(0, Math.min(L - 1, (sec - startSec) / tileSec));
+    if (sec < startSec) {
+      const dx0 = path[1][0] - path[0][0], dy0 = path[1][1] - path[0][1];
+      const f0 = dx0 > 0 ? 'right' : dx0 < 0 ? 'left' : dy0 > 0 ? 'down' : 'up';
+      return { px: path[0][0] * TILE, py: path[0][1] * TILE, facing: f0, frame: 0, run: false, finished: false };
+    }
+    if (u >= L - 1) {
+      const dxE = path[L - 1][0] - path[L - 2][0], dyE = path[L - 1][1] - path[L - 2][1];
+      const fE = endFacing || (dxE > 0 ? 'right' : dxE < 0 ? 'left' : dyE > 0 ? 'down' : 'up');
+      return { px: path[L - 1][0] * TILE, py: path[L - 1][1] * TILE, facing: fE, frame: 0, run: false, finished: true };
+    }
+    const idx = Math.floor(u);
+    const frac = u - idx;
+    const [x0, y0] = path[idx], [x1, y1] = path[idx + 1];
+    const dx = x1 - x0, dy = y1 - y0;
+    const facing = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up';
+    return {
+      px: (x0 + dx * frac) * TILE,
+      py: (y0 + dy * frac) * TILE,
+      facing,
+      frame: Math.floor(u * 4) % 4,
+      run,
+      finished: false,
+    };
+  }
+
+  function runEscortSegment(runners, playerSpec, tileSec) {
+    const compiled = runners.map(r => ({
+      kind: r.kind,
+      stopKind: r.stopKind || r.kind,
+      delay: r.delay || 0,
+      endFacing: r.endFacing || null,
+      path: expandWaypoints(r.pts),
+    }));
+    const pCompiled = {
+      delay: playerSpec.delay || 0,
+      run: playerSpec.run !== false,
+      endFacing: playerSpec.endFacing || null,
+      path: expandWaypoints(playerSpec.pts),
+    };
+    const allSpecs = compiled.concat([pCompiled]);
+    const totalSec = Math.max(...allSpecs.map(s => (Math.max(0, s.path.length - 1) + s.delay) * tileSec));
+
+    return new Promise((resolve) => {
+      let t0 = null;
+      function tick(ts) {
+        if (t0 === null) t0 = ts;
+        const sec = Math.min(totalSec, (ts - t0) / 1000);
+        escortActors = compiled.map(r => {
+          const st = sampleRunnerAt(r.path, r.delay, sec, tileSec, false, r.endFacing);
+          return {
+            kind: st.finished ? r.stopKind : r.kind,
+            px: st.px, py: st.py, facing: st.facing, frame: st.frame,
+          };
+        });
+        const pst = sampleRunnerAt(pCompiled.path, pCompiled.delay, sec, tileSec, pCompiled.run, pCompiled.endFacing);
+        escortPlayer = pst;
+        Game.player.x = Math.round(pst.px / TILE);
+        Game.player.y = Math.round(pst.py / TILE);
+        Game.player.facing = pst.facing;
+        if (sec >= totalSec) {
+          resolve();
+          return;
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function rivalLabEscortCutscene() {
+    const introPecan = visibleNpcs().find(n => n.id === 'intro_pecan');
+    try {
+      await wait(160);
+      Sfx.stopBgm();
+      await UI.say("???: Heyyyy! Wait up!");
+      playerEmote = '?';
+      Sfx.exclaim();
+      await wait(450);
+      playerEmote = null;
+      Sfx.playBgm('pecan', { loop: true, vol: 0.44 });
+      if (introPecan) {
+        introPecan.emote = '!';
+        Sfx.exclaim();
+        await wait(380);
+        introPecan.emote = null;
+      }
+      await UI.sayLines([
+        "PECAN: Morning, rookie! Right on time — everyone met out front so we can head to Dad's Solar Lab together!",
+        "RONAN: I already timed the clean sandy road down Saudade Avenue. Hold X (or B) outdoors to sprint with your Running Shoes!",
+        "NYA: Last one through the southern arch gets the sleepiest starter!",
+        "SEREN: Stay behind us down Saudade Avenue so you know the exact route back anytime. Let's run!",
+      ]);
+
+      Game.player.flags.met_rivals_intro = true;
+      await runEscortSegment(
+        [
+          { kind: 'rival_ronan_run', stopKind: 'rival_ronan', delay: 0.0, pts: [[27, 18], [27, 46], [48, 46], [48, 63]] },
+          { kind: 'rival_nya_run',   stopKind: 'rival_nya',   delay: 0.5, pts: [[28, 18], [27, 18], [27, 46], [48, 46], [48, 63]] },
+          { kind: 'rival_seren_run', stopKind: 'rival_seren', delay: 1.0, pts: [[29, 18], [27, 18], [27, 46], [48, 46], [48, 63]] },
+          { kind: 'void_pecan',      stopKind: 'void_pecan',  delay: 2.2, pts: [[28, 17], [28, 18], [27, 18], [27, 46], [48, 46], [48, 63]] },
+        ],
+        { delay: 3.0, run: true, pts: [[28, 16], [28, 18], [27, 18], [27, 46], [48, 46], [48, 63]] },
+        0.115
+      );
+
+      await UI.fadeOut(260);
+      Game.player.map = 'lab_grounds';
+      Game.player.x = 23;
+      Game.player.y = 30;
+      Game.player.facing = 'up';
+      Sfx.playMapBgm('lab_grounds');
+      escortPlayer = { px: 23 * TILE, py: 30 * TILE, facing: 'up', frame: 0, run: false };
+      escortActors = [
+        { kind: 'void_pecan',      px: 23 * TILE, py: 26 * TILE, facing: 'up', frame: 0 },
+        { kind: 'rival_ronan_run', px: 23 * TILE, py: 27 * TILE, facing: 'up', frame: 0 },
+        { kind: 'rival_nya_run',   px: 23 * TILE, py: 28 * TILE, facing: 'up', frame: 0 },
+        { kind: 'rival_seren_run', px: 23 * TILE, py: 29 * TILE, facing: 'up', frame: 0 },
+      ];
+      await UI.fadeIn(240);
+
+      await runEscortSegment(
+        [
+          { kind: 'void_pecan',      stopKind: 'void_pecan',  delay: 0.0, pts: [[23, 26], [23, 24], [25, 24], [25, 14]],           endFacing: 'down' },
+          { kind: 'rival_ronan_run', stopKind: 'rival_ronan', delay: 0.0, pts: [[23, 27], [23, 24], [25, 24], [25, 15], [24, 15]], endFacing: 'down' },
+          { kind: 'rival_nya_run',   stopKind: 'rival_nya',   delay: 0.0, pts: [[23, 28], [23, 24], [25, 24], [25, 15], [26, 15]], endFacing: 'down' },
+          { kind: 'rival_seren_run', stopKind: 'rival_seren', delay: 0.0, pts: [[23, 29], [23, 24], [25, 24], [25, 16], [24, 16]], endFacing: 'right' },
+        ],
+        { delay: 0.0, run: true, pts: [[23, 30], [23, 24], [25, 24], [25, 16]], endFacing: 'up' },
+        0.115
+      );
+
+      Game.player.x = 25;
+      Game.player.y = 16;
+      Game.player.facing = 'up';
+      escortPlayer = null;
+
+      await UI.sayLines([
+        "PECAN: Here we are — Prof. HICKORY's Solar Lab! Step right through that front door whenever you're ready.",
+        "RONAN: Inside are Tamatoo, Flaret, and Cubble — plus the Grounding-DINO + Qwen3-VL Vision Consoles and Gemma 4 Oral Verifier!",
+        "NYA: We'll wait right inside by the starter table. Don't keep the Professor waiting!",
+      ]);
+      Sfx.door();
+      escortActors = [];
+      UI.showLocationBanner("HICKORY'S LAB GROUNDS");
+    } finally {
+      playerEmote = null;
+      if (introPecan) introPecan.emote = null;
+      escortActors = [];
+      escortPlayer = null;
+    }
+  }
+
   async function doWarp(warp) {
-    Sfx.door();
+    if (Game.player.map === 'house' && warp.map === 'hometown' && !Game.player.flags.sent_off) {
+      const mom = visibleNpcs().find(n => n.id === 'mom');
+      if (mom) {
+        mom.emote = '!';
+        Sfx.exclaim();
+        await wait(400);
+        mom.emote = null;
+        mom.facing = 'down';
+      }
+      Game.player.facing = 'up';
+      await UI.sayLines([
+        "MOM: Wait a second, sweetheart! Heading off to Prof. HICKORY's Solar Lab already?",
+        "MOM: Put on your father's RUNNING SHOES (hold X or B outdoors to sprint!), and take this POTION just in case.",
+        "MOM: Assistant PECAN and your three rivals are waiting right outside the front door!",
+      ]);
+      Game.player.bag.potion = (Game.player.bag.potion || 0) + 1;
+      Game.player.flags.sent_off = true;
+      Sfx.itemGet();
+      UI.toast('Got Running Shoes & Potion!');
+      if (UI.showQuestBanner) {
+        UI.showQuestBanner('THE SOLAR LAB', 'Follow your rivals south through Saudade Town');
+      }
+    }
+
+    if (MAPS[warp.map] && MAPS[warp.map].outdoor && !map().outdoor) Sfx.doorExit();
+    else Sfx.door();
     await UI.fadeOut(280);
     Game.player.map = warp.map;
     Game.player.x = warp.x;
     Game.player.y = warp.y;
     Game.player.facing = warp.facing || 'down';
+    Sfx.playMapBgm(warp.map);
     // Reaching a healing center makes it the blackout respawn point.
     if ((MAPS[warp.map].npcs || []).some(n => n.special === 'nurse')) {
       Game.player.respawn = { map: warp.map, x: warp.x, y: warp.y };
     }
     await UI.fadeIn(280);
-    if (warp.map === 'radio_studio' && !Game.player.flags.radio_intro_done) {
+    if (UI.showLocationBanner && MAPS[warp.map]) {
+      UI.showLocationBanner(MAPS[warp.map].name);
+    }
+    if (warp.map === 'hometown' && !Game.player.flags.met_rivals_intro) {
+      await rivalLabEscortCutscene();
+    } else if (warp.map === 'radio_studio' && !Game.player.flags.radio_intro_done) {
       await radioWelcomeScenario();
     } else if (warp.map === 'study_library' && !Game.player.flags.library_intro_done) {
       await libraryWelcomeScenario();
     }
   }
 
-  async function traverseLink(dir, targetId) {
+  async function traverseLink(dir, link) {
     const p = Game.player;
+    // links: a map id (legacy: keep the column, wrap the row) or { map, x, y, facing }
+    const targetId = typeof link === 'string' ? link : link.map;
     if (targetId === 'route1' && p.map === 'hometown' && !p.flags.starter) {
       await UI.say("Whoa there! Wild computational creatures roam the tall grass out that way.");
-      await UI.say('Meet Professor ADA down at the Research Lab first. Her lab is the large brick building at the south end of town.');
+      await UI.say("Meet Prof. HICKORY at his Solar Lab south of town first! Follow the sandy avenue south past the market.");
       blockedDir = dir; // don't re-trigger until the key is released
       return;
     }
     const target = MAPS[targetId];
     await UI.fadeOut(220);
     p.map = targetId;
-    if (dir === 'up') p.y = target.rows.length - 1;
-    if (dir === 'down') p.y = 0;
-    UI.toast(target.name);
+    if (typeof link === 'object') {
+      p.x = link.x; p.y = link.y;
+      if (link.facing) p.facing = link.facing;
+    } else {
+      if (dir === 'up') p.y = target.rows.length - 1;
+      if (dir === 'down') p.y = 0;
+    }
+    Sfx.playMapBgm(targetId);
+    if (UI.showLocationBanner) UI.showLocationBanner(target.name);
+    else UI.toast(target.name);
     await UI.fadeIn(220);
   }
 
@@ -187,70 +418,126 @@ const Overworld = (() => {
     if (npc) { await talkTo(npc); return; }
 
     const ch = tileAt(tx, ty);
+    if (Game.player.map === 'moms_room' && !Game.player.flags.moms_room_gift && tx === 8 && ty === 4) {
+      Game.player.flags.moms_room_gift = true;
+      Game.player.bag.superpotion = (Game.player.bag.superpotion || 0) + 1;
+      Sfx.itemGet();
+      await UI.say("Found a SUPER POTION tucked beside Mom's bed! Put it in the Bag.");
+      return;
+    }
     const sign = (map().signs || {})[`${tx},${ty}`];
     if (sign) { await UI.say(sign); return; }
     if (ch === '1' || ch === '2' || ch === '3') { await pedestal(tx, ty); return; }
     if (ch === 'H') {
-      await UI.say("ADA'S LAB CONSOLE: Booting Grounding DINO Open-Vocabulary Vision Calibration Terminal...");
+      await UI.say("HICKORY'S VISION CONSOLE: Booting Grounding-DINO + Qwen3-VL-8B Course Diagram Lab...");
       await UI.dinoDiagramScreen();
       return;
     }
-    if (Game.player.map === 'bedroom' && ch === 'k' && ty === 1 && (tx === 1 || tx === 2)) {
-      await openOralStudio('coach', "PLAYER'S PC: Booting ORAL STUDIO (Presentation Coach & Gemma 4 Verifier)...");
+    if (Game.player.map === 'bedroom' && ch === 'M') {
+      if (await UI.yesNo("It's your wardrobe mirror! Want to adjust your Trainer look or name?")) {
+        await UI.customizeModal();
+        if (typeof PlayerAvatar !== 'undefined') Game.player.avatar = PlayerAvatar.get();
+        UI.toast('Looking sharp!');
+      }
       return;
     }
-    if (Game.player.map === 'lab' && ch === 'k' && ty === 1 && (tx === 3 || tx === 4)) {
-      await openOralStudio('verify', "ADA'S ORAL VERIFICATION TERMINAL: Booting Gemma 4 E4B Multimodal Explanation Verifier...");
+    if (Game.player.map === 'moms_room' && ch === 'k') {
+      await UI.say("MOM'S JOURNAL: \"Have a wonderful first day with Prof. Hickory! Check beside the bed if you missed my spare travel gift!\"");
       return;
     }
-    if (Game.player.map === 'radio_studio' && ch === 'k') {
-      await openPodcastStudio('player', "BROADCAST CONSOLE: Tuning into EDUCAST RADIO 16-Bit Podcast Studio...");
+    if (Game.player.map === 'bedroom' && ch === 'k') {
+      await openOralStudio('coach', "YOUR CAMERA & STUDIO PC: Booting ORAL STUDIO (Presentation Coach & Gemma 4 Verifier)...");
       return;
     }
     if (Game.player.map === 'bedroom' && ch === 'b') {
-      await openNotesStudio('chat', "YOUR BOOKSHELF: Opening NOTES TO KNOWLEDGE Study Notebook...");
+      await openNotesStudio('chat', "YOUR STUDY DESK: Opening NOTES TO KNOWLEDGE RAG Study Studio...");
       return;
     }
-    if (Game.player.map === 'study_library' && (ch === 'k' || ch === 'b')) {
-      await openNotesStudio('chat', "STUDY ARCHIVE TERMINAL: Opening NOTES TO KNOWLEDGE Studio...");
+    if (Game.player.map === 'house' && ch === 'k') {
+      await UI.say("MOM'S KITCHEN & TV: Fresh tea is steeping, and the Drapalla Research channel is airing tips!");
       return;
     }
-    if (Game.player.map === 'bedroom' && ch === 'k' && ty === 4 && (tx === 6 || tx === 7)) {
-      await UI.say("RETRO CONSOLE: Ready for study breaks! Use the PC desk in the top-left corner of your room (Z) to open the Oral Studio (Coach + Gemma 4 Verifier).");
+    if (Game.player.map === 'old_gym' && ch === 'k') {
+      await oralCoachFlow();
       return;
     }
-    if (ch === 'k' && Game.player.map === 'lab') {
-      const cid = Math.max(0, Math.min(4, (tx - 1) % 5));
-      const st = (typeof AITutor !== 'undefined') ? AITutor.getStatus() : null;
-      const c = st && st.concepts ? st.concepts[cid] : null;
-      if (c && typeof AITutor !== 'undefined') {
-        AITutor.playPodcast(c.podcast_audio, c.podcast_hint);
-        await UI.say(`RESEARCH AUDIO LOG [C${cid} - ${c.short_title || c.title}]:\n${c.podcast_hint}`);
-        AITutor.stopPodcast();
-        return;
-      }
+    if (Game.player.map === 'healstone' && ch === 'k') {
+      await nurseFlow();
+      return;
+    }
+    if (Game.player.map === 'shop1' && ch === 'k') {
+      await shopFlow();
+      return;
+    }
+    if (Game.player.map === 'radio_studio' && ch === 'k') {
+      await openPodcastStudio('player', "BROADCAST CONSOLE: Tuning into EDUCAST RADIO 16-Bit AI Podcast Studio...");
+      return;
+    }
+    if (Game.player.map === 'radio_studio' && ch === 'b') {
+      await openPodcastStudio('ask', "STUDIO ARCHIVE & RECORD RACK: Opening Ask-the-Show Podcast Q&A Deck...");
+      return;
+    }
+    if (Game.player.map === 'study_library' && ch === 'k') {
+      await librarianFlow();
+      return;
+    }
+    if (Game.player.map === 'study_library' && ch === 'b') {
+      await openNotesStudio('chat', "STUDY ARCHIVE SHELF: Opening NOTES TO KNOWLEDGE Studio...");
+      return;
+    }
+    if (Game.player.map === 'lab' && ch === 'k') {
+      await openOralStudio('verify', "HICKORY'S WAVE-MONITOR PC: Booting Gemma 4 E4B Multimodal Oral Verifier...");
+      return;
+    }
+    if (Game.player.map === 'lab' && ch === 'b') {
+      await openPodcastStudio('player', "RESEARCH AUDIO SHELF: Opening EDUCAST AI Podcast & Research Audio Logs...");
+      return;
     }
     if (ch === 'B') { await UI.say('The bed is neatly made. No time for napping — adventure calls!'); return; }
     if (ch === 'b') { await UI.say('Field guides, maps, and research notebooks on learning algorithms.'); return; }
   }
 
   const NPC_PERSONA_MAP = {
-    mom:       { key: 'mom',       speaker: 'MOM' },
-    rival_mom: { key: 'rival_mom', speaker: "REX'S MOM" },
-    prof:      { key: 'prof_ada',  speaker: 'PROF. ADA' },
-    rex:       { key: 'tr_rex',    speaker: 'RIVAL REX' },
-    hv1:       { key: 'hv1',       speaker: 'BRAM' },
-    hv2:       { key: 'hv2',       speaker: 'LUNA' },
-    cal:       { key: 'tr_cal',    speaker: 'SCOUT CAL' },
-    mira:      { key: 'tr_mira',   speaker: 'MIRA' },
-    sv1:       { key: 'sv1',       speaker: 'GARR' },
-    sv2:       { key: 'sv2',       speaker: 'PIPA' },
-    nurse1:    { key: 'nurse',     speaker: 'NURSE JOYCE' },
-    clerk1:    { key: 'clerk',     speaker: 'CLERK OTTO' },
-    rocco:      { key: 'tr_rocco',   speaker: 'ROCCO' },
-    mason:      { key: 'tr_mason',   speaker: 'LEADER MASON' },
-    dj_ella:    { key: 'dj_ella',    speaker: 'HOST ELLA' },
-    cohost_leo: { key: 'cohost_leo', speaker: 'CO-HOST LEO' },
+    mom:             { key: 'mom',             speaker: 'MOM' },
+    rival_mom:       { key: 'rival_mom',       speaker: "RONAN'S MOM" },
+    prof:            { key: 'prof_ada',        speaker: 'PROF. HICKORY' },
+    pecan:           { key: 'pecan',           speaker: 'ASSISTANT PECAN' },
+    intro_pecan:     { key: 'pecan',           speaker: 'ASSISTANT PECAN' },
+    kaia_coach:      { key: 'kaia_coach',      speaker: 'COACH KAIA' },
+    rex:             { key: 'tr_rex',          speaker: 'RIVAL RONAN' },
+    intro_ronan:     { key: 'tr_rex',          speaker: 'RIVAL RONAN' },
+    nya:             { key: 'tr_nya',          speaker: 'RIVAL NYA' },
+    nya_lab:         { key: 'tr_nya',          speaker: 'RIVAL NYA' },
+    intro_nya:       { key: 'tr_nya',          speaker: 'RIVAL NYA' },
+    seren:           { key: 'tr_seren',        speaker: 'RIVAL SEREN' },
+    seren_lab:       { key: 'tr_seren',        speaker: 'RIVAL SEREN' },
+    intro_seren:     { key: 'tr_seren',        speaker: 'RIVAL SEREN' },
+    seren_dad:       { key: 'seren_dad',       speaker: 'DR. VANCE' },
+    seren_kid:       { key: 'seren_kid',       speaker: 'LUMI' },
+    lillia:          { key: 'lillia',          speaker: 'LILLIA' },
+    zeryn:           { key: 'zeryn',           speaker: 'ZERYN' },
+    maple_in:        { key: 'hv2',             speaker: 'MAPLE' },
+    jinjoe:          { key: 'jinjoe',          speaker: 'JINJOE' },
+    hv1:             { key: 'hv1',             speaker: 'HEIMSKUR' },
+    hv2:             { key: 'hv2',             speaker: 'MAPLE' },
+    hv3:             { key: 'hv3',             speaker: 'YUI' },
+    lab_aide:        { key: 'lab_aide',        speaker: 'LAB AIDE TOMAS' },
+    cal:             { key: 'tr_cal',          speaker: 'SCOUT CAL' },
+    mira:            { key: 'tr_mira',         speaker: 'MIRA' },
+    sv1:             { key: 'sv1',             speaker: 'BORIS' },
+    sv2:             { key: 'sv2',             speaker: 'RYKER' },
+    boris:           { key: 'sv1',             speaker: 'FARMER BORIS' },
+    daisy_l:         { key: 'daisy_l',         speaker: 'DAISY' },
+    stefan:          { key: 'stefan',          speaker: 'STEFAN' },
+    linda_l:         { key: 'linda_l',         speaker: 'LINDA' },
+    squiddi:         { key: 'squiddi',         speaker: 'SCHOLAR TIM' },
+    nurse1:          { key: 'nurse',           speaker: 'NURSE JOYCE' },
+    clerk1:          { key: 'clerk',           speaker: 'CLERK OTTO' },
+    siesta:          { key: 'tr_rocco',        speaker: 'RANCHER SIESTA' },
+    forest:          { key: 'tr_forest',       speaker: 'RANCHER FOREST' },
+    mason:           { key: 'tr_mason',        speaker: 'LEADER CLARA' },
+    dj_ella:         { key: 'dj_ella',         speaker: 'HOST ELLA' },
+    cohost_leo:      { key: 'cohost_leo',      speaker: 'CO-HOST LEO' },
     librarian_clara: { key: 'librarian_clara', speaker: 'LIBRARIAN CLARA' },
     scholar_sam:     { key: 'scholar_sam',     speaker: 'SCHOLAR SAM' },
   };
@@ -276,6 +563,8 @@ const Overworld = (() => {
     if (npc.special === 'nurse') return nurseFlow();
     if (npc.special === 'shop') return shopFlow();
     if (npc.special === 'prof') return profFlow();
+    if (npc.special === 'pecan') return pecanFlow();
+    if (npc.special === 'oral_coach') return oralCoachFlow();
     if (npc.special === 'parent') return parentFlow();
     if (npc.special === 'radio_host') return radioHostFlow();
     if (npc.special === 'radio_cohost') return radioCohostFlow();
@@ -294,17 +583,61 @@ const Overworld = (() => {
     }
   }
 
+  async function pecanFlow() {
+    const greet = getStoryGreeting(
+      'pecan',
+      "PECAN: Hey there! I keep Dad's Grounding-DINO + Qwen3-VL Vision Consoles and Study Journal humming smoothly."
+    );
+    await UI.say(greet);
+    const pick = await askNpcChoice('PECAN: Which lab tool would you like to open?', [
+      'VISION LAB (DINO + VLM)', 'STUDY JOURNAL (DKT/DQN)', 'ASK PECAN', 'BYE',
+    ]);
+    if (pick === 0 && UI.dinoDiagramScreen) {
+      await UI.dinoDiagramScreen();
+    } else if (pick === 1 && UI.questScreen) {
+      await UI.questScreen(0);
+    } else if (pick === 2 && UI.npcChatModal) {
+      await UI.npcChatModal({ npcKey: 'pecan', speaker: 'ASSISTANT PECAN', greeting: greet });
+    } else {
+      await UI.say("PECAN: You can also inspect the glowing Vision Consoles along the top wall or the Wave Monitor on the left!");
+    }
+  }
+
+  async function oralCoachFlow() {
+    const greet = getStoryGreeting(
+      'kaia_coach',
+      "KAIA: Welcome to SAUDADE ORAL ARENA! Train crisp delivery with Presentation Coach or verify explanations with Gemma 4 E4B."
+    );
+    await UI.say(greet);
+    const pick = await askNpcChoice('KAIA: Which Oral AI Studio mode would you like?', [
+      'LIVE PRESENTATION COACH', 'GEMMA 4 ORAL VERIFIER', 'ASK COACH KAIA', 'BYE',
+    ]);
+    if (pick === 0) {
+      await openOralStudio('coach', "KAIA: Stepping up to the podium — let's analyze your pacing, clarity, and vocal energy!");
+    } else if (pick === 1) {
+      await openOralStudio('verify', "KAIA: Launching Gemma 4 E4B Multimodal Verifier — defend any concept against your course slides!");
+    } else if (pick === 2 && UI.npcChatModal) {
+      await UI.npcChatModal({ npcKey: 'kaia_coach', speaker: 'COACH KAIA', greeting: greet });
+    } else {
+      await UI.say("KAIA: Practice anytime right here or at your bedroom Desk PC!");
+    }
+  }
+
   async function parentFlow() {
     const f = Game.player.flags;
     const momGreet = getStoryGreeting('mom', 'MOM: Up already? Today is the day your KnowledgeQuest research begins!');
     if (!f.sent_off) {
       await UI.sayLines([
         momGreet,
-        "MOM: I packed a POTION in your bag — go see Prof. ADA at her lab, and ask anyone in town about your course!",
+        "MOM: Put on your father's RUNNING SHOES (hold X or B outdoors to sprint!) and take this POTION — Assistant PECAN and your 3 rivals are outside!",
       ]);
       Game.player.bag.potion = (Game.player.bag.potion || 0) + 1;
-      UI.toast('Got a Potion!');
+      Sfx.itemGet();
+      UI.toast('Got Running Shoes & Potion!');
       f.sent_off = true;
+      if (UI.showQuestBanner) {
+        UI.showQuestBanner('THE SOLAR LAB', 'Follow your rivals south through Saudade Town');
+      }
       return;
     }
     await UI.say(momGreet);
@@ -428,41 +761,30 @@ const Overworld = (() => {
     UI.toast('EDUCAST RADIO');
     const st = (typeof AITutor !== 'undefined' && AITutor.getStatus) ? AITutor.getStatus() : null;
     const courseTitle = (st && st.course_title) ? st.course_title : 'Computer Vision & Neural Agents';
-    const ella = npcAt(6, 4);
-    const leo = npcAt(9, 4);
-    const canWalkOut = !!(ella && (Game.player.x !== ella.x || Game.player.y >= 7));
+    const ella = visibleNpcs().find(n => n.id === 'dj_ella');
+    const leo = visibleNpcs().find(n => n.id === 'cohost_leo');
 
     if (ella) {
       ella.alert = 1;
       Sfx.encounter();
-      await wait(550);
+      await wait(500);
       ella.alert = 0;
-      if (canWalkOut) {
-        await stepNpc(ella, 'down');
-        await stepNpc(ella, 'down');
-      }
       ella.facing = 'down';
     }
+    if (leo) leo.facing = 'down';
     Game.player.facing = 'up';
 
     await UI.sayLines([
-      "ELLA: Hey there, researcher! Welcome to EDUCAST RADIO — Willowbrook's live 16-bit broadcast station!",
-      "ELLA: I'm ELLA, producer & lead host. Over at the guest desk is my co-host LEO.",
+      "ELLA: Hey there, researcher! Welcome to EDUCAST RADIO — SAUDADE TOWN's live 16-bit broadcast station!",
+      "ELLA: I'm ELLA, producer & lead host. Over at the guest booth is my co-host LEO.",
     ]);
-    if (leo) leo.facing = 'down';
     await UI.sayLines([
       `LEO: Yo! Our mixing console is already cued up with "${courseTitle}"!`,
       "ELLA: Every episode builds a prerequisite Knowledge Graph DAG, writes a Socratic EN/FR/AR script, checks facts with an NLI Critic, and voices both hosts live!",
       "ELLA: Even cooler — pause the show anytime to ask us questions by text or voice and get grounded page citations back!",
     ]);
 
-    if (ella) {
-      if (canWalkOut && ella.y === 6) {
-        await stepNpc(ella, 'up');
-        await stepNpc(ella, 'up');
-      }
-      ella.facing = 'down';
-    }
+    if (ella) ella.facing = 'down';
     if (leo) leo.facing = 'left';
     Game.player.flags.radio_intro_done = true;
 
@@ -497,7 +819,7 @@ const Overworld = (() => {
       Game.player.flags.radio_intro_done = false;
       await radioWelcomeScenario();
     } else {
-      await UI.say("ELLA: Stay curious — we're always broadcasting live from Willowbrook!");
+      await UI.say("ELLA: Stay curious — we're always broadcasting live from SAUDADE TOWN!");
     }
   }
 
@@ -542,43 +864,30 @@ const Overworld = (() => {
   }
 
   async function libraryWelcomeScenario() {
-    UI.toast('STUDY LIBRARY');
+    UI.toast('LIMERICO STUDY LIBRARY');
     const st = (typeof AITutor !== 'undefined' && AITutor.getStatus) ? AITutor.getStatus() : null;
     const courseTitle = (st && st.course_title) ? st.course_title : 'your active course';
-    const clara = npcAt(6, 4);
-    const sam = npcAt(9, 5);
-    const canWalkOut = !!(clara && (Game.player.x !== clara.x || Game.player.y >= 7));
+    const clara = visibleNpcs().find(n => n.id === 'librarian_clara');
+    const sam = visibleNpcs().find(n => n.id === 'scholar_sam');
 
     if (clara) {
       clara.alert = 1;
       Sfx.encounter();
-      await wait(550);
+      await wait(500);
       clara.alert = 0;
-      if (canWalkOut) {
-        await stepNpc(clara, 'down');
-        await stepNpc(clara, 'down');
-      }
-      clara.facing = 'down';
     }
+    if (sam) sam.facing = 'down';
     Game.player.facing = 'up';
 
     await UI.sayLines([
-      "CLARA: Welcome to the STONEGATE STUDY LIBRARY! I'm CLARA, the head archivist.",
+      "CLARA: Welcome to the LIMERICO STUDY LIBRARY! I'm CLARA, the head archivist (yes — Ranch Leader CLARA's twin sister at the desk!).",
       `CLARA: I've already linked your "${courseTitle}" materials into our hybrid RAG catalog!`,
     ]);
-    if (sam) sam.facing = 'down';
     await UI.sayLines([
       "SAM: Hey! Upload handwritten lecture photos or PDFs of your notes — we align them semantically to every chapter of the course!",
       "CLARA: Ask anything in French or English with verified [file, p. X] citations, build a structured chapter course, or compare your notes vs the course (Noted / Partial / Missing) and check them with an independent LLM Judge!",
     ]);
 
-    if (clara) {
-      if (canWalkOut && clara.y === 6) {
-        await stepNpc(clara, 'up');
-        await stepNpc(clara, 'up');
-      }
-      clara.facing = 'down';
-    }
     if (sam) sam.facing = 'left';
     Game.player.flags.library_intro_done = true;
 
@@ -591,14 +900,14 @@ const Overworld = (() => {
     } else if (pick === 1) {
       await openNotesStudio('revision');
     } else {
-      await UI.say("CLARA: Every shelf and archive desk opens Notes to Knowledge — and you can also open your own bookshelf back in YOUR ROOM!");
+      await UI.say("CLARA: Step up to our counter or talk to SAM anytime — and you can also open your own bookshelf back in YOUR BEDROOM!");
     }
   }
 
   async function librarianFlow() {
     const greet = getStoryGreeting(
       'librarian_clara',
-      'CLARA: Welcome to the STONEGATE STUDY LIBRARY! Ready to turn your lecture notes into verified knowledge?'
+      'CLARA: Welcome to the LIMERICO STUDY LIBRARY! Ready to turn your lecture notes into verified knowledge?'
     );
     await UI.say(greet);
     const pick = await askNpcChoice(
@@ -630,56 +939,56 @@ const Overworld = (() => {
     else if (pick === 1 && UI.npcChatModal) {
       await UI.npcChatModal({ npcKey: 'scholar_sam', speaker: 'SCHOLAR SAM', greeting: greet });
     } else {
-      await UI.say('SAM: Good luck mastering every badge in Stonegate!');
+      await UI.say('SAM: Good luck mastering every badge in LIMERICO!');
     }
   }
 
   async function profFlow() {
     const f = Game.player.flags;
-    const adaGreet = getStoryGreeting('prof_ada', 'ADA: Ah, welcome! I am Professor ADA of the Willowbrook Research Lab.');
+    const hickoryGreet = getStoryGreeting('prof_ada', 'HICKORY: Ah, welcome! I am Professor HICKORY of the Solar Research Lab.');
     if (!f.starter) {
       await UI.sayLines([
-        adaGreet,
-        'ADA: Pick your research partner from those three consoles: BULBASAUR, CHARMANDER, or SQUIRTLE!',
+        hickoryGreet,
+        'HICKORY: Step up to the blue table and choose your research partner: TAMATOO, FLARET, or CUBBLE!',
       ]);
       if (UI.npcChatModal) {
-        const askNow = await askNpcChoice('ADA: Ready to pick a starter, or want to test/ask about the course?', ['PICK STARTER', 'ASK ADA', 'ORAL VERIFIER']);
+        const askNow = await askNpcChoice('HICKORY: Ready to pick a starter, or want to test/ask about the course?', ['PICK STARTER', 'ASK HICKORY', 'ORAL VERIFIER']);
         if (askNow === 1) {
           await UI.npcChatModal({
             npcKey: 'prof_ada',
-            speaker: 'PROF. ADA',
-            greeting: adaGreet,
+            speaker: 'PROF. HICKORY',
+            greeting: hickoryGreet,
           });
         } else if (askNow === 2) {
-          await openOralStudio('verify', "ADA: Let's verify your spoken explanation against the slides with Gemma 4 E4B!");
+          await openOralStudio('verify', "HICKORY: Let's verify your spoken explanation against the slides with Gemma 4 E4B!");
         }
       }
     } else {
       const partnerName = creatureName(Game.player.party[0]);
-      let adaLines = null;
+      let profLines = null;
       if (typeof AITutor !== 'undefined' && AITutor.isOnline() && AITutor.getNpcDialogue) {
         const dlg = await AITutor.getNpcDialogue('prof_ada', partnerName);
         if (dlg && Array.isArray(dlg.lines) && dlg.lines.length) {
-          adaLines = dlg.lines;
+          profLines = dlg.lines;
         }
       }
-      if (adaLines) {
-        await UI.sayLines(adaLines);
+      if (profLines) {
+        await UI.sayLines(profLines);
       } else {
-        await UI.say(getStoryGreeting('prof_ada', `ADA: How is ${partnerName}? Looking sharp! Ask me anything about this course!`));
+        await UI.say(getStoryGreeting('prof_ada', `HICKORY: How is ${partnerName}? Looking sharp! Ask me anything about this course!`));
       }
       if (UI.npcChatModal) {
-        const pick = await askNpcChoice('ADA: How can I help with your research?', ['ASK ADA', 'LAB MONITOR', 'ORAL VERIFIER', 'BYE']);
+        const pick = await askNpcChoice('HICKORY: How can I help with your research?', ['ASK HICKORY', 'VISION LAB (DINO)', 'ORAL VERIFIER', 'BYE']);
         if (pick === 0) {
           await UI.npcChatModal({
             npcKey: 'prof_ada',
-            speaker: 'PROF. ADA',
-            greeting: (adaLines && adaLines[0]) || getStoryGreeting('prof_ada', 'ADA: Fire away with any course question!'),
+            speaker: 'PROF. HICKORY',
+            greeting: (profLines && profLines[0]) || getStoryGreeting('prof_ada', 'HICKORY: Fire away with any course question!'),
           });
         } else if (pick === 1 && UI.dinoDiagramScreen) {
           await UI.dinoDiagramScreen();
         } else if (pick === 2) {
-          await openOralStudio('verify', "ADA: Explain any slides aloud — Gemma 4 E4B will verify your claims page by page!");
+          await openOralStudio('verify', "HICKORY: Explain any slides aloud — Gemma 4 E4B will verify your claims page by page!");
         }
       }
     }
@@ -688,16 +997,16 @@ const Overworld = (() => {
   async function pedestal(tx, ty) {
     if (Game.player.flags.starter) {
       const pFlags = Game.player.flags;
-      const leftCol = pFlags.starter_id === 'bulbasaur' ? 10 : (pFlags.starter_id === 'charmander' ? 8 : 9);
+      const leftCol = pFlags.starter_id === 'bulbasaur' ? 7 : (pFlags.starter_id === 'charmander' ? 5 : 6);
       if (tx === leftCol) {
-        await UI.say("ADA: That research companion is reserved for the next prospective researcher.");
+        await UI.say("HICKORY: That research companion is reserved for our next Drapalla researcher.");
       } else {
-        await UI.say('The console is empty.');
+        await UI.say('The incubator spot is empty.');
       }
       return;
     }
     const id = await UI.starterChoice();
-    if (!id) return; // backed out — the desks stay available
+    if (!id) return; // backed out — the table stays available
     const ok = await UI.yesNo(`Initialize research partner ${SPECIES[id].name}?`);
     if (!ok) return;
     const starter = makeCreature(id, 5);
@@ -707,8 +1016,8 @@ const Overworld = (() => {
     Sfx.caught();
     await UI.say(`You partnered with ${SPECIES[id].name}!`);
     await UI.sayLines([
-      'ADA: A magnificent choice! Your learning philosophies align well.',
-      'ADA: Take these 5 POKE BALLS for field study. You can record and capture wild creatures once they are weakened in battle.',
+      'HICKORY: A magnificent choice! Your learning philosophies align well.',
+      'HICKORY: Take these 5 POKE BALLS for field study. You can record and capture wild creatures once they are weakened in battle.',
     ]);
     Game.player.bag.pokeball = (Game.player.bag.pokeball || 0) + 5;
     UI.toast('Got 5 Poke Balls!');
@@ -717,14 +1026,14 @@ const Overworld = (() => {
     const rivalId = RIVAL_COUNTER[id];
     const rexGreet = getStoryGreeting(
       'tr_rex',
-      `REX: Done analyzing? Then I'll choose ${SPECIES[rivalId].name}! Let's run a diagnostic battle right here!`
+      `RONAN: Done analyzing? Then I'll choose ${SPECIES[rivalId].name}! Let's run a diagnostic battle right here!`
     );
     await UI.sayLines([
       rexGreet,
-      `REX: I picked ${SPECIES[rivalId].name} as your counter-pick. Let's test your course knowledge right now!`,
+      `RONAN: I picked ${SPECIES[rivalId].name} as your counter-pick. Let's test your course knowledge right now!`,
     ]);
     const tr = {
-      flag: 'tr_rex', name: 'Rival REX',
+      flag: 'tr_rex', name: 'Rival RONAN',
       party: [[rivalId, 5]], prize: 175,
     };
     const result = await Battle.start({ trainer: tr });
@@ -732,19 +1041,19 @@ const Overworld = (() => {
     if (result === 'win') {
       Game.player.flags.tr_rex = true;
       await UI.sayLines([
-        'REX: ...Tsk! An unexpected variance in my calculations. You got lucky with your tactical tempo!',
-        'REX: Enjoy your beginner\'s advantage. Next time I\'ll have optimized my team\'s parameters. Count on it!',
+        'RONAN: ...Tsk! An unexpected variance in my calculations. You got lucky with your tactical tempo!',
+        'RONAN: Enjoy your beginner\'s advantage. Next time I\'ll have optimized my team\'s parameters. Count on it!',
       ]);
-      await UI.say('REX dashed out of the lab.');
+      await UI.say('RONAN, NYA, and SEREN dashed out toward Route 1!');
       await UI.sayLines([
-        'ADA: Remarkable composure in your first trial! Rex\'s competitive drive will keep you sharp.',
-        'ADA: Talk to anyone in town to ask questions about your course, or head north up FERNWAY TRAIL toward STONEGATE GYM!',
+        'HICKORY: Remarkable composure in your first trial! Ronan\'s competitive drive will keep you sharp — while NYA and SEREN are waiting ahead on ROUTE 1 and in LIMERICO TOWN.',
+        'HICKORY: Test our Grounding-DINO Vision Consoles along the north wall, verify your voice on the left Wave Monitor, or head east out of SAUDADE TOWN to ROUTE 1 toward LIMERICO GYM!',
       ]);
     } else if (result === 'lose') {
       await blackout();
       await UI.sayLines([
-        'You hear REX analyzing his victory data outside the lab.',
-        'No matter. Review your battle data, ask Prof. ADA questions, and formulate a new strategy.',
+        'You hear RONAN analyzing his victory data outside the lab.',
+        'No matter. Review your battle data, ask Prof. HICKORY questions, and formulate a new strategy.',
       ]);
     }
   }
@@ -778,11 +1087,11 @@ const Overworld = (() => {
     if (result === 'win') {
       Game.player.flags[tr.flag] = true;
       await UI.say(`${tr.name}: ${tr.loseText}`);
-      if (tr.badge && !Game.player.badges.includes('GRANITE BADGE')) {
-        Game.player.badges.push('GRANITE BADGE');
+      if (tr.badge && !Game.player.badges.includes(tr.badge)) {
+        Game.player.badges.push(tr.badge);
         Sfx.badge();
-        await UI.say('You received the GRANITE BADGE from MASON!');
-        await UI.say('The GRANITE BADGE proves you can move what refuses to be moved.');
+        await UI.say(`You received the ${tr.badge} from ${tr.name}!`);
+        await UI.say(`The ${tr.badge} proves your mastery of Computer Vision & OCR pipelines!`);
       }
       await UI.sayLines(tr.after);
     } else if (result === 'lose') {
@@ -841,35 +1150,64 @@ const Overworld = (() => {
     const r = Game.player.respawn;
     Game.player.map = r.map; Game.player.x = r.x; Game.player.y = r.y;
     Game.player.facing = 'down';
+    Sfx.playMapBgm(Game.player.map);
     await wait(400);
     await UI.fadeIn(400);
+    if (UI.showLocationBanner && MAPS[Game.player.map]) UI.showLocationBanner(MAPS[Game.player.map].name);
     await UI.say('You hurried somewhere safe, shielding your exhausted team...');
   }
 
   // ---------------- start menu ----------------
   async function startMenu() {
-    Sfx.select();
+    Sfx.menuOpen();
     while (true) {
-      const pick = await UI.choose(['JOURNAL', 'DINO LAB', 'NEW COURSE', 'PARTY', 'BAG', 'BADGES', 'SAVE', 'EXIT'], {
+      const OPTIONS = ['JOURNAL', 'DINO LAB', 'ORAL STUDIO', 'NEW COURSE', 'PARTY', 'BAG', 'REGION MAP', 'TRAINER CARD', 'SAVE', 'EXIT'];
+      const choice = await UI.choose(OPTIONS, {
         style: { right: '12px', top: '12px' },
       });
-      if (pick === -1 || pick === 7) return;
+      const label = OPTIONS[choice];
+      if (choice === -1 || label === 'EXIT') return;
+      if (label === 'ORAL STUDIO') {
+        await openOralStudio('coach');
+        continue;
+      }
+      if (label === 'REGION MAP' && UI.regionMapScreen) {
+        const dest = await UI.regionMapScreen({ current: Game.player.map });
+        if (dest && MAPS[dest.map]) {
+          if (dest.map === 'route1' || dest.map === 'stonegate') {
+            if (!Game.player.flags.starter) {
+              await UI.say("Prof. HICKORY's voice crackles over your PokeGear: 'Not without a partner! Come to the Solar Lab first.'");
+              continue;
+            }
+          }
+          Sfx.door();
+          await UI.fadeOut(260);
+          Game.player.map = dest.map;
+          Game.player.x = dest.x;
+          Game.player.y = dest.y;
+          Game.player.facing = dest.facing || 'down';
+          Sfx.playMapBgm(dest.map);
+          await UI.fadeIn(260);
+          if (UI.showLocationBanner) UI.showLocationBanner(MAPS[dest.map].name);
+          else UI.toast(MAPS[dest.map].name);
+          return;
+        }
+        continue;
+      }
+      if (label === 'TRAINER CARD' && UI.trainerCardScreen) { await UI.trainerCardScreen(); continue; }
+      const pick = ['JOURNAL', 'DINO LAB', 'NEW COURSE', 'PARTY', 'BAG', 'SAVE'].indexOf(label);
       if (pick === 0) await UI.questScreen(0);
       if (pick === 1) await UI.dinoDiagramScreen();
       if (pick === 2) await UI.questScreen(2);
       if (pick === 3) await partyManage();
       if (pick === 4) await overworldBag();
       if (pick === 5) {
-        const b = Game.player.badges;
-        await UI.say(b.length ? `BADGES: ${b.join(', ')}` : 'You have no badges yet. The STONEGATE gym awaits!');
-      }
-      if (pick === 6) {
         const s = await UI.choose(['SAVE TO BROWSER', 'GET SAVE CODE', 'CANCEL'], {
           style: { right: '12px', top: '12px' },
         });
         if (s === 0) {
           UI.toast(SaveSys.toLocal() ? 'Game saved!' : 'Save failed!');
-          Sfx.heal();
+          Sfx.saveChime();
         } else if (s === 1) {
           SaveSys.toLocal();
           await UI.saveModal(SaveSys.exportCode());
@@ -1228,6 +1566,7 @@ const Overworld = (() => {
   }
 
   function playerRenderPos() {
+    if (escortPlayer) return [escortPlayer.px, escortPlayer.py];
     const p = Game.player;
     let px = p.x * TILE, py = p.y * TILE;
     if (moving) {
@@ -1237,7 +1576,50 @@ const Overworld = (() => {
     return [px, py];
   }
 
+  function drawEmoteBubble(ctx, bx, by, kind, nowMs) {
+    const x = Math.round(bx * 2) / 2;
+    const y = Math.round(by * 2) / 2;
+    ctx.fillStyle = '#181424';
+    ctx.fillRect(x + 2, y - 1, 12, 12);
+    ctx.fillRect(x + 1, y, 14, 10);
+    ctx.fillRect(x + 6, y + 11, 3, 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 2, y, 12, 10);
+    ctx.fillRect(x + 7, y + 10, 1, 2);
+    if (kind === '?') {
+      ctx.fillStyle = '#2458d8';
+      ctx.fillRect(x + 6, y + 2, 4, 1);
+      ctx.fillRect(x + 9, y + 3, 1, 2);
+      ctx.fillRect(x + 7, y + 5, 2, 1);
+      ctx.fillRect(x + 7, y + 7, 2, 2);
+    } else if (kind === '...') {
+      const step = Math.floor(nowMs / 220) % 4;
+      ctx.fillStyle = '#303448';
+      if (step >= 1) ctx.fillRect(x + 4, y + 5, 2, 2);
+      if (step >= 2) ctx.fillRect(x + 7, y + 5, 2, 2);
+      if (step >= 3) ctx.fillRect(x + 10, y + 5, 2, 2);
+    } else {
+      ctx.fillStyle = '#d82828';
+      ctx.fillRect(x + 7, y + 2, 2, 4);
+      ctx.fillRect(x + 7, y + 7, 2, 2);
+    }
+  }
+
+  function drawItemBall(ctx, bx, by) {
+    const ballImg = GameAssets.labBallImg();
+    if (ballImg) {
+      ctx.drawImage(ballImg, bx, by, 10, 10);
+    } else {
+      ctx.fillStyle = '#d03028'; ctx.fillRect(bx + 1, by + 1, 8, 4);
+      ctx.fillStyle = '#f8f8f8'; ctx.fillRect(bx + 1, by + 5, 8, 4);
+      ctx.fillStyle = '#202020'; ctx.fillRect(bx, by + 4, 10, 2);
+      ctx.fillRect(bx + 3, by + 3, 4, 4);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(bx + 4, by + 4, 2, 2);
+    }
+  }
+
   function draw(ctx) {
+    const now = performance.now();
     const m = map();
     const w = mapW(), h = mapH();
     const VW = Game.viewW; // logical viewport width adapts to the screen
@@ -1259,50 +1641,30 @@ const Overworld = (() => {
     const mapId = Game.player.map;
     const indoor = !m.outdoor;
     const mapBg = GameAssets.mapBackground(mapId);
-    if (mapBg) {
+    if (mapBg && m.tilePx) {
+      // Pokémon Void painted map: 32px source tiles land 1:1 on the 2x canvas.
+      ctx.drawImage(mapBg, Math.round(-camX * 2) / 2, Math.round(-camY * 2) / 2, w * TILE, h * TILE);
+    } else if (mapBg) {
       ctx.drawImage(mapBg, Math.round(-camX), Math.round(-camY));
+    }
+    if (mapBg) {
       if (mapId === 'lab') {
-        const ballImg = GameAssets.labBallImg();
+        const pulse = 0.08 + 0.06 * Math.sin(now / 420);
+        ctx.fillStyle = `rgba(88, 224, 255, ${pulse.toFixed(3)})`;
+        ctx.fillRect(Math.round((84 - camX) * 2) / 2, Math.round((46 - camY) * 2) / 2, 46, 20);
         const pFlags = Game.player.flags;
-        const leftCol = pFlags.starter_id === 'bulbasaur' ? 10 : (pFlags.starter_id === 'charmander' ? 8 : 9);
-        for (let col = 8; col <= 10; col++) {
+        const leftCol = pFlags.starter_id === 'bulbasaur' ? 7 : (pFlags.starter_id === 'charmander' ? 5 : 6);
+        const ballXs = { 5: 91.5, 6: 103.5, 7: 115.5 };
+        for (let col = 5; col <= 7; col++) {
           if (pFlags.starter && col !== leftCol) continue;
-          const bx = col * TILE - camX;
-          const by = 4 * TILE + 2 - camY;
-          if (ballImg) {
-            ctx.drawImage(ballImg, Math.round(bx), Math.round(by));
-          } else {
-            ctx.fillStyle = '#d03028'; ctx.fillRect(Math.round(bx) + 4, Math.round(by) + 4, 8, 4);
-            ctx.fillStyle = '#f8f8f8'; ctx.fillRect(Math.round(bx) + 4, Math.round(by) + 8, 8, 4);
-            ctx.fillStyle = '#202020'; ctx.fillRect(Math.round(bx) + 3, Math.round(by) + 7, 10, 2);
-            ctx.fillRect(Math.round(bx) + 6, Math.round(by) + 6, 4, 4);
-            ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(bx) + 7, Math.round(by) + 7, 2, 2);
-          }
+          const bx = Math.round((ballXs[col] - camX) * 2) / 2;
+          const by = Math.round((56.5 - camY) * 2) / 2;
+          drawItemBall(ctx, bx, by);
         }
-        // Subtle animated violet/cyan power glint on Ada's Lab Oral Verifier PC at tile (3, 1)
-        const labPulse = Math.floor(performance.now() / 420) % 2 === 0;
-        const lgx = Math.round((3 * TILE + 2 - camX) * 2) / 2;
-        const lgy = Math.round((1 * TILE + 4 - camY) * 2) / 2;
-        ctx.fillStyle = labPulse ? '#c894ff' : '#58d8ff';
-        ctx.fillRect(lgx, lgy, 4, 2);
-        ctx.fillStyle = labPulse ? '#f0dcff' : '#c0f4ff';
-        ctx.fillRect(lgx + 1, lgy, 2, 1);
-      }
-      if (mapId === 'bedroom') {
-        // Subtle animated power glint on the bedroom PC monitor at tile (1, 1)
-        const pulse = Math.floor(performance.now() / 420) % 2 === 0;
-        const gx = Math.round((1 * TILE + 5 - camX) * 2) / 2;
-        const gy = Math.round((1 * TILE + 1 - camY) * 2) / 2;
-        ctx.fillStyle = pulse ? '#58e8ff' : '#2890c8';
-        ctx.fillRect(gx, gy, 4, 2);
-        ctx.fillStyle = pulse ? '#d8ffff' : '#68c8e8';
-        ctx.fillRect(gx + 1, gy, 2, 1);
-
-        // Golden study glint on the bedroom bookshelf at tile (4, 1) for Notes to Knowledge
-        const bx = Math.round((4 * TILE + 4 - camX) * 2) / 2;
-        const by = Math.round((1 * TILE + 2 - camY) * 2) / 2;
-        ctx.fillStyle = pulse ? '#ffe260' : '#40d890';
-        ctx.fillRect(bx, by, 5, 2);
+      } else if (mapId === 'moms_room' && !Game.player.flags.moms_room_gift) {
+        const bx = Math.round((8 * TILE + 3 - camX) * 2) / 2;
+        const by = Math.round((4 * TILE + 4 - camY) * 2) / 2;
+        drawItemBall(ctx, bx, by);
       }
     } else {
       const x0 = Math.floor(Math.max(0, camX) / TILE) - 1;
@@ -1320,10 +1682,20 @@ const Overworld = (() => {
       }
       GameAssets.drawDecals(ctx, mapId, camX, camY);
     }
-    if (mapId === 'hometown') drawRadioHouseExterior(ctx, camX, camY);
-    if (mapId === 'radio_studio') drawRadioStudioInterior(ctx, camX, camY);
-    if (mapId === 'stonegate') drawStudyLibraryExterior(ctx, camX, camY);
-    if (mapId === 'study_library') drawStudyLibraryInterior(ctx, camX, camY);
+    if (mapId === 'hometown' && !m.tilePx) drawRadioHouseExterior(ctx, camX, camY);
+    if (mapId === 'radio_studio' && !m.tilePx) drawRadioStudioInterior(ctx, camX, camY);
+    if (mapId === 'stonegate' && !m.tilePx) drawStudyLibraryExterior(ctx, camX, camY);
+    if (mapId === 'study_library' && !m.tilePx) drawStudyLibraryInterior(ctx, camX, camY);
+
+    // Running shoes dust puffs (drawn cleanly under actors)
+    for (const d of dustPuffs) {
+      const a = Math.max(0, Math.min(1, d.life / 0.24)) * 0.6;
+      ctx.fillStyle = `rgba(235, 220, 188, ${a.toFixed(2)})`;
+      const dx = Math.round((d.x - camX) * 2) / 2;
+      const dy = Math.round((d.y - camY) * 2) / 2;
+      ctx.fillRect(dx - 2, dy - 1, 3, 2);
+      ctx.fillRect(dx + 1, dy - 2, 2, 2);
+    }
 
     // entities sorted by y so lower ones draw in front
     const ents = [];
@@ -1338,27 +1710,45 @@ const Overworld = (() => {
           if (!GameAssets.drawActor(ctx, npc.kind, npc.facing, frame, nx, ny)) {
             ctx.drawImage(Sprites.human(npc.kind, npc.facing), nx, ny - 1);
           }
-          if (npc.alert) {
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(nx + 4, ny - 17, 8, 10);
-            ctx.fillStyle = '#d03028';
-            ctx.fillRect(nx + 7, ny - 15, 2, 4);
-            ctx.fillRect(nx + 7, ny - 10, 2, 2);
+          const emo = npc.emote || (npc.alert ? '!' : null);
+          if (emo) drawEmoteBubble(ctx, nx, ny - 16, emo, now);
+        },
+      });
+    }
+    for (const ea of escortActors) {
+      ents.push({
+        y: ea.py,
+        draw: () => {
+          const ex = ea.px - camX;
+          const ey = ea.py - camY;
+          if (!GameAssets.drawActor(ctx, ea.kind, ea.facing, ea.frame, ex, ey)) {
+            ctx.drawImage(Sprites.human(ea.kind, ea.facing), ex, ey - 1);
           }
         },
       });
     }
+    const pMoving = escortPlayer || moving;
     const bob = moving && moving.t > 0.2 && moving.t < 0.7 ? -1 : 0;
-    const pFrame = moving ? (Math.floor(moving.t * 4) % 4) : 0;
+    const pFrame = escortPlayer ? escortPlayer.frame : (moving ? (Math.floor(moving.t * 4) % 4) : 0);
+    const pKind = pMoving && pMoving.run ? 'player_run' : 'player';
+    const pFace = escortPlayer ? escortPlayer.facing : Game.player.facing;
     ents.push({
       y: pry,
       draw: () => {
-        if (!GameAssets.drawActor(ctx, 'player', Game.player.facing, pFrame, prx - camX, pry - camY)) {
-          ctx.drawImage(Sprites.human('player', Game.player.facing), prx - camX, pry - camY - 1 + bob);
+        if (!GameAssets.drawActor(ctx, pKind, pFace, pFrame, prx - camX, pry - camY)) {
+          ctx.drawImage(Sprites.human('player', pFace), prx - camX, pry - camY - 1 + bob);
+        }
+        if (playerEmote) {
+          drawEmoteBubble(ctx, prx - camX, pry - camY - 16, playerEmote, now);
         }
         // tall grass partly covers the player
         if (tileAt(Game.player.x, Game.player.y) === 't' && !moving) {
           const dx = Game.player.x * TILE - camX, dy = Game.player.y * TILE - camY;
+          if (mapBg && m.tilePx) {
+            // re-draw the lower strip of the painted grass tile over the legs
+            ctx.drawImage(mapBg, Game.player.x * 32, Game.player.y * 32 + 18, 32, 14, dx, dy + 9, 16, 7);
+            return;
+          }
           ctx.save();
           ctx.beginPath();
           ctx.rect(dx, dy + 9, 16, 7);
@@ -1372,6 +1762,74 @@ const Overworld = (() => {
     });
     ents.sort((a, b) => a.y - b.y);
     for (const e of ents) e.draw();
+
+    // Overhead layer (Archway crossbar, 20 street lamp lanterns/shafts & Radio mast tip) so actors tuck behind!
+    const mapOv = GameAssets.mapOverhead ? GameAssets.mapOverhead(mapId) : null;
+    if (mapOv && m.tilePx) {
+      ctx.drawImage(mapOv, Math.round(-camX * 2) / 2, Math.round(-camY * 2) / 2, w * TILE, h * TILE);
+    }
+
+    // Calm EduCast Radio beacons ("ON AIR" roof mast LED in Saudade; warm studio sign & sunbeams inside radio_studio)
+    if (mapId === 'hometown') {
+      const bx = Math.round((55 * TILE + 6 - camX) * 2) / 2;
+      const by = Math.round((10 * TILE + 13.5 - camY) * 2) / 2;
+      const glow = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(now / 520));
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 110, 82, ${(glow * 0.45).toFixed(3)})`;
+      ctx.fillRect(bx - 1.5, by - 1.5, 4.5, 4.5);
+      ctx.fillStyle = `rgba(255, 180, 120, ${glow.toFixed(3)})`;
+      ctx.fillRect(bx, by, 1.5, 1.5);
+      ctx.restore();
+    } else if (mapId === 'radio_studio') {
+      const glow = 0.07 + 0.05 * Math.sin(now / 620);
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 208, 108, ${glow.toFixed(3)})`;
+      ctx.fillRect(Math.round((7 * TILE - 1 - camX) * 2) / 2, Math.round((1 * TILE + 2 - camY) * 2) / 2, 2 * TILE + 2, 12);
+      ctx.restore();
+    }
+
+    // Outdoor Pokemon Void golden-hour sunbeams, floating motes & fluttering pixel butterflies
+    if (!indoor) {
+      const tSec = now / 1000;
+      const beamBase = mapId === 'hometown' ? 0.085 : 0.042;
+      const pulse = beamBase + Math.sin(tSec * 0.7) * 0.015;
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 224, 142, ${pulse.toFixed(3)})`;
+      for (let i = 0; i < 3; i++) {
+        const bx = ((i * 118 + tSec * 4 - camX * 0.25) % (VW + 120)) - 60;
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx + 36 + i * 8, 0);
+        ctx.lineTo(bx + 92 + i * 8, VIEW_H);
+        ctx.lineTo(bx + 52, VIEW_H);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Subtle floating sunlight pollen motes
+      ctx.fillStyle = 'rgba(255, 245, 195, 0.45)';
+      for (let i = 0; i < 9; i++) {
+        const mx = Math.round(((i * 47 + tSec * (5 + (i % 3) * 2) - camX * 0.35 + 400) % (VW + 16)) - 8);
+        const my = Math.round(((i * 29 + Math.sin(tSec * 1.1 + i) * 14 - camY * 0.35 + 320) % (VIEW_H + 8)) - 4);
+        ctx.fillRect(mx, my, 1, 1);
+      }
+      // Fluttering 3px pixel butterflies (Saudade / Lab Grounds / Route 1 / Limerico)
+      const bfCols = ['#fff29a', '#ffd2e8', '#b8f0ff'];
+      for (let i = 0; i < 3; i++) {
+        const flap = ((Math.floor(now / 150) + i) % 2) === 0;
+        const bx = Math.round(((64 + i * 95 + Math.sin(tSec * 0.65 + i * 2.1) * 28 + tSec * 7 - camX * 0.45 + 600) % (VW + 20)) - 10);
+        const by = Math.round(36 + i * 34 + Math.cos(tSec * 1.4 + i) * 10 - (camY * 0.15 % 16));
+        ctx.fillStyle = bfCols[i];
+        if (flap) {
+          ctx.fillRect(bx - 1, by, 1, 2);
+          ctx.fillRect(bx + 1, by, 1, 2);
+        } else {
+          ctx.fillRect(bx, by, 1, 2);
+        }
+        ctx.fillStyle = '#382a20';
+        ctx.fillRect(bx, by + 1, 1, 1);
+      }
+      ctx.restore();
+    }
   }
 
   return { update, draw };

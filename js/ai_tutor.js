@@ -16,13 +16,16 @@ const AITutor = (() => {
     4: 'Open-Text Boss Synthesis',
   };
 
-  // Trainer -> Concept ID specialization across Wildvale
+  // Trainer -> Concept ID specialization across Drapalla / Wildvale
   const TRAINER_CONCEPT_MAP = {
-    tr_rex:   0, // C0: CNN Backbones, Stride & FPN
-    tr_cal:   1, // C1: Bounding Boxes, IoU & NMS
-    tr_mira:  2, // C2: Single-Stage Real-Time Detection & YOLO
-    tr_rocco: 3, // C3: OCR — Scene Text, CRNN & CTC Loss
-    tr_mason: 4, // C4: End-to-End YOLO + OCR Vision Pipelines (Gym Boss!)
+    tr_rex:    0, // C0: CNN Backbones, Stride & FPN
+    tr_nya:    1, // C1: Bounding Boxes, IoU & NMS
+    tr_cal:    1, // C1: Bounding Boxes, IoU & NMS
+    tr_mira:   2, // C2: Single-Stage Real-Time Detection & YOLO
+    tr_rocco:  3, // C3: OCR — Scene Text, CRNN & CTC Loss
+    tr_forest: 3, // C3: OCR — Scene Text, CRNN & CTC Loss
+    tr_seren:  3, // C3: OCR — Scene Text, CRNN & CTC Loss
+    tr_mason:  4, // C4: End-to-End YOLO + OCR Vision Pipelines (Gym Boss!)
   };
 
   // Embedded fallback curriculum (mirrors `course_material/vision_yolo_ocr/course_curriculum.json`)

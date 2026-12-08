@@ -1,5 +1,6 @@
 # POKÉLEARN — 12-Model Multimodal Adaptive E-Learning RPG & Study Platform
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Play%20in%20Browser-brightgreen.svg)](https://zaabola.github.io/E-Learning/)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-blue.svg)](https://github.com/zaabola/E-Learning/releases/tag/v1.0.0)
 ![Frontend](https://img.shields.io/badge/Frontend-HTML5%20%2F%20Vanilla%20JS%20(Zero%20Build)-E34F26.svg)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)
@@ -14,6 +15,33 @@ An AI-powered adaptive educational RPG built in **vanilla HTML5 / Canvas / JavaS
 * **Oral Explanation Verifier (`Model #9` / `YOUR ROOM` PC `[2]` & `PROF. HICKORY'S LAB` PC)**: Runs `google/gemma-4-E4B-it` (with 4-bit PLE quantization, audio silence splitting, 2-pass blind ASR + whole-course retrieval, and live `tok/s` progress) directly on student voice audio + course PDF pages—locally or offloaded to a dedicated Kaggle/Colab Notebook 2 worker via `kaggle_run_gemma4_worker.py` over `kaggle_tunnel.py`—to verify claims, detect inverted definitions, and cite exact slides.
 * **EduCast AI Podcast Studio (`Model #10` / `SAUDADE TOWN` `EDUCAST RADIO`)**: Converts course PDFs and notes into prerequisite-DAG-ordered Socratic dual-host podcasts (`DJ ELLA` & `CO-HOST LEO`) inside Saudade Town's farm-style `EDUCAST RADIO` cottage (`16×12` broadcast interior) with EN/FR/AR neural TTS and Ask-the-Podcast RAG Q&A.
 * **Notes to Knowledge Study Studio (`Model #12` / `LIMERICO TOWN` `STUDY LIBRARY` & `YOUR ROOM` Study Desk)**: A NotebookLM-style workspace (`tile 'b'` in `YOUR ROOM` and `STUDY LIBRARY` with `LIBRARIAN CLARA` & `SCHOLAR SAM`) featuring FR/EN hybrid search (BM25 + `all-MiniLM-L6-v2` + RRF), handwritten note OCR, citation-verified RAG chat, structured chapter courses, deterministic `Mes notes vs le cours` revision sheets, and an independent LLM Judge (`100%` Local Kaggle GPU or optional NVIDIA NIM Cloud).
+
+---
+
+## Live Demo & Screenshots
+
+> **Play Live in Your Browser:** [**`https://zaabola.github.io/E-Learning/`**](https://zaabola.github.io/E-Learning/) *(Zero-install HTML5 RPG via GitHub Pages with offline curriculum fallbacks; boot [**Option B**](#option-b-kaggle-2-tesla-t4-all-12-models--resilient-https-tunnel) on Kaggle `2× Tesla T4` for the full 12-model VLM/LLM/Oral/RAG backend.)*
+
+| Title Screen & Live Course Uploader | 333-Layer Character Studio |
+| :---: | :---: |
+| ![Title Screen & Course Uploader](docs/screenshots/title_screen.png) | ![Character Studio Customizer](docs/screenshots/character_studio.png) |
+| **Upload `.pdf`, `.pptx`, `.docx`, or slides right at launch** | **Customize trainer sprite, skin tone, hair & outfits** |
+| **Adaptive AI Battle & Live DKT Mastery HUD** | **EduCast AI Podcast Studio (`EDUCAST RADIO`)** |
+| ![Adaptive AI Battle](docs/screenshots/adaptive_battle.png) | ![EduCast Radio Interior](assets/maps/void_interiors/radio_studio.png) |
+| **Flow-calibrated encounters tracking concept mastery (`0/5 ★`)** | **Farm-town `16×12` broadcast booth in Saudade Town** |
+
+<details>
+<summary><b>View Empirical Dataset & Model EDA Dashboards (DKT, RL Affect & Semantic Grader)</b></summary>
+
+| Knowledge Tracing (`432,928` Clean ASSISTments Sequences) | RL Affect Calibration (`6,117,947` Classroom Interactions) |
+| :---: | :---: |
+| ![DKT EDA Visualizations](Models/DKT/eda_results/eda_visualizations.png) | ![RL Affective Visualizations](Models/RL/eda_results/eda_affective_visualizations.png) |
+
+| Semantic Short-Answer Grader (`99,631` Pairs incl. PAWS Traps) |
+| :---: |
+| ![Answer Grader EDA Visualizations](Models/AnswerEvaluator/eda_results/eda_grader_visualizations.png) |
+
+</details>
 
 ---
 

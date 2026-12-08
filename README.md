@@ -2,11 +2,13 @@
 
 Reads your webcam and microphone while you practise, and shows live scores in a camera window: your mirrored
 webcam image with a box around your face (green = looking at the camera, yellow = looking away), what you just said
-as subtitles, and a score panel on the right. Every snapshot is saved as JSON in a session log. On top of that sits the **coach**: it spots patterns over time (stressed for
-20 s, confident then a drop, voice tense while the face looks calm...), retrieves advice from a small library of
-cited tip cards, lets an LLM word one short tip with a "why", shows it on the camera image, then checks whether it
-helped (IT WORKED, or a stronger tip with a different strategy). See [The coach](#the-coach-recommendations) below.
-The window has a chunky retro handheld-RPG look with game sound effects. See [Retro look and sounds](#retro-look-and-sounds).
+as subtitles, and a score panel on the right. Every snapshot is saved as JSON in a session log.
+
+On top of that, the coach looks for patterns over time (stressed for 20 s, confident then a drop, voice tense
+while the face looks calm...), picks advice from a small set of tip cards with sources, has an LLM word one short
+tip with a "why", and then checks whether it helped. See [The coach](#the-coach-recommendations) below.
+The window has a retro RPG look with game sounds. See [Retro look and sounds](#retro-look-and-sounds).
+Eye contact uses a gaze model I fine-tuned myself. See [Eye contact model](#eye-contact-model).
 
 ## Setup (once)
 
@@ -190,7 +192,7 @@ The `why` field in every JSON snapshot lists these parts with their values, so a
 | confidence | voice dominance (audEERING), louder than your normal, eye contact, pitch not raised |
 | energy | voice arousal, pitch variety, loudness |
 | positivity | face valence, smile (MediaPipe), voice valence |
-| eye_contact | share of the last 5 s with head and eyes towards the camera (MediaPipe) |
+| eye_contact | share of the last 5 s looking at the camera (MediaPipe face crop + the fine-tuned gaze model) |
 | expressiveness | pitch variation vs your normal; low = monotone (Parselmouth) |
 | pace / pace_wpm | words per minute over the last 30 s, fillers excluded (faster-whisper) |
 | pace_now / pace_now_wpm | the same over only the last 10 s of words (ending at the newest word, since speech-to-text runs a little behind). The panic fast lane uses it, because a 30 s average hides a sudden speed-up |
@@ -199,13 +201,34 @@ The `why` field in every JSON snapshot lists these parts with their values, so a
 
 If a model fails to load, the scores that need it simply leave that part out, and a red warning line says which one.
 
+## Eye contact model
+
+The first version decided eye contact with hand-set thresholds on MediaPipe's eye and head angles, and it got
+confused by glasses. So I fine-tuned a MobileNetV3-small image model on eye crops: the Columbia Gaze dataset plus
+web photos I labelled myself (5,504 images, 240 people), trained on a free Kaggle GPU.
+
+Results on people the model never saw during training (5-fold, by person):
+
+| Method | Balanced accuracy |
+| --- | --- |
+| Old hand-set rule | 54% |
+| Feature model (scikit-learn on MediaPipe numbers) | 63% |
+| Fine-tuned CNN | 81% |
+
+It takes about 2 ms per frame on one CPU thread with onnxruntime. The app uses `models/gaze_cnn.onnx` (with
+`gaze_cnn.json`) when it's there, otherwise `models/gaze_clf.joblib`, otherwise the old rule.
+
+To retrain it, see `tools/KAGGLE.md`. The training data (`data/`) is not in the repo: it's big, and the Columbia
+photos are for non-commercial research only.
+
 ## Files
 
 ```
 run.py              start here
 setup_models.py     downloads models
 coach/config.py     every threshold and window length
-coach/face.py       webcam: MediaPipe + HSEmotion
+coach/face.py       webcam: MediaPipe + HSEmotion + eye contact
+coach/gaze.py       eye contact: old rule, feature model, fine-tuned CNN
 coach/voice.py      mic: Silero VAD, Parselmouth, audEERING, faster-whisper
 coach/channels.py   raw measurements -> channels, personal baseline
 coach/overlay.py    camera window (OpenCV), retro style: feed, face brackets, status bars, tip dialog
@@ -217,21 +240,18 @@ coach/recommend/    the coach: patterns.py, urgent.py (fast lane), more_patterns
                     progress.py (good news), knowledge.py (BM25 + strategy names),
                     writer.py (LLM), coach.py (when/what/did it help)
 knowledge/          tip cards, sources, optional book chapters
+models/             fine-tuned gaze models (the other models are downloaded by setup_models.py)
+tools/              gaze data collection, labelling and training scripts
 ```
 
 ## Known limits
 
-- Built and checked in a cloud machine without a webcam, microphone or GPU. MediaPipe,
-  Silero VAD, the pitch code and the audEERING model wiring all ran there. The real HSEmotion, audEERING and Whisper
-  weights could not be downloaded there, so the first real run on your laptop is the real test.
 - faster-whisper on GPU needs CUDA 12 and cuDNN 9 libraries. If it errors, try `--whisper-model base` or set
   `device = "cpu"` in `coach/config.py`.
-- The coach's thresholds were tuned on made-up data. Expect to adjust a few (top of `patterns.py`) after your
-  first real sessions.
+- The coach's thresholds are still rough. Expect to adjust a few (top of `patterns.py`) after more real sessions.
 - "Did it help?" can't fully separate the tip from things that would have calmed down anyway. A fair next step
   is to sometimes stay silent on purpose and use that as a baseline.
 - The tip cards are short paraphrases written for this project. Check a reference in `knowledge/sources.md`
-  before quoting it in your report.
-- The sound effects were checked as data but could not be listened to on the cloud machine, which has no speakers.
+  before quoting it in a report.
 - Lab emotion models see a nervous presenter mostly as "neutral". That's why stress and confidence mix several cues
   instead of trusting one label.

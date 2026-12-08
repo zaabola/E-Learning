@@ -1,5 +1,11 @@
 # POKÉLEARN — 12-Model Multimodal Adaptive E-Learning RPG & Study Platform
 
+[![Release](https://img.shields.io/badge/Release-v1.0.0-blue.svg)](https://github.com/zaabola/E-Learning/releases/tag/v1.0.0)
+![Frontend](https://img.shields.io/badge/Frontend-HTML5%20%2F%20Vanilla%20JS%20(Zero%20Build)-E34F26.svg)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)
+![PyTorch](https://img.shields.io/badge/PyTorch-12--Model%20AI-EE4C2C.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 An AI-powered adaptive educational RPG built in **vanilla HTML5 / Canvas / JavaScript** (zero build tools, double-click `file://` or static deploy) paired with a **12-model PyTorch & Multimodal AI backend** (`server.py` / `kaggle_run_game.py`). The platform transforms arbitrary academic courses—including live uploaded `.pdf`, `.pptx`, `.docx`, handwritten note photos, prepared speech scripts, and audio recordings—into an interactive GBA-style monster-catching adventure featuring grounded diagram puzzles, adaptive quiz battles, **AI-driven town, trail, gym & studio NPCs**, live **Presentation Training** (webcam/voice delivery + prepared script comparison), a **Gemma 4 E4B Oral Explanation Verifier**, an **EduCast AI Podcast Studio**, and a **Notes to Knowledge Study Library**.
 
 * **Core Adaptive Tutoring Loop (`Models #1–#7`)**: Runs privacy-first with **zero webcam or microphone surveillance** (GDPR/FERPA compliant), inferring concept mastery, forgetting decay, and affective states strictly from in-game behavioral telemetry.

@@ -3,6 +3,12 @@ __pycache__/
 .venv/
 venv/
 .env
-models/
+# models: keep downloaded/large files out, but ship the fine-tuned eye-contact models
+models/*
+!models/gaze_cnn.onnx
+!models/gaze_cnn.json
+!models/gaze_clf.joblib
+# training datasets (large, third-party images)
+data/
 *.mp4
 logs/

@@ -1,6 +1,5 @@
 """Webcam sensor: MediaPipe Face Landmarker (gaze, head pose, blinks, smile)
 + HSEmotion (8 emotions, valence, arousal). Runs in its own thread."""
-import math
 import threading
 import time
 import urllib.request  # noqa: F401  (hsemotion_onnx forgets to import this before downloading)
@@ -9,29 +8,10 @@ import cv2
 import numpy as np
 
 from .config import Config
+from .gaze import GazeCNN, GazeModel, features, gaze_from_blendshapes, head_angles, rule_looking  # noqa: F401
 from .signals import Signals
 
 EMOTIONS_8 = ["anger", "contempt", "disgust", "fear", "happiness", "neutral", "sadness", "surprise"]
-
-
-def head_angles(matrix) -> tuple[float, float]:
-    """Yaw (left/right) and pitch (up/down) in degrees from MediaPipe's 4x4 face transform."""
-    r = np.asarray(matrix)[:3, :3]
-    pitch = math.degrees(math.atan2(r[2, 1], r[2, 2]))
-    yaw = math.degrees(math.asin(max(-1.0, min(1.0, -r[2, 0]))))
-    return yaw, pitch
-
-
-def gaze_from_blendshapes(bs: dict) -> dict:
-    """Average left/right eye gaze blendshapes into 4 directions (0..1)."""
-    def avg(a, b):
-        return (bs.get(a, 0.0) + bs.get(b, 0.0)) / 2
-    return {
-        "down": avg("eyeLookDownLeft", "eyeLookDownRight"),
-        "up": avg("eyeLookUpLeft", "eyeLookUpRight"),
-        # looking to one side = one eye "out", the other "in"
-        "side": max(avg("eyeLookOutLeft", "eyeLookInRight"), avg("eyeLookInLeft", "eyeLookOutRight")),
-    }
 
 
 class FaceSensor(threading.Thread):
@@ -68,6 +48,19 @@ class FaceSensor(threading.Thread):
             output_facial_transformation_matrixes=True,
         )
         self.landmarker = vision.FaceLandmarker.create_from_options(opts)
+        # eye contact, best available first: image model (tools/train_gaze_cnn.py), then the feature model
+        # (tools/train_gaze.py / compare_models.py), then the hand-set rule
+        self.gaze_cnn = self.gaze_model = None
+        if os.path.exists(self.cfg.gaze_cnn_path):
+            try:
+                self.gaze_cnn = GazeCNN(self.cfg.gaze_cnn_path)
+            except Exception as e:
+                self.sig.push("warning", f"eye-contact image model not loaded ({e})")
+        if self.gaze_cnn is None and os.path.exists(self.cfg.gaze_model_path):
+            try:
+                self.gaze_model = GazeModel(self.cfg.gaze_model_path)
+            except Exception as e:
+                self.sig.push("warning", f"eye-contact model not loaded ({e}); using the built-in rule")
         self.emotion = None
         if not self.cfg.hsemotion_model:  # light mode
             return
@@ -122,9 +115,13 @@ class FaceSensor(threading.Thread):
         yaw, pitch = head_angles(res.facial_transformation_matrixes[0])
         gaze = gaze_from_blendshapes(bs)
         c = self.cfg
-        head_away = abs(yaw) > c.look_away_yaw_deg or abs(pitch) > c.look_away_pitch_deg
-        eyes_away = max(gaze.values()) > c.look_away_blendshape
-        looking = 0.0 if (head_away or eyes_away) else 1.0
+        looking = rule_looking(bs, yaw, pitch, c)
+        if self.gaze_cnn is not None:
+            looking = self.gaze_cnn.looking(rgb, [(p.x, p.y) for p in res.face_landmarks[0]])
+        elif self.gaze_model is not None:
+            h, w = rgb.shape[:2]
+            pts = [(p.x, p.y) for p in res.face_landmarks[0]]
+            looking = self.gaze_model.looking(features(bs, yaw, pitch, pts, w / h), looking)
 
         blink_val = (bs.get("eyeBlinkLeft", 0) + bs.get("eyeBlinkRight", 0)) / 2
         if blink_val > c.blink_threshold and not self._blink_closed:

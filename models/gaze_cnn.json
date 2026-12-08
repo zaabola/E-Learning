@@ -1,0 +1,19 @@
+{
+  "arch": "mobilenet_v3_small",
+  "input_hw": [
+    108,
+    336
+  ],
+  "threshold": 0.9,
+  "examples": 5504,
+  "people": 240,
+  "epochs": 9,
+  "folds_tested": 5,
+  "aug": "mild",
+  "lr": 0.0005,
+  "rule_balanced_acc": 0.5407777082715334,
+  "cnn_balanced_acc": 0.8103212161919151,
+  "feature_model_balanced_acc": 0.6292442143736522,
+  "ms_per_frame": 2.0419152100021165,
+  "ms_measured_with": "onnxruntime, 1 CPU thread"
+}

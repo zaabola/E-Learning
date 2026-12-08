@@ -12,6 +12,8 @@ class Config:
 
     # --- models ---
     face_landmarker_path: str = "models/face_landmarker.task"
+    gaze_model_path: str = "models/gaze_clf.joblib"   # trained eye-contact model; missing = use the rule below
+    gaze_cnn_path: str = "models/gaze_cnn.onnx"      # image model from Kaggle (+ gaze_cnn.json); used first
     hsemotion_model: str = "enet_b0_8_va_mtl"   # 8 emotions + valence + arousal
     voice_emotion_model: str = "audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim"
     whisper_model: str = "small"                 # "base" if slow, "medium" if your GPU is strong

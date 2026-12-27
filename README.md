@@ -524,7 +524,7 @@ node validate.js
 | **Z / Space** | Talk to NPCs / open `YOUR ROOM` Mirror (`M`), Studio PC (`k`), Study Desk (`b`), `EDUCAST RADIO` Console, `STUDY LIBRARY` Terminal, `PROF. HICKORY'S LAB` Consoles (`H`, `k`, `b`) | Confirm move / advance typewriter text |
 | **Hold X / B** *(outdoors)* | **Running Shoes** (sprint speed + ground dust puffs) | — |
 | **X / Esc / Backspace** | Cancel / close modal | Return to move select / exit modal |
-| **Enter** | Open Start Menu (`JOURNAL`, `DINO LAB`, `ORAL STUDIO`, `NEW COURSE`, `PARTY`, `BAG`, `REGION MAP`, `TRAINER CARD`, `SAVE`, `EXIT`) | Confirm selection |
+| **Enter** | Open Start Menu (`JOURNAL`, `DIAGRAM LAB`, `ORAL STUDIO`, `NEW COURSE`, `PARTY`, `BAG`, `REGION MAP`, `TRAINER CARD`, `SAVE`, `EXIT`) | Confirm selection |
 | **T** | — | Switch MCQ moves to **Open-Text Explanation (`DeBERTa-v3`)** |
 | **H** | — | Play **Spoken Podcast / Socratic Hint** |
 | **M** | Toggle OGG Vorbis / WebAudio BGM & SFX | Toggle audio |
@@ -575,7 +575,7 @@ Talk to any character across `SAUDADE TOWN`, `ROUTE 1 · FERNWAY`, `LIMERICO TOW
 | **`LIMERICO RANCH GYM`** | `RANCHER SIESTA` (`tr_rocco`), `RANCHER FOREST` (`tr_forest`), `LEADER CLARA` (`tr_mason`) | Gruff ranch trainers and Gym Leader testing deep synthesis for Badge mastery |
 
 #### 5. Live PDF / PPTX / Word Ingestion & Grounded Lab Monitor
-* Press **`ENTER` → `NEW COURSE`** (or **`JOURNAL` → Tab `[3] VLM, DINO LAB & NEW COURSE`**) to upload any `.pdf`, `.pptx`, `.docx`, or schematic image.
+* Press **`ENTER` → `NEW COURSE`** (or **`JOURNAL` → Tab `[3] DIAGRAM LAB & NEW COURSE`**) to upload any `.pdf`, `.pptx`, `.docx`, or schematic image.
 * **`Qwen3-VL-8B` + `LLMDet-Large`** extract balanced diagrams per chapter, discard tiny logos/blank crops, verify bounding boxes, generate conceptual non-spoiler lab questions (`"Identify the component responsible for..."`), and synthesize a custom course-themed opening RPG cutscene via `Llama-3.1-8B`.
 * Inspecting any Laboratory Console (`tile 'H'`) opens the **Lab Monitor**, letting players click or drag bounding boxes across technical schematics graded live via IoU against VLM/DINO ground truth.
 

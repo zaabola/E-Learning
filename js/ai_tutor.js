@@ -309,7 +309,10 @@ const AITutor = (() => {
     },
   ];
 
+  const STATIC_HOST = (typeof location !== 'undefined')
+    && (location.protocol === 'file:' || /\.github\.io$/i.test(location.hostname));
   let online = false;
+  let backendUnreachable = STATIC_HOST;
   let statusCache = null;
   let activeAudio = null;
   let localTurn = 0;
@@ -366,15 +369,26 @@ const AITutor = (() => {
   }
 
   async function apiFetch(path, opts = {}, timeoutMs = 2500) {
+    const forceProbe = !!(opts && opts._forceProbe);
+    const fetchOpts = opts ? { ...opts } : {};
+    delete fetchOpts._forceProbe;
+    if (backendUnreachable && !forceProbe) {
+      const offErr = new Error('Offline mode');
+      offErr.offline = true;
+      throw offErr;
+    }
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     try {
       const res = await fetch(DEFAULT_API + path, {
-        ...opts,
-        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...fetchOpts,
+        headers: { 'Content-Type': 'application/json', ...(fetchOpts.headers || {}) },
         signal: ctrl ? ctrl.signal : undefined,
       });
       if (!res.ok) {
+        if (path === '/api/status' && (res.status === 404 || res.status === 501)) {
+          backendUnreachable = true;
+        }
         let errMsg = 'HTTP ' + res.status;
         try {
           const errObj = await res.json();
@@ -385,19 +399,36 @@ const AITutor = (() => {
         httpErr.status = res.status;
         throw httpErr;
       }
+      backendUnreachable = false;
       return await res.json();
+    } catch (err) {
+      if (path === '/api/status' && !(err && err.isHttpError)) {
+        backendUnreachable = true;
+      }
+      throw err;
     } finally {
       if (timer) clearTimeout(timer);
     }
   }
 
-  async function init() {
+  async function init(force = false) {
+    if (STATIC_HOST && !force) {
+      online = false;
+      if (!statusCache) statusCache = buildOfflineStatus();
+      return statusCache;
+    }
+    if (backendUnreachable && !force) {
+      online = false;
+      if (!statusCache) statusCache = buildOfflineStatus();
+      return statusCache;
+    }
     try {
-      const snap = await apiFetch('/api/status', { method: 'GET' }, 8000);
+      const snap = await apiFetch('/api/status', { method: 'GET', _forceProbe: force || !backendUnreachable }, 8000);
       online = true;
       statusCache = snap;
       persistToPlayer(snap);
     } catch (e) {
+      backendUnreachable = true;
       if (!statusCache) {
         online = false;
         statusCache = buildOfflineStatus();
@@ -1349,6 +1380,7 @@ const AITutor = (() => {
     try {
       const res = await apiFetch('/api/oral_verifier/set_worker', {
         method: 'POST',
+        _forceProbe: true,
         body: JSON.stringify({ worker_url: String(workerUrl || '').trim() }),
       }, 10000);
       online = true;

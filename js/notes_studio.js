@@ -33,16 +33,16 @@ const NotesStudio = (() => {
       const card = document.createElement('div');
       card.className = 'ai-modal-card oral-coach-card n2k-card';
       card.innerHTML = `
-        <div class="oral-top-bar">
-          <div style="display:flex;align-items:center;gap:6px;min-width:0">
+        <div class="oral-top-bar n2k-top-bar">
+          <div style="display:flex;align-items:center;gap:5px;min-width:0;flex:1">
             <span class="ai-dot" id="n2k-net-dot"></span>
             <span class="n2k-brand">NOTES TO KNOWLEDGE</span>
-            <select id="n2k-nb-sel" class="ov-input" style="max-width:165px"></select>
+            <select id="n2k-nb-sel" class="ov-input n2k-select"></select>
             <button type="button" class="ov-file-label" id="n2k-new-nb-btn">+ SUBJ</button>
           </div>
-          <div style="display:flex;align-items:center;gap:5px">
-            <select id="n2k-lang-sel" class="ov-input">
-              <option value="auto" selected>LANG: AUTO</option>
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+            <select id="n2k-lang-sel" class="ov-input n2k-select">
+              <option value="auto" selected>AUTO</option>
               <option value="fr">FR</option>
               <option value="en">EN</option>
             </select>
@@ -235,7 +235,9 @@ const NotesStudio = (() => {
       }
 
       function renderAll() {
+        const activeNb = notebooks.find(n => n.id === activeNbId) || notebooks[0];
         nbSel.innerHTML = notebooks.map(n => `<option value="${escHtml(n.id)}" ${n.id === activeNbId ? 'selected' : ''}>${escHtml(n.title)}</option>`).join('');
+        nbSel.title = (activeNb && activeNb.title) || '';
         renderSources();
         renderChat();
         renderCourse();

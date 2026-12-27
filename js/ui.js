@@ -2417,43 +2417,43 @@ const UI = (() => {
         } else {
           const m = st.models || { dkt: {}, rl: {}, grader: {}, dino: {}, vlm: {} };
           const availCourses = (st.available_courses || []).map(ac => `
-            <button type="button" class="ai-btn-mini" data-course="${escHtml(ac.course_id)}" data-prof="average" style="${st.course_id === ac.course_id ? 'border-color:#58f898;color:#58f898' : ''}">${escHtml(ac.title.slice(0, 28))}</button>
+            <button type="button" class="ai-btn-mini kq-course-pill" data-course="${escHtml(ac.course_id)}" data-prof="average" title="${escHtml(ac.title)}" style="${st.course_id === ac.course_id ? 'border-color:#58f898;color:#58f898' : ''}">${escHtml(ac.title)}</button>
           `).join('');
           bodyHtml = `
-            <div class="kq-scroll ai-scroll" style="background:#101722;border:1px solid #2e4058;border-radius:6px;padding:10px">
-              <div style="font-size:8.5px;color:#68c0f8;margin-bottom:6px">ADAPTIVE LEARNING ENGINE</div>
-              <div style="font-family:var(--dialog-font);font-size:15.5px;line-height:1.28;color:#dce8f6;margin-bottom:8px">
-                &bull; <strong>Mastery Tracker:</strong> Tracks your progress &amp; review timing &nbsp;
-                &bull; <strong>Adaptive Coach:</strong> Tunes battle difficulty to your pace<br>
-                &bull; <strong>Smart Grader:</strong> Scores answers written in your own words &nbsp;
-                &bull; <strong>Diagram Scanner:</strong> Grades clicks &amp; boxes on schematics<br>
+            <div class="kq-scroll ai-scroll" style="background:#101722;border:1px solid #2e4058;border-radius:6px;padding:7px 9px">
+              <div style="font-size:8px;color:#68c0f8;margin-bottom:4px">ADAPTIVE LEARNING ENGINE</div>
+              <div style="font-family:var(--dialog-font);font-size:13px;line-height:1.18;color:#dce8f6;margin-bottom:5px">
+                &bull; <strong>Mastery Tracker:</strong> Tracks progress &amp; reviews &nbsp;&middot;&nbsp; <strong>Adaptive Coach:</strong> Tunes difficulty<br>
+                &bull; <strong>Smart Grader:</strong> Scores open answers &nbsp;&middot;&nbsp; <strong>Diagram Scanner:</strong> Grades schematic clicks<br>
                 &bull; <strong>Course Reader:</strong> Turns PDFs, slides &amp; notes into puzzles
               </div>
-              <div style="margin-bottom:8px">
-                <button type="button" class="ai-btn-primary" id="kq-open-dino-btn">&#128269; LAUNCH DIAGRAM LAB (10 PUZZLES + Q&amp;A)</button>
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:5px">
+                <button type="button" class="ai-btn-primary" id="kq-open-dino-btn" style="padding:5px 10px">&#128269; LAUNCH DIAGRAM LAB (10 PUZZLES + Q&amp;A)</button>
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0">
+                  <span style="font-size:7.5px;color:#f8d048;white-space:nowrap">COURSE:</span>
+                  ${availCourses || '<button type="button" class="ai-btn-mini kq-course-pill" data-course="vision_yolo_ocr" data-prof="average">YOLO &amp; OCR</button>'}
+                </div>
               </div>
-              <div style="font-size:8.5px;color:#f8d048;margin-bottom:5px">ACTIVE COURSES (CLICK TO SWITCH)</div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:9px">
-                ${availCourses || '<button type="button" class="ai-btn-mini" data-course="vision_yolo_ocr" data-prof="average">YOLO &amp; OCR</button>'}
-              </div>
-              <div style="background:#142236;border:1px solid #4888c8;border-radius:6px;padding:8px">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:5px">
-                  <span style="font-size:8.5px;color:#58f898">+ UPLOAD PDF / PPTX / WORD (.DOCX) &mdash; AUTO-EXTRACTS DIAGRAMS &amp; CONCEPTS</span>
+              <div style="background:#142236;border:1px solid #4888c8;border-radius:6px;padding:6px 8px">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:4px">
+                  <span style="font-size:7.5px;color:#58f898">+ UPLOAD PDF / PPTX / WORD (.DOCX) &mdash; AUTO-EXTRACTS DIAGRAMS</span>
                   <div style="display:flex;gap:4px">
                     <button type="button" class="ai-btn-mini" id="kq-preset-os">Preset: OS &amp; Memory</button>
                     <button type="button" class="ai-btn-mini" id="kq-preset-net">Preset: Networks &amp; TCP</button>
                   </div>
                 </div>
-                <div style="background:#0b1320;border:1px dashed #4c88c8;border-radius:5px;padding:6px 8px;margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
-                  <label style="font-family:var(--dialog-font);font-size:15.5px;color:#78f0a8;cursor:pointer">
+                <div style="background:#0b1320;border:1px dashed #4c88c8;border-radius:5px;padding:4px 7px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
+                  <label style="font-family:var(--dialog-font);font-size:13.5px;color:#78f0a8;cursor:pointer">
                     &#128196; <strong>1. Select PDF, PPTX, Word (.docx), or Image:</strong>
-                    <input type="file" id="kq-new-img" accept=".pdf,.pptx,.ppt,.docx,.doc,image/*" style="font-size:11.5px;color:#dce8f6;margin-left:6px" />
+                    <input type="file" id="kq-new-img" accept=".pdf,.pptx,.ppt,.docx,.doc,image/*" style="font-size:11px;color:#dce8f6;margin-left:6px" />
                   </label>
                 </div>
-                <input type="text" id="kq-new-title" placeholder="2. Optional Course Title (auto-filled from PDF/PPTX/DOCX filename if left empty)" style="width:100%;box-sizing:border-box;background:#0b1320;color:#fff;border:1px solid #385880;border-radius:4px;padding:5px 8px;font-family:var(--dialog-font);font-size:15px;margin-bottom:5px" />
-                <textarea id="kq-new-notes" rows="2" placeholder="3. Optional Notes (Leave empty when uploading PDF/PPTX/Word — diagrams and concepts are extracted automatically!)" style="width:100%;box-sizing:border-box;background:#0b1320;color:#dce8f6;border:1px solid #385880;border-radius:4px;padding:5px 8px;font-family:var(--dialog-font);font-size:14.5px;margin-bottom:5px"></textarea>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:4px">
+                  <input type="text" id="kq-new-title" placeholder="2. Optional Title (auto-filled from file)" style="width:100%;box-sizing:border-box;background:#0b1320;color:#fff;border:1px solid #385880;border-radius:4px;padding:4px 7px;font-family:var(--dialog-font);font-size:13.5px" />
+                  <input type="text" id="kq-new-notes" placeholder="3. Optional Notes (auto-extracted if empty)" style="width:100%;box-sizing:border-box;background:#0b1320;color:#dce8f6;border:1px solid #385880;border-radius:4px;padding:4px 7px;font-family:var(--dialog-font);font-size:13.5px" />
+                </div>
                 <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px">
-                  <button type="button" class="ai-btn-primary" id="kq-ingest-btn" style="width:100%;padding:7px 12px">&#9889; PROCESS COURSE &amp; LAUNCH DIAGRAM LAB</button>
+                  <button type="button" class="ai-btn-primary" id="kq-ingest-btn" style="width:100%;padding:6px 10px">&#9889; PROCESS COURSE &amp; LAUNCH DIAGRAM LAB</button>
                 </div>
               </div>
             </div>
@@ -3432,8 +3432,8 @@ const UI = (() => {
           <button type="button" class="oral-mode-btn verify ${initialMode === 'verify' ? 'active' : ''}" id="oc-tab-verify">[2] ORAL VERIFIER</button>
         </div>
         <div class="oral-topic-strip">
-          <span><b>COURSE:</b> ${escHtml(courseTitle.slice(0, 30))} &mdash; <b>TOPIC:</b> ${escHtml(practiceTopic.slice(0, 32))}</span>
-          <span style="font-family:var(--px-font);font-size:7px;color:#8cc8f8" id="oc-backend-txt">checking...</span>
+          <span class="oral-topic-text" title="${escHtml(courseTitle)} &mdash; ${escHtml(practiceTopic)}"><b>COURSE:</b> ${escHtml(courseTitle)} &mdash; <b>TOPIC:</b> ${escHtml(practiceTopic)}</span>
+          <span style="font-family:var(--px-font);font-size:7px;color:#8cc8f8;flex-shrink:0;white-space:nowrap" id="oc-backend-txt">checking...</span>
         </div>
 
         <!-- MODE 1: Unified Presentation Training ([A] Live Delivery + [B] Prepared Script & Speech Report) -->
@@ -3535,7 +3535,7 @@ const UI = (() => {
           <div class="ov-run-row">
             <button type="button" class="ai-btn-primary" style="padding:5px 10px;font-size:7.5px" id="ov-run-btn" disabled>VERIFY EXPLANATION</button>
             <div class="ov-prog-track"><div class="ov-prog-fill" id="ov-prog-fill" style="width:0%"></div></div>
-            <span class="ov-status-line" style="max-width:290px" id="ov-prog-step">Record or upload audio to verify against your full course PDF.</span>
+            <span class="ov-status-line" id="ov-prog-step" title="Record or upload audio to verify against your course PDF.">Record or upload audio to verify against your course PDF.</span>
           </div>
           <div class="ov-results-scroll" id="ov-results-list">
             <div style="font-family:var(--dialog-font);font-size:15px;color:#b8d0e8;line-height:1.3">

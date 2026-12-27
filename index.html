@@ -33,7 +33,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=18">
+<link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
 <div id="wrap">
@@ -80,6 +80,20 @@
       <div id="dialog-arrow" class="hidden">&#9660;</div>
     </div>
 
+    <!-- Overworld corner HUD & clickable proximity prompt (v20) -->
+    <div id="ow-hud" class="hidden" aria-hidden="false">
+      <div class="ow-hud-pill">
+        <span class="ow-hud-loc" id="ow-hud-loc">YOUR ROOM</span>
+        <span class="ow-hud-goal" id="ow-hud-goal"></span>
+      </div>
+      <div class="ow-hud-btns">
+        <button type="button" class="ow-hud-btn" id="ow-btn-journal">JOURNAL</button>
+        <button type="button" class="ow-hud-btn" id="ow-btn-menu">MENU</button>
+        <button type="button" class="ow-hud-btn" id="ow-btn-sound">SFX ON</button>
+      </div>
+    </div>
+    <button type="button" id="ow-prompt" class="ow-prompt hidden"></button>
+
     <!-- Dynamic menu layer (battle menu, moves, party, bag, shop, etc.) -->
     <div id="menu-layer"></div>
 
@@ -113,7 +127,7 @@
   </div>
 </div>
 
-<script src="js/audio.js?v=19"></script>
+<script src="js/audio.js?v=20"></script>
 <script src="js/data/types.js?v=11"></script>
 <script src="js/data/moves.js"></script>
 <script src="js/data/species.js?v=11"></script>
@@ -125,14 +139,14 @@
 <script src="js/data/assets.js?v=18"></script>
 <script src="js/data/items.js"></script>
 <script src="js/data/maps.js?v=19"></script>
-<script src="js/ai_tutor.js?v=19"></script>
+<script src="js/ai_tutor.js?v=20"></script>
 <script src="js/presentation_coach.js?v=19"></script>
-<script src="js/ui.js?v=19"></script>
+<script src="js/ui.js?v=20"></script>
 <script src="js/podcast_studio.js?v=19"></script>
-<script src="js/notes_studio.js?v=19"></script>
+<script src="js/notes_studio.js?v=20"></script>
 <script src="js/save.js?v=18"></script>
 <script src="js/battle.js?v=19"></script>
-<script src="js/overworld.js?v=19"></script>
-<script src="js/main.js?v=19"></script>
+<script src="js/overworld.js?v=20"></script>
+<script src="js/main.js?v=20"></script>
 </body>
 </html>

@@ -1618,6 +1618,151 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
     }
   }
 
+  let hudReady = false;
+  let hudEls = null;
+  let lastHudState = {};
+
+  function getFacingPrompt() {
+    const p = Game.player;
+    if (!p) return '';
+    const [dx, dy] = DELTA[p.facing] || [0, 1];
+    const tx = p.x + dx, ty = p.y + dy;
+    let npc = npcAt(tx, ty);
+    if (!npc && tileAt(tx, ty) === 'k') npc = npcAt(tx + dx, ty + dy);
+    if (npc) return `[Z] Talk to ${npc.name || 'NPC'}`;
+    if (p.map === 'moms_room' && !p.flags.moms_room_gift && tx === 8 && ty === 4) return '[Z] Pick up Gift';
+    if ((map().signs || {})[`${tx},${ty}`]) return '[Z] Read Sign';
+    const ch = tileAt(tx, ty);
+    if (ch === '1' || ch === '2' || ch === '3') return '[Z] Choose Partner';
+    if (ch === 'H') return '[Z] Diagram Lab';
+    if (p.map === 'bedroom' && ch === 'M') return '[Z] Wardrobe Mirror';
+    if (p.map === 'bedroom' && ch === 'k') return '[Z] Oral Studio PC';
+    if (p.map === 'bedroom' && ch === 'b') return '[Z] Study Desk · Notes Studio';
+    if (p.map === 'moms_room' && ch === 'k') return "[Z] Mom's Journal";
+    if (p.map === 'radio_studio' && ch === 'k') return '[Z] EduCast Radio';
+    if (p.map === 'radio_studio' && ch === 'b') return '[Z] Research Audio';
+    if (p.map === 'study_library' && ch === 'b') return '[Z] Notes Studio';
+    if (p.map === 'lab' && ch === 'k') return '[Z] Oral Verifier PC';
+    if (p.map === 'healstone' && ch === 'k') return '[Z] Heal Party';
+    if (p.map === 'shop1' && ch === 'k') return '[Z] Open Mart';
+    if (p.map === 'old_gym' && ch === 'k') return '[Z] Oral Arena';
+    if (p.map === 'bedroom' && tx === 6 && ty === 2) return '[↑] Go to Hallway';
+    return '';
+  }
+
+  function getObjectiveText() {
+    const p = Game.player;
+    if (!p) return '';
+    if (!p.flags.starter) return "Visit Prof. Hickory's Lab";
+    if (typeof AITutor !== 'undefined' && AITutor.getStatus) {
+      const st = AITutor.getStatus() || {};
+      const done = Array.isArray(st.consolidated) ? st.consolidated.filter(Boolean).length : 0;
+      return `Masteries: ${done}/5`;
+    }
+    return `Badges: ${(p.badges || []).length}`;
+  }
+
+  function updateSoundBtn() {
+    if (!hudEls || !hudEls.soundBtn) return;
+    const on = (typeof Sfx !== 'undefined' && Sfx.isOn) ? Sfx.isOn() : true;
+    const label = on ? 'SFX ON' : 'SFX OFF';
+    if (lastHudState.sound !== label) {
+      hudEls.soundBtn.textContent = label;
+      hudEls.soundBtn.classList.toggle('muted', !on);
+      lastHudState.sound = label;
+    }
+  }
+
+  function initHud() {
+    if (hudReady) return;
+    const hud = document.getElementById('ow-hud');
+    const loc = document.getElementById('ow-hud-loc');
+    const goal = document.getElementById('ow-hud-goal');
+    const journalBtn = document.getElementById('ow-btn-journal');
+    const menuBtn = document.getElementById('ow-btn-menu');
+    const soundBtn = document.getElementById('ow-btn-sound');
+    const promptBtn = document.getElementById('ow-prompt');
+    if (!hud || !promptBtn) return;
+    hudEls = { hud, loc, goal, journalBtn, menuBtn, soundBtn, promptBtn };
+    if (journalBtn) {
+      journalBtn.onclick = async () => {
+        if (Game.busy || Game.mode !== 'overworld') return;
+        Game.busy = true;
+        try { await UI.questScreen(0); } finally { Game.busy = false; Input.clearPressed(); }
+      };
+    }
+    if (menuBtn) {
+      menuBtn.onclick = async () => {
+        if (Game.busy || Game.mode !== 'overworld') return;
+        Game.busy = true;
+        try { await startMenu(); } finally { Game.busy = false; Input.clearPressed(); }
+      };
+    }
+    if (soundBtn) {
+      soundBtn.onclick = () => {
+        if (typeof Sfx !== 'undefined' && Sfx.toggle) Sfx.toggle();
+        updateSoundBtn();
+      };
+    }
+    promptBtn.onclick = async () => {
+      if (Game.busy || Game.mode !== 'overworld') return;
+      Game.busy = true;
+      try { await interact(); } finally { Game.busy = false; Input.clearPressed(); }
+    };
+    window.addEventListener('pokelearn-sound-change', () => updateSoundBtn());
+    hudReady = true;
+  }
+
+  function hideHud() {
+    initHud();
+    if (!hudEls) return;
+    if (lastHudState.show !== false) {
+      hudEls.hud.classList.add('hidden');
+      hudEls.promptBtn.classList.add('hidden');
+      lastHudState.show = false;
+      lastHudState.prompt = '';
+    }
+  }
+
+  function syncHud() {
+    initHud();
+    if (!hudEls) return;
+    const dlg = document.getElementById('dialog');
+    const ml = document.getElementById('menu-layer');
+    const dialogVisible = !!(dlg && !dlg.classList.contains('hidden'));
+    const menuOpen = !!(ml && ml.children.length > 0);
+    const shouldShow = Game.mode === 'overworld' && !!Game.player && !Game.busy && !dialogVisible && !menuOpen;
+    if (!shouldShow) {
+      hideHud();
+      return;
+    }
+    if (lastHudState.show !== true) {
+      hudEls.hud.classList.remove('hidden');
+      lastHudState.show = true;
+    }
+    const locName = (map() && map().name) || 'DRAPALLA';
+    if (lastHudState.loc !== locName) {
+      hudEls.loc.textContent = locName;
+      lastHudState.loc = locName;
+    }
+    const goalText = getObjectiveText();
+    if (lastHudState.goal !== goalText) {
+      hudEls.goal.textContent = goalText;
+      lastHudState.goal = goalText;
+    }
+    updateSoundBtn();
+    const promptText = getFacingPrompt();
+    if (lastHudState.prompt !== promptText) {
+      if (promptText) {
+        hudEls.promptBtn.textContent = promptText;
+        hudEls.promptBtn.classList.remove('hidden');
+      } else {
+        hudEls.promptBtn.classList.add('hidden');
+      }
+      lastHudState.prompt = promptText;
+    }
+  }
+
   function draw(ctx) {
     const now = performance.now();
     const m = map();
@@ -1665,6 +1810,19 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
         const bx = Math.round((8 * TILE + 3 - camX) * 2) / 2;
         const by = Math.round((4 * TILE + 4 - camY) * 2) / 2;
         drawItemBall(ctx, bx, by);
+      } else if (mapId === 'bedroom') {
+        const glint = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(now / 380));
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 224, 108, ${glint.toFixed(3)})`;
+        // Subtle glint above Study Desk (6, 7) and Studio PC (10, 5)
+        const spots = [[6 * TILE + 8, 7 * TILE - 3], [10 * TILE + 6, 5 * TILE - 2]];
+        for (const [sx, sy] of spots) {
+          const gx = Math.round((sx - camX) * 2) / 2;
+          const gy = Math.round((sy - camY) * 2) / 2;
+          ctx.fillRect(gx, gy - 1, 1, 3);
+          ctx.fillRect(gx - 1, gy, 3, 1);
+        }
+        ctx.restore();
       }
     } else {
       const x0 = Math.floor(Math.max(0, camX) / TILE) - 1;
@@ -1830,7 +1988,8 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
       }
       ctx.restore();
     }
+    syncHud();
   }
 
-  return { update, draw };
+  return { update, draw, hideHud };
 })();

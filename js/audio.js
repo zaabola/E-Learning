@@ -3,6 +3,10 @@
 const Sfx = (() => {
   let ctx = null;
   let enabled = true;
+  try {
+    const savedSound = localStorage.getItem('pokelearn_sound');
+    if (savedSound === '0') enabled = false;
+  } catch {}
 
   function ac() {
     if (!ctx) {
@@ -219,6 +223,7 @@ const Sfx = (() => {
   return {
     toggle() {
       enabled = !enabled;
+      try { localStorage.setItem('pokelearn_sound', enabled ? '1' : '0'); } catch {}
       if (!enabled) {
         if (activeMe) { try { activeMe.pause(); } catch {} activeMe = null; }
         if (currentBgmAudio) {
@@ -234,6 +239,7 @@ const Sfx = (() => {
           playBgm(currentBgmKey, { vol: currentBgmVol });
         }
       }
+      try { window.dispatchEvent(new CustomEvent('pokelearn-sound-change', { detail: { enabled } })); } catch {}
       return enabled;
     },
     isOn() { return enabled; },

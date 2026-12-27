@@ -4175,3 +4175,207 @@ body.touch #screen {
   transform: scaleY(0.03) scaleX(0.92);
   opacity: 0;
 }
+
+/* ===== v20 Polish: Single-Row Studio Headers, Ellipsis, Overworld HUD & Responsive Rules ===== */
+.n2k-top-bar {
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+.n2k-select {
+  height: 24px;
+  padding: 2px 5px;
+  font-size: 12px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#n2k-nb-sel {
+  flex: 1 1 120px;
+  max-width: 158px;
+  min-width: 84px;
+}
+#n2k-lang-sel {
+  flex-shrink: 0;
+  max-width: 66px;
+}
+.n2k-card .oral-top-bar .ov-file-label,
+.n2k-card .oral-top-bar .ai-btn-mini {
+  padding: 3px 6px;
+  font-size: 6px;
+  white-space: nowrap;
+}
+.n2k-card .pc-backend-badge {
+  white-space: nowrap;
+  font-size: 6px;
+  padding: 2px 6px;
+  flex-shrink: 0;
+}
+
+.oral-topic-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-run-row .ov-prog-track {
+  flex: 0 1 112px;
+  min-width: 58px;
+}
+.ov-run-row .ov-status-line {
+  flex: 1;
+  min-width: 0;
+}
+.kq-course-pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Overworld corner HUD & clickable proximity prompt */
+#ow-hud {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 12;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+#ow-hud.hidden {
+  display: none;
+}
+.ow-hud-pill {
+  background: rgba(14, 21, 34, 0.84);
+  border: 2px solid #527096;
+  border-radius: 6px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 48%;
+}
+.ow-hud-loc {
+  font-family: var(--px-font);
+  font-size: 7px;
+  color: #f8d858;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ow-hud-goal {
+  font-family: var(--dialog-font);
+  font-size: 13px;
+  line-height: 1.1;
+  color: #dceaff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ow-hud-btns {
+  display: flex;
+  gap: 5px;
+  pointer-events: auto;
+}
+.ow-hud-btn {
+  font-family: var(--px-font);
+  font-size: 6.5px;
+  padding: 6px 8px;
+  background: rgba(16, 26, 42, 0.88);
+  color: #eaf2ff;
+  border: 2px solid #527096;
+  border-radius: 6px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+.ow-hud-btn:hover {
+  background: #233856;
+  border-color: #78f0b8;
+  color: #78f0b8;
+}
+.ow-hud-btn.muted {
+  border-color: #785058;
+  color: #ffadb8;
+}
+.ow-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 12;
+  font-family: var(--px-font);
+  font-size: 7.5px;
+  padding: 7px 12px;
+  background: rgba(16, 26, 42, 0.92);
+  color: #fff6c8;
+  border: 2px solid #f8d048;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  white-space: nowrap;
+  letter-spacing: 0.3px;
+}
+.ow-prompt:hover {
+  background: #243854;
+  color: #ffffff;
+}
+.ow-prompt.hidden {
+  display: none;
+}
+
+/* Responsive layout tuning for smaller laptops & tablets */
+@media (max-width: 1100px) {
+  .ai-modal-card,
+  .kq-journal-win {
+    max-width: 96vw;
+  }
+  .n2k-main-grid {
+    grid-template-columns: 0.85fr 1.45fr;
+    gap: 6px;
+  }
+  .ov-controls-grid {
+    gap: 6px;
+  }
+  .n2k-brand {
+    font-size: 6.5px;
+  }
+  #n2k-nb-sel {
+    max-width: 122px;
+  }
+}
+@media (max-width: 820px) {
+  .ow-hud-pill {
+    max-width: 52%;
+    padding: 4px 6px;
+  }
+  .ow-hud-btn {
+    padding: 5px 6px;
+    font-size: 6px;
+  }
+  .ow-prompt {
+    font-size: 6.5px;
+    padding: 5px 10px;
+  }
+  .n2k-main-grid,
+  .ov-controls-grid,
+  .oral-layout {
+    grid-template-columns: 1fr;
+  }
+  .n2k-card,
+  .oral-coach-card {
+    height: auto;
+    max-height: 94vh;
+    overflow-y: auto;
+  }
+  #hint {
+    font-size: 7px;
+  }
+}

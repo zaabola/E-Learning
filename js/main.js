@@ -33,10 +33,13 @@ function mainLoop(ts) {
   if (Game.mode === 'overworld') {
     Overworld.update(dt);
     Overworld.draw(_ctx);
-  } else if (Game.mode === 'battle' && Battle.active) {
-    Battle.active.draw(_ctx);
-  } else if (Game.mode === 'title') {
-    drawTitle(_ctx, ts);
+  } else {
+    if (typeof Overworld !== 'undefined' && Overworld.hideHud) Overworld.hideHud();
+    if (Game.mode === 'battle' && Battle.active) {
+      Battle.active.draw(_ctx);
+    } else if (Game.mode === 'title') {
+      drawTitle(_ctx, ts);
+    }
   }
 }
 

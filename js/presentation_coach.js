@@ -147,8 +147,8 @@ const PresentationCoachPanel = (() => {
                 <option value="neutral" selected>Tone: Neutral</option>
                 <option value="playful">Tone: Playful</option>
               </select>
-              <label class="psa-chk-lbl" id="psa-voxtral-wrap" title="Optional Voxtral-Mini-3B audio model check">
-                <input type="checkbox" id="psa-voxtral-chk" disabled> Audio-LM
+              <label class="psa-chk-lbl" id="psa-voxtral-wrap" title="Optional deep audio check">
+                <input type="checkbox" id="psa-voxtral-chk" disabled> Deep Audio
               </label>
             </div>
           </div>
@@ -163,7 +163,7 @@ const PresentationCoachPanel = (() => {
               <span class="psa-status-txt" id="psa-audio-status">Record mic, upload file, or finish a Live Delivery take.</span>
             </div>
             <div class="psa-hint-box" id="psa-hint-box">
-              Meaning check compares your script &amp; speech by semantics (Whisper + MiniLM + DeBERTa NLI), detects Pitch summaries per section, and builds timestamped Fluency, Grammar &amp; Vocabulary evidence.
+              Meaning check compares your script &amp; speech by meaning, detects Pitch summaries per section, and builds timestamped Fluency, Grammar &amp; Vocabulary evidence.
             </div>
             <div class="psa-run-row">
               <button type="button" class="ai-btn-primary" style="padding:5px 10px;font-size:7.5px" id="psa-run-btn" disabled>ANALYSE PRESENTATION</button>
@@ -399,7 +399,7 @@ const PresentationCoachPanel = (() => {
       if (result.crossmodal) {
         const cm = result.crossmodal;
         const ag = cm.agreement_rate != null ? `${cm.n_agree}/${cm.n_checked} agree` : 'N/A';
-        html += `<div class="psa-muted-note" style="margin-bottom:5px">Audio-LM (${escHtml(cm.audio_model_id)}) + Transcript fusion (${escHtml(cm.fusion_rule)}): ${ag}</div>`;
+        html += `<div class="psa-muted-note" style="margin-bottom:5px">Audio &amp; Transcript Cross-Check: ${ag}</div>`;
       }
 
       html += ideas.map(u => {
@@ -414,7 +414,7 @@ const PresentationCoachPanel = (() => {
         const aj = audioMap[u.id];
         return `<div class="psa-match-row">
           <div class="psa-match-top">
-            <span><b>${escHtml(u.id)}</b> &nbsp;<span class="psa-pill ${meta.cls}">${meta.label}</span>${aj ? ` <span class="psa-pill un">AUDIO-LM: ${escHtml(aj.label.toUpperCase())}</span>` : ''}</span>
+            <span><b>${escHtml(u.id)}</b> &nbsp;<span class="psa-pill ${meta.cls}">${meta.label}</span>${aj ? ` <span class="psa-pill un">AUDIO: ${escHtml(aj.label.toUpperCase())}</span>` : ''}</span>
             <span>${spTime != null ? listenBtnHtml(spTime) : ''}</span>
           </div>
           <div style="color:#edf4fc">${escHtml(u.text)}</div>
@@ -530,11 +530,9 @@ const PresentationCoachPanel = (() => {
       const notes = Array.isArray(result.notes) ? result.notes : [];
       tabBody.innerHTML = `
         <div class="psa-section-box">
-          <div><b>Engine:</b> ${escHtml(result.engine_mode || 'psa')} &bull; <b>Session:</b> ${escHtml(result.session_id || '')}</div>
+          <div><b>Mode:</b> ${escHtml(result.engine_mode === 'offline_js' ? 'Offline Browser' : 'Full Analysis')} &bull; <b>Session:</b> ${escHtml(result.session_id || '')}</div>
           <div><b>Duration:</b> ${escHtml(audioMeta.duration_s != null ? audioMeta.duration_s + 's' : '--')} &bull; <b>Speech ratio:</b> ${escHtml(audioMeta.speech_ratio != null ? Math.round(audioMeta.speech_ratio * 100) + '%' : '--')} &bull; <b>Level:</b> ${escHtml(audioMeta.rms_dbfs != null ? audioMeta.rms_dbfs + ' dBFS' : '--')}</div>
         </div>
-        <div class="psa-subhead">MODELS</div>
-        <div class="psa-muted-note">${Object.entries(models).map(([k, v]) => `<b>${escHtml(k)}:</b> ${escHtml(v)}`).join(' &nbsp;|&nbsp; ')}</div>
         <div class="psa-subhead">TIMINGS (SECONDS)</div>
         <div class="psa-muted-note">${Object.entries(timings).map(([k, v]) => `${escHtml(k)}=${escHtml(v)}s`).join(' · ')}</div>
         ${warns.length ? `<div class="psa-subhead">WARNINGS</div>${warns.map(w => `<div class="psa-muted-note" style="color:#ffd080">&bull; ${escHtml(w)}</div>`).join('')}` : ''}
@@ -787,12 +785,12 @@ const PresentationCoachPanel = (() => {
       if (typeof AITutor !== 'undefined' && AITutor.psaStatus) {
         statusInfo = await AITutor.psaStatus();
         if (statusInfo) {
-          topStatus.textContent = statusInfo.mode_label || 'PSA Ready';
+          topStatus.textContent = statusInfo.mode_label || 'Coach Ready';
           if (voxtralChk && statusInfo.voxtral_ready) {
             voxtralChk.disabled = false;
-            voxtralWrap.title = 'Run Voxtral-Mini-3B audio model alongside Whisper + NLI';
+            voxtralWrap.title = 'Run optional deep audio cross-check alongside transcript matching';
           } else if (voxtralWrap) {
-            voxtralWrap.title = 'Voxtral GGUF unavailable (using fast Whisper + MiniLM + DeBERTa NLI)';
+            voxtralWrap.title = 'Deep audio check unavailable on this server (using standard speech matching)';
           }
           if (opts.onStatusLabel && statusInfo.mode_label) {
             opts.onStatusLabel(statusInfo.mode_label);

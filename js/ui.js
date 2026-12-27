@@ -2114,7 +2114,7 @@ const UI = (() => {
           <div class="ai-top-bar">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
               <span class="ai-dot ${live ? '' : 'offline'}"></span>
-              <span class="ai-badge-rl ${isBoss ? 'boss' : ''}">RL [${enc.rl_action}] ${escHtml(enc.rl_action_name)}</span>
+              <span class="ai-badge-rl ${isBoss ? 'boss' : ''}">TIER ${enc.rl_action + 1} &middot; ${escHtml(enc.rl_action_name)}</span>
             </div>
             <div class="ai-badge-concept">C${enc.target_concept_id}: ${escHtml(enc.target_concept_short || enc.target_concept_title)} &middot; ${mPct}%</div>
           </div>
@@ -2123,8 +2123,8 @@ const UI = (() => {
         if (phase === 'grading') {
           card.innerHTML = `${topHtml}
             <div class="ai-body-area" style="align-items:center;justify-content:center;text-align:center">
-              <div style="font-size:11px;color:#88ccff;margin-bottom:10px">NEURAL EVALUATION IN PROGRESS...</div>
-              <div style="font-family:var(--dialog-font);font-size:19px;color:#d0e2f5">Running DeBERTa-v3 Cross-Encoder + Final-DKT-GRU Telemetry...</div>
+              <div style="font-size:11px;color:#88ccff;margin-bottom:10px">EVALUATING YOUR ANSWER...</div>
+              <div style="font-family:var(--dialog-font);font-size:19px;color:#d0e2f5">Checking understanding and updating your progress...</div>
             </div>`;
           return;
         }
@@ -2169,8 +2169,8 @@ const UI = (() => {
                 ${reactHtml}
                 <div class="ai-ref-box"><strong>Prof. Hickory's Insight:</strong> ${escHtml(turnResult.reference_answer)}</div>
                 <div class="ai-telem-grid">
-                  <div>GRADER: ${escHtml(turnResult.grader.graded_by)}</div>
-                  <div>DKT MASTERY C${cid}: ${mBefore}% &rarr; <strong>${mAfter}%</strong></div>
+                  <div>EVALUATION: ${turnResult.used_neural_grader ? 'Smart Answer Check' : 'Quiz Check'}</div>
+                  <div>MASTERY C${cid}: ${mBefore}% &rarr; <strong>${mAfter}%</strong></div>
                   <div>AFFECT: Focus ${Math.round(aff.concentrating * 100)}% &middot; Frust ${Math.round(aff.frustrated * 100)}% &middot; Bored ${Math.round(aff.bored * 100)}%</div>
                   <div>LATENCY: ${lat.total_ai_turn_ms} ms (Resp: ${turnResult.response_sec}s)</div>
                 </div>
@@ -2189,7 +2189,7 @@ const UI = (() => {
         const banter = enc.persona_banter || null;
         const lm = enc.llm_meta || null;
         const llmTag = (lm && (lm.reasoner_source === 'live_llm' || lm.stylizer_source === 'live_llm' || lm.stylizer_source === 'live_qlora'))
-          ? `<span class="ai-llm-chip">${escHtml(lm.reasoner_model || 'DeepSeek-R1')} + ${escHtml(lm.stylizer_model || 'Llama-3.1')}${lm.cache_hit ? ' &middot; INSTANT' : ''}</span>`
+          ? `<span class="ai-llm-chip">ADAPTIVE AI${lm.cache_hit ? ' &middot; INSTANT' : ''}</span>`
           : '';
         const personaHtml = (banter && banter.intro_taunt)
           ? `<div class="ai-persona-bar">
@@ -2218,7 +2218,7 @@ const UI = (() => {
         } else {
           responseHtml = `
             <div class="ai-open-wrap">
-              <div class="ai-open-label">&#9876; DEBERTA-V3-SMALL SEMANTIC GRADING &mdash; EXPLAIN IN YOUR OWN WORDS:</div>
+              <div class="ai-open-label">&#9876; EXPLAIN IN YOUR OWN WORDS:</div>
               <textarea class="ai-open-textarea" placeholder="Type your explanation here... (Ctrl+Enter or click SUBMIT)"></textarea>
             </div>
           `;
@@ -2233,7 +2233,7 @@ const UI = (() => {
             ? `<button type="button" class="ai-btn-mini" id="ai-to-mc">&larr; 4 CHOICES [ESC]</button>`
             : '');
         const submitBtnHtml = openTextMode
-          ? `<button type="button" class="ai-btn-primary" id="ai-sub-open">SUBMIT TO DeBERTa &rarr;</button>`
+          ? `<button type="button" class="ai-btn-primary" id="ai-sub-open">SUBMIT ANSWER &rarr;</button>`
           : '';
 
         const footHint = openTextMode
@@ -2381,8 +2381,8 @@ const UI = (() => {
           }).join('');
 
           const lt = st.last_turn && st.last_turn.latencies_ms
-            ? `Last AI Turn: RL ${st.last_turn.latencies_ms.rl_gamemaster_ms}ms | DeBERTa ${st.last_turn.latencies_ms.deberta_grader_ms}ms | DKT ${st.last_turn.latencies_ms.final_dkt_gru_ms}ms`
-            : 'Fight wild creatures or trainers to record live 3-model telemetry!';
+            ? `Last Answer Response: ${st.last_turn.latencies_ms.total_ai_turn_ms || 0} ms`
+            : 'Battle wild creatures or trainers to track your live mastery!';
 
           bodyHtml = `
             <div class="kq-scroll ai-scroll">
@@ -2421,16 +2421,16 @@ const UI = (() => {
           `).join('');
           bodyHtml = `
             <div class="kq-scroll ai-scroll" style="background:#101722;border:1px solid #2e4058;border-radius:6px;padding:10px">
-              <div style="font-size:8.5px;color:#68c0f8;margin-bottom:6px">LOADED PYTORCH &amp; KAGGLE PIPELINE (5-MODEL MULTIMODAL ENGINE)</div>
+              <div style="font-size:8.5px;color:#68c0f8;margin-bottom:6px">ADAPTIVE LEARNING ENGINE</div>
               <div style="font-family:var(--dialog-font);font-size:15.5px;line-height:1.28;color:#dce8f6;margin-bottom:8px">
-                &bull; <strong>Model #1 (DKT):</strong> ${escHtml((m.dkt && m.dkt.name) || 'Final-DKT-GRU')} (AUC: 0.7996) &nbsp;
-                &bull; <strong>Model #2 (RL GM):</strong> ${escHtml((m.rl && m.rl.name) || 'Double-DQN')}<br>
-                &bull; <strong>Model #3 (Grader):</strong> ${escHtml((m.grader && m.grader.name) || 'DeBERTa-v3-Small')} &nbsp;
-                &bull; <strong>Model #4 (Spatial):</strong> ${escHtml((m.dino && m.dino.name) || 'LLMDet-Large / Grounding-DINO')}<br>
-                &bull; <strong>Model #5 (VLM):</strong> ${escHtml((m.vlm && m.vlm.name) || 'Qwen/Qwen3-VL-8B-Instruct')} (Dual-Vision Fused IoU: 0.993)
+                &bull; <strong>Mastery Tracker:</strong> Tracks your progress &amp; review timing &nbsp;
+                &bull; <strong>Adaptive Coach:</strong> Tunes battle difficulty to your pace<br>
+                &bull; <strong>Smart Grader:</strong> Scores answers written in your own words &nbsp;
+                &bull; <strong>Diagram Scanner:</strong> Grades clicks &amp; boxes on schematics<br>
+                &bull; <strong>Course Reader:</strong> Turns PDFs, slides &amp; notes into puzzles
               </div>
               <div style="margin-bottom:8px">
-                <button type="button" class="ai-btn-primary" id="kq-open-dino-btn">&#128269; LAUNCH VLM + GROUNDING DINO LAB MONITOR (10 PUZZLES + VQA)</button>
+                <button type="button" class="ai-btn-primary" id="kq-open-dino-btn">&#128269; LAUNCH DIAGRAM LAB (10 PUZZLES + Q&amp;A)</button>
               </div>
               <div style="font-size:8.5px;color:#f8d048;margin-bottom:5px">ACTIVE COURSES (CLICK TO SWITCH)</div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:9px">
@@ -2438,7 +2438,7 @@ const UI = (() => {
               </div>
               <div style="background:#142236;border:1px solid #4888c8;border-radius:6px;padding:8px">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:5px">
-                  <span style="font-size:8.5px;color:#58f898">+ UPLOAD PDF / PPTX / WORD (.DOCX) &mdash; VLM AUTO-EXTRACTS PHOTOS &amp; CONCEPTS</span>
+                  <span style="font-size:8.5px;color:#58f898">+ UPLOAD PDF / PPTX / WORD (.DOCX) &mdash; AUTO-EXTRACTS DIAGRAMS &amp; CONCEPTS</span>
                   <div style="display:flex;gap:4px">
                     <button type="button" class="ai-btn-mini" id="kq-preset-os">Preset: OS &amp; Memory</button>
                     <button type="button" class="ai-btn-mini" id="kq-preset-net">Preset: Networks &amp; TCP</button>
@@ -2451,9 +2451,9 @@ const UI = (() => {
                   </label>
                 </div>
                 <input type="text" id="kq-new-title" placeholder="2. Optional Course Title (auto-filled from PDF/PPTX/DOCX filename if left empty)" style="width:100%;box-sizing:border-box;background:#0b1320;color:#fff;border:1px solid #385880;border-radius:4px;padding:5px 8px;font-family:var(--dialog-font);font-size:15px;margin-bottom:5px" />
-                <textarea id="kq-new-notes" rows="2" placeholder="3. Optional Notes (Leave empty when uploading PDF/PPTX/Word — Qwen3-VL-8B will inspect the document & extract photos/concepts automatically!)" style="width:100%;box-sizing:border-box;background:#0b1320;color:#dce8f6;border:1px solid #385880;border-radius:4px;padding:5px 8px;font-family:var(--dialog-font);font-size:14.5px;margin-bottom:5px"></textarea>
+                <textarea id="kq-new-notes" rows="2" placeholder="3. Optional Notes (Leave empty when uploading PDF/PPTX/Word — diagrams and concepts are extracted automatically!)" style="width:100%;box-sizing:border-box;background:#0b1320;color:#dce8f6;border:1px solid #385880;border-radius:4px;padding:5px 8px;font-family:var(--dialog-font);font-size:14.5px;margin-bottom:5px"></textarea>
                 <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px">
-                  <button type="button" class="ai-btn-primary" id="kq-ingest-btn" style="width:100%;padding:7px 12px">&#9889; INGEST DOCUMENT WITH ${escHtml(((m.vlm && m.vlm.short_name) || 'QWEN3-VL-8B').toUpperCase())} + ${escHtml(((m.dino && m.dino.name) || 'LLMDET-LARGE').toUpperCase())} &amp; LAUNCH LAB</button>
+                  <button type="button" class="ai-btn-primary" id="kq-ingest-btn" style="width:100%;padding:7px 12px">&#9889; PROCESS COURSE &amp; LAUNCH DIAGRAM LAB</button>
                 </div>
               </div>
             </div>
@@ -2469,14 +2469,14 @@ const UI = (() => {
               </div>
               <div style="display:flex;align-items:center;gap:8px">
                 <span class="ai-dot ${live ? '' : 'offline'}"></span>
-                <span style="font-size:8px;color:${live ? '#78f098' : '#f8b848'}">${live ? '5-MODEL SERVER ONLINE' : 'OFFLINE FALLBACK'}</span>
+                <span style="font-size:8px;color:${live ? '#78f098' : '#f8b848'}">${live ? 'AI TUTOR ONLINE' : 'OFFLINE MODE'}</span>
                 <button type="button" class="ai-btn-mini" id="kq-close-btn">&#10005; CLOSE</button>
               </div>
             </div>
             <div class="kq-tabs">
               <button type="button" class="kq-tab ${tab === 0 ? 'active' : ''}" data-tab="0">[1] AI MASTERY &amp; AFFECT</button>
               <button type="button" class="kq-tab ${tab === 1 ? 'active' : ''}" data-tab="1">[2] STUDY NOTES &amp; AUDIO</button>
-              <button type="button" class="kq-tab ${tab === 2 ? 'active' : ''}" data-tab="2">[3] VLM, DINO LAB &amp; NEW COURSE</button>
+              <button type="button" class="kq-tab ${tab === 2 ? 'active' : ''}" data-tab="2">[3] DIAGRAM LAB &amp; NEW COURSE</button>
             </div>
             ${bodyHtml}
             <div style="margin-top:7px;font-size:7.5px;color:#8aa0be;text-align:right">
@@ -2556,8 +2556,8 @@ const UI = (() => {
             ].join('\n'));
             ingestBtn.disabled = true;
             ingestBtn.textContent = hasFile
-              ? `VLM INSPECTING '${fileName.slice(0, 26)}' & EXTRACTING PHOTOS...`
-              : 'INGESTING WITH QWEN3-VL-8B + GROUNDING DINO...';
+              ? `SCANNING '${fileName.slice(0, 26)}' & EXTRACTING DIAGRAMS...`
+              : 'BUILDING COURSE & DIAGRAM PUZZLES...';
             Sfx.select();
 
             let fileB64 = null;
@@ -2585,8 +2585,8 @@ const UI = (() => {
               );
               const nPhotos = (res && res.num_photos_extracted) || 0;
               toast(nPhotos > 0
-                ? `VLM extracted ${nPhotos} photos & 5 concepts from "${fileName}"!`
-                : `Ingested "${titleVal}"! Launching Lab Monitor...`);
+                ? `Extracted ${nPhotos} diagrams & 5 concepts from "${fileName}"!`
+                : `Added "${titleVal}"! Launching Diagram Lab...`);
               if (unsub) { unsub(); unsub = null; }
               scr.remove();
               const newStory = (typeof AITutor !== 'undefined' && AITutor.getCourseStory) ? AITutor.getCourseStory() : null;
@@ -2754,7 +2754,7 @@ const UI = (() => {
             ctx.strokeStyle = '#38f890';
             ctx.lineWidth = 4;
             ctx.strokeRect(gb[0], gb[1], gb[2] - gb[0], gb[3] - gb[1]);
-            const tagText = `VLM+DINO: ${(evalResult.target_label || '').slice(0, 24)} (${Math.round((evalResult.dino_confidence || 0.48) * 100)}%)`;
+            const tagText = `TARGET: ${(evalResult.target_label || '').slice(0, 24)} (${Math.round((evalResult.dino_confidence || 0.48) * 100)}%)`;
             ctx.font = 'bold 12px monospace';
             const tagW = Math.min(W - 8, Math.max(180, ctx.measureText(tagText).width + 14));
             const tagX = Math.max(2, Math.min(W - tagW - 2, gb[0]));
@@ -2845,7 +2845,7 @@ const UI = (() => {
           statusFooter = `
             <div style="flex-shrink:0;max-height:64px;overflow-y:auto;background:#0d1624;border:1px solid ${vCol};border-radius:5px;padding:4px 8px;margin-top:4px">
               <div style="font-size:7.5px;color:${vCol};margin-bottom:2px">
-                ${escHtml(evalResult.graded_by)} &middot; IoU: ${evalResult.iou} &middot; DKT C${cid}: ${mBefore}% &rarr; <strong>${mAfter}%</strong> (+${evalResult.xp_gained || 0} EXP)
+                Match Score: ${Math.round((evalResult.iou || 0) * 100)}% &middot; Mastery C${cid}: ${mBefore}% &rarr; <strong>${mAfter}%</strong> (+${evalResult.xp_gained || 0} EXP)
               </div>
               <div style="font-family:var(--dialog-font);font-size:14px;color:#dce8f6;line-height:1.18">
                 ${escHtml(evalResult.feedback)}
@@ -2863,17 +2863,14 @@ const UI = (() => {
         const vqaQ = p.vlm_vqa_question || `Explain how [${p.target_label}] functions inside ${p.concept_title}.`;
         const vqaRef = p.vlm_vqa_reference || p.explanation || '';
         const stInfo = (typeof AITutor !== 'undefined' && AITutor.getStatus) ? AITutor.getStatus() : {};
-        const modInfo = stInfo.models || {};
-        const vlmShort = (modInfo.vlm && modInfo.vlm.short_name) || 'Qwen3-VL-8B';
-        const dinoShort = ((modInfo.dino && modInfo.dino.name) || 'LLMDet-Large').replace(/\s*\(Offline Fallback\)/i, '');
 
         scr.innerHTML = `
           <div class="kq-journal-win" style="padding:8px 12px;overflow:hidden">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:nowrap;flex-shrink:0;margin-bottom:4px">
-              <div class="quest-title-badge" style="color:#58f898;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">LAB MONITOR &mdash; ${escHtml(vlmShort)} + ${escHtml(dinoShort.toUpperCase())}</div>
+              <div class="quest-title-badge" style="color:#58f898;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">DIAGRAM LAB &mdash; INTERACTIVE MONITOR</div>
               <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
                 <span class="ai-dot ${live ? '' : 'offline'}"></span>
-                <span style="font-size:7px;color:${live ? '#78f098' : '#f8b848'};white-space:nowrap">${live ? 'CUDA LIVE' : 'CACHED'}</span>
+                <span style="font-size:7px;color:${live ? '#78f098' : '#f8b848'};white-space:nowrap">${live ? 'LIVE' : 'CACHED'}</span>
                 <button type="button" class="ai-btn-mini" id="dino-new-course-btn" style="padding:4px 7px;border-color:#58f898;color:#58f898">+ COURSE</button>
                 <button type="button" class="ai-btn-mini" id="dino-next-btn" style="padding:4px 7px">NEXT &rarr;</button>
                 <button type="button" class="ai-btn-mini" id="dino-close-btn" style="padding:4px 7px">&#10005;</button>
@@ -2889,13 +2886,13 @@ const UI = (() => {
             ${statusFooter}
             <div style="flex-shrink:0;background:#101b2c;border:1px solid #3a5c88;border-radius:5px;padding:5px 8px;margin-top:4px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px">
-                <span style="font-size:7.5px;color:#68c8ff">VLM VISUAL QUESTION (${escHtml(vlmShort)} &rarr; DeBERTa-v3 Grader):</span>
+                <span style="font-size:7.5px;color:#68c8ff">VISUAL QUESTION (EXPLAIN THE DIAGRAM):</span>
                 <button type="button" class="ai-btn-mini" id="dino-vqa-fill" style="padding:3px 7px">Auto-Fill</button>
               </div>
               <div style="font-family:var(--dialog-font);font-size:14px;line-height:1.15;color:#e4eef8;margin-bottom:3px">${escHtml(vqaQ)}</div>
               <div style="display:flex;gap:6px">
                 <input type="text" id="dino-vqa-input" placeholder="Type 1-sentence answer about this diagram..." style="flex:1;background:#09111c;color:#fff;border:1px solid #35567e;border-radius:4px;padding:3px 7px;font-family:var(--dialog-font);font-size:14px" />
-                <button type="button" class="ai-btn-primary" id="dino-vqa-submit" style="width:auto;padding:3px 9px;font-size:8px">GRADE VQA</button>
+                <button type="button" class="ai-btn-primary" id="dino-vqa-submit" style="width:auto;padding:3px 9px;font-size:8px">CHECK ANSWER</button>
               </div>
               <div id="dino-vqa-out" style="font-family:var(--dialog-font);font-size:13.5px;color:#88e8a8;margin-top:2px"></div>
             </div>
@@ -2937,14 +2934,14 @@ const UI = (() => {
               const col = res.verdict === 'correct' ? '#58f898' : (res.verdict === 'partial' ? '#f8d048' : '#ff8080');
               if (outEl) {
                 outEl.style.color = col;
-                outEl.innerHTML = `<strong>DeBERTa-v3 Verdict: ${escHtml((res.verdict || '').toUpperCase())} (${pct}%)</strong> in ${res.grader_latency_ms || 12}ms &mdash; DKT C${p.concept_id} Mastery Updated!`;
+                outEl.innerHTML = `<strong>Verdict: ${escHtml((res.verdict || '').toUpperCase())} (${pct}%)</strong> &mdash; Concept C${p.concept_id} Mastery Updated!`;
               }
               if (res.verdict === 'correct') Sfx.statUp();
             } catch (e) {
-              if (outEl) outEl.textContent = 'Start server.py to grade live with DeBERTa-v3!';
+              if (outEl) outEl.textContent = 'Connect to the live server for full answer grading!';
             }
             vqaSubBtn.disabled = false;
-            vqaSubBtn.textContent = 'GRADE VQA';
+            vqaSubBtn.textContent = 'CHECK ANSWER';
           };
         }
         const nextBtn = scr.querySelector('#dino-next-btn');
@@ -3030,11 +3027,7 @@ const UI = (() => {
 
       function render() {
         const unlocked = Boolean(uploadedCourse && !uploading);
-        const stMeta = (typeof AITutor !== 'undefined' && AITutor.getStatus) ? AITutor.getStatus() : {};
-        const vlmTag = ((stMeta.models && stMeta.models.vlm && stMeta.models.vlm.short_name) || 'QWEN3-VL-8B').toUpperCase();
-        const dinoTag = ((stMeta.models && stMeta.models.dino && stMeta.models.dino.name) || 'LLMDET-LARGE')
-          .toUpperCase()
-          .replace(/\s*\(OFFLINE FALLBACK\)/i, ' · OFFLINE');
+        const courseReadyLive = (typeof AITutor !== 'undefined' && AITutor.isOnline && AITutor.isOnline());
         const statusIcon = unlocked ? 'checked_icon.png' : 'ongoing_icon.png';
         wrap.innerHTML = `
           <div class="ts-card ts-menu-card">
@@ -3062,7 +3055,7 @@ const UI = (() => {
                 <img class="ts-badge-icon" src="assets/ui/quest/${statusIcon}" alt="" onerror="this.style.display='none'" />
                 <span>INSERT COURSE</span>
               </div>
-              <div class="ts-model-pill">${escHtml(vlmTag)} + ${escHtml(dinoTag)}</div>
+              <div class="ts-model-pill">${courseReadyLive ? 'AI READY' : 'OFFLINE MODE'}</div>
             </div>
             <div class="ts-file-slot">
               <input type="file" id="ts-course-file" class="ts-file-input" accept=".pdf,.pptx,.ppt,.docx,.doc,image/*" ${uploading ? 'disabled' : ''} />
@@ -3151,7 +3144,7 @@ const UI = (() => {
             uploadedCourse = null;
             errorMsg = '';
             progressPct = 4;
-            progressStep = `Reading '${fileName}' and uploading to Kaggle GPU server...`;
+            progressStep = `Reading '${fileName}' and uploading course...`;
             Sfx.select();
             render();
 
@@ -3181,7 +3174,7 @@ const UI = (() => {
                 },
                 (pct, stepMsg) => {
                   progressPct = Math.max(progressPct, Number(pct) || 10);
-                  progressStep = stepMsg || 'Analyzing with Qwen3-VL-8B + LLMDet-Large...';
+                  progressStep = stepMsg || 'Analyzing your course slides & diagrams...';
                   const bar = wrap.querySelector('#ts-prog-bar');
                   const txt = wrap.querySelector('#ts-prog-text');
                   if (bar) bar.style.width = `${progressPct}%`;
@@ -3196,7 +3189,7 @@ const UI = (() => {
                 num_photos_extracted: res.num_photos_extracted || 0,
                 source_file: res.source_file || fileName,
               };
-              progressStep = `Course ready! "${uploadedCourse.course_title}" (${uploadedCourse.num_photos_extracted} extracted photos & 10 VLM/DINO puzzles).`;
+              progressStep = `Course ready! "${uploadedCourse.course_title}" (${uploadedCourse.num_photos_extracted} extracted diagrams & 10 interactive puzzles).`;
               Sfx.statUp();
               render();
             } catch (err) {
@@ -3248,7 +3241,7 @@ const UI = (() => {
             `Give me a sneaky tip to beat the upcoming trainers!`,
           ];
 
-      const messages = [{ role: 'npc', text: greeting, meta: story && story.model_name ? story.model_name : 'Stage 4 LLM' }];
+      const messages = [{ role: 'npc', text: greeting, meta: 'Course Guide' }];
       let busy = false;
 
       const backdrop = document.createElement('div');
@@ -3289,9 +3282,9 @@ const UI = (() => {
         }
         messages.pop(); // remove thinking placeholder
         if (res && res.reply) {
-          const metaTag = res.model_name
-            ? `${res.model_name}${res.matched_concept ? ' · ' + res.matched_concept.slice(0, 24) : ''}`
-            : 'Stage 4 LLM';
+          const metaTag = res.matched_concept
+            ? res.matched_concept.slice(0, 28)
+            : 'Course Tutor';
           messages.push({ role: 'npc', text: res.reply, meta: metaTag });
           Sfx.statUp();
         } else {
@@ -3306,10 +3299,9 @@ const UI = (() => {
       }
 
       function render() {
-        const llmModels = st.models && st.models.llm ? st.models.llm : null;
-        const badgeTxt = (llmModels && llmModels.mode === 'live')
-          ? `${llmModels.reasoner.name} + ${llmModels.stylizer.name}`
-          : 'Stage 4 LLM NPC Tutor';
+        const badgeTxt = (typeof AITutor !== 'undefined' && AITutor.isOnline && AITutor.isOnline())
+          ? 'AI TUTOR · LIVE'
+          : 'AI TUTOR · OFFLINE';
 
         const logHtml = messages.map(m => {
           if (m.role === 'user') {
@@ -3437,7 +3429,7 @@ const UI = (() => {
         </div>
         <div class="oral-mode-tabs">
           <button type="button" class="oral-mode-btn ${initialMode === 'verify' ? '' : 'active'}" id="oc-tab-coach">[1] PRESENTATION TRAINING</button>
-          <button type="button" class="oral-mode-btn verify ${initialMode === 'verify' ? 'active' : ''}" id="oc-tab-verify">[2] ORAL VERIFIER (GEMMA 4)</button>
+          <button type="button" class="oral-mode-btn verify ${initialMode === 'verify' ? 'active' : ''}" id="oc-tab-verify">[2] ORAL VERIFIER</button>
         </div>
         <div class="oral-topic-strip">
           <span><b>COURSE:</b> ${escHtml(courseTitle.slice(0, 30))} &mdash; <b>TOPIC:</b> ${escHtml(practiceTopic.slice(0, 32))}</span>
@@ -3508,8 +3500,8 @@ const UI = (() => {
         <!-- MODE 2: Oral Explanation Verifier (Eya — Gemma 4 E4B) -->
         <div class="ov-panel" id="ov-verify-pane" style="${initialMode === 'verify' ? '' : 'display:none'}">
           <div class="ov-worker-row">
-            <span style="font-family:var(--px-font);font-size:6.5px;color:#c8b0ff;white-space:nowrap">GEMMA 4 WORKER (NB2):</span>
-            <input type="text" id="ov-worker-inp" class="ov-input" style="flex:1;min-width:140px" placeholder="Optional Notebook 2 URL (https://....trycloudflare.com)">
+            <span style="font-family:var(--px-font);font-size:6.5px;color:#c8b0ff;white-space:nowrap">REMOTE VERIFIER:</span>
+            <input type="text" id="ov-worker-inp" class="ov-input" style="flex:1;min-width:140px" placeholder="Optional remote verifier URL (https://...)">
             <button type="button" id="ov-worker-btn" class="ov-file-label">CONNECT</button>
           </div>
           <div class="ov-controls-grid">
@@ -3541,13 +3533,13 @@ const UI = (() => {
             </div>
           </div>
           <div class="ov-run-row">
-            <button type="button" class="ai-btn-primary" style="padding:5px 10px;font-size:7.5px" id="ov-run-btn" disabled>VERIFY WITH GEMMA 4</button>
+            <button type="button" class="ai-btn-primary" style="padding:5px 10px;font-size:7.5px" id="ov-run-btn" disabled>VERIFY EXPLANATION</button>
             <div class="ov-prog-track"><div class="ov-prog-fill" id="ov-prog-fill" style="width:0%"></div></div>
             <span class="ov-status-line" style="max-width:290px" id="ov-prog-step">Record or upload audio to verify against your full course PDF.</span>
           </div>
           <div class="ov-results-scroll" id="ov-results-list">
             <div style="font-family:var(--dialog-font);font-size:15px;color:#b8d0e8;line-height:1.3">
-              Explain any concept from your PDF slides in your own words. <b>Gemma 4 E4B</b> listens strictly to your audio first, searches all pages of your course PDF automatically, detects errors or flipped claims, and cites the exact page &amp; correction.
+              Explain any concept from your PDF slides in your own words. The <b>Oral Verifier</b> listens to your audio first, searches all pages of your course PDF automatically, detects errors or flipped claims, and cites the exact page &amp; correction.
             </div>
           </div>
         </div>
@@ -4290,7 +4282,7 @@ const UI = (() => {
             : '';
           html += `<div style="background:rgba(16,32,52,0.78);border:1px solid #355880;border-radius:4px;padding:6px 8px;margin-bottom:6px;font-family:var(--dialog-font);font-size:13.5px;color:#dcecff">
             <div style="display:flex;justify-content:space-between;gap:8px;color:#8ad0ff;font-size:12px;margin-bottom:2px">
-              <span><b>HEARD (GEMMA 4 AUDIO):</b></span>
+              <span><b>HEARD FROM YOUR AUDIO:</b></span>
               <span>${escHtml(pgInfo)}</span>
             </div>
             <div>&ldquo;${escHtml(res.heard_transcript)}&rdquo;</div>
@@ -4574,22 +4566,22 @@ const UI = (() => {
       ovWorkerBtn.onclick = async () => {
         const urlVal = ovWorkerInp.value.trim();
         ovWorkerBtn.disabled = true;
-        ovProgStep.textContent = urlVal ? 'Connecting to NB2 Gemma 4 E4B worker...' : 'Clearing NB2 worker URL...';
+        ovProgStep.textContent = urlVal ? 'Connecting to remote verifier...' : 'Clearing remote verifier URL...';
         const vs = await AITutor.oralVerifierSetWorker(urlVal);
         ovWorkerBtn.disabled = false;
         netDot.classList.toggle('offline', !!(vs && vs.offline));
         if (vs && vs.mode_label) backendTxt.textContent = vs.mode_label;
         if (vs && vs.remote_worker_url && vs.remote_online) {
           if (document.activeElement !== ovWorkerInp) ovWorkerInp.value = vs.remote_worker_url;
-          ovProgStep.textContent = 'Connected to NB2 Gemma 4 E4B worker!';
+          ovProgStep.textContent = 'Connected to remote verifier!';
           Sfx.select();
         } else if (!urlVal && vs && !vs.offline) {
-          ovProgStep.textContent = 'Cleared NB2 worker URL — using local verifier.';
+          ovProgStep.textContent = 'Cleared remote URL — using local verifier.';
           Sfx.cursor();
         } else {
           ovProgStep.textContent = (vs && vs.remote_error)
-            ? `NB2 worker unreachable — check URL/tunnel (${vs.remote_error})`
-            : 'NB2 worker unreachable — check URL/tunnel';
+            ? `Remote verifier unreachable — check URL (${vs.remote_error})`
+            : 'Remote verifier unreachable — check URL';
           Sfx.statDown();
         }
       };
@@ -4632,7 +4624,7 @@ const UI = (() => {
         ovBusy = true;
         ovRunBtn.disabled = true;
         ovProgFill.style.width = '8%';
-        ovProgStep.textContent = 'Sending audio to Gemma 4 E4B (full-course auto check)...';
+        ovProgStep.textContent = 'Checking your explanation against your full course PDF...';
         Sfx.select();
         const res = await AITutor.oralVerifierRun(
           {

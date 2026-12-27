@@ -212,7 +212,7 @@ const MAPS = {
       '43,25': "LILLIA'S COTTAGE\nFresh wheat bread cools on the sill.",
       '57,29': "ZERYN & MAPLE'S FARMHOUSE\nSunlight, clean water, and honest soil.",
       '54,38': "JINJOE'S CABIN\nSomeone inside is tuning a wooden acoustic guitar.",
-      '21,45': "SAUDADE ORAL ARENA\nPresentation Coach + Gemma 4 E4B Multimodal Verifier Studio!",
+      '21,45': "SAUDADE ORAL ARENA\nPresentation Coach & Oral Verifier Studio!",
       '37,38': "SAUDADE FARMERS' MARKET\nSouth Avenue -> PROF. HICKORY'S LAB.\nEast Road -> ROUTE 1 toward LIMERICO TOWN.",
       '43,44': "SAUDADE FARMERS' MARKET\nFresh produce stalls, Potions & Study Supplies!",
       '58,45': "SAUDADE TOWN\n\"A golden harvest of questions.\"",
@@ -224,7 +224,7 @@ const MAPS = {
       {"id": "intro_seren", "x": 29, "y": 18, "kind": "rival_seren", "facing": "up", "hiddenIf": "met_rivals_intro", "dialog": ["SEREN: Prof. Hickory sent word the starter incubators are calibrated. Ready?"]},
       {"id": "hv1", "x": 36, "y": 36, "kind": "void_farmer", "facing": "down", "dialog": ["HEIMSKUR: Wheat, wheat, and more wheat! Our Saudade harvest powers the whole region.", "Head straight south under the wooden arch for Prof. HICKORY'S LAB, or east toward ROUTE 1 once you have a partner!"]},
       {"id": "hv2", "x": 33, "y": 36, "kind": "void_lass", "facing": "down", "dialog": ["MAPLE: The smell of warm bread tells me I'm home! Every system runs on rules, just like a good battle.", "GRASS beats WATER, FIRE beats GRASS, WATER beats FIRE — and hold X outdoors to sprint with your Running Shoes!"]},
-      {"id": "hv3", "x": 49, "y": 45, "kind": "void_yui", "facing": "down", "dialog": ["YUI: Need a study tune-up before Route 1? Check EDUCAST RADIO up north for Podcasts, or the ORAL ARENA on the west side for Presentation Coach & Gemma 4 Verifier!"]},
+      {"id": "hv3", "x": 49, "y": 45, "kind": "void_yui", "facing": "down", "dialog": ["YUI: Need a study tune-up before Route 1? Check EDUCAST RADIO up north for Podcasts, or the ORAL ARENA on the west side for Presentation Coach & Oral Verifier!"]},
     ],
   },
   // ------------------------------------------------ SEREN'S HOUSE (rexhouse)
@@ -487,7 +487,7 @@ const MAPS = {
     },
     signs: {
       '23,14': "PROF. HICKORY'S RESEARCH LAB\n\"Understanding Pokémon, Perception, and Learning — together.\"",
-      '27,14': "SOLAR TELEMETRY DROPBOX\nGrounding-DINO, Qwen3-VL, DeBERTa-v3 & Gemma 4 E4B Online Link.",
+      '27,14': "SOLAR TELEMETRY DROPBOX\nResearch Vision, Grading & Oral Verification Link.",
     },
     npcs: [
       {"id": "lab_aide", "x": 17, "y": 22, "kind": "void_aide", "facing": "up", "dialog": ["AIDE TOMAS: This sand arena is where interns test new partners after picking one inside.", "Step through the front doors behind the signpost to meet Prof. HICKORY and Assistant PECAN!"]},
@@ -521,7 +521,7 @@ const MAPS = {
     npcs: [
       {"id": "prof", "x": 9, "y": 3, "kind": "void_prof", "facing": "down", "special": "prof"},
       {"id": "pecan", "x": 8, "y": 4, "kind": "void_pecan", "facing": "down", "special": "pecan"},
-      {"id": "lab_aide", "x": 2, "y": 10, "kind": "void_aide", "facing": "right", "dialog": ["AIDE TOMAS: Look right behind me — the blue Wave Monitor runs our Gemma 4 Oral Verifier, and the top-left console runs Grounding-DINO + Qwen3-VL!"]},
+      {"id": "lab_aide", "x": 2, "y": 10, "kind": "void_aide", "facing": "right", "dialog": ["AIDE TOMAS: Look right behind me — the blue Wave Monitor runs our Oral Verifier, and the top-left console runs the Diagram Lab!"]},
       {"id": "rex", "x": 5, "y": 6, "kind": "rival_ronan", "facing": "up", "hiddenIf": "rex_gone", "dialog": ["RONAN: Hey! Go ahead and pick first at the blue table — I already ran my variance projections."]},
       {"id": "nya_lab", "x": 6, "y": 6, "kind": "rival_nya", "facing": "up", "hiddenIf": "rex_gone", "dialog": ["NYA: Ooh, I can't wait! Tamatoo, Flaret, and Cubble are all waiting on the incubator table!"]},
       {"id": "seren_lab", "x": 7, "y": 6, "kind": "rival_seren", "facing": "up", "hiddenIf": "rex_gone", "dialog": ["SEREN: Check the stats calmly before pressing Z on the table!"]},
@@ -663,7 +663,7 @@ const MAPS = {
       '43,33': {"map": "limerico_h4", "x": 4, "y": 10, "facing": "up"},
     },
     signs: {
-      '19,12': "LIMERICO STUDY LIBRARY & DAYCARE\n\"Notes to Knowledge — RAG Q&A, Exam Course & Revision Sheets!\"",
+      '19,12': "LIMERICO STUDY LIBRARY & DAYCARE\n\"Notes to Knowledge — Study Chat, Exam Course & Revision Sheets!\"",
       '32,12': "LIMERICO RANCH GYM\nLeader: CLARA — Protector of the Livestock.",
       '35,17': "LIMERICO TOWN BOARD\nPokemon Center & Poke Mart right on the plaza. Rest before challenging CLARA!",
       '51,12': "LIMERICO PASTURE ROAD\nEast: Route 4 Corridor toward Acciome University.",
@@ -933,7 +933,7 @@ const MAPS = {
     signs: {
     },
     npcs: [
-      {"id": "squiddi", "x": 6, "y": 4, "kind": "void_scholar", "facing": "down", "dialog": ["SCHOLAR TIM: Visit the Study Library for Notes to Knowledge RAG chat and AI Exam practice!"]},
+      {"id": "squiddi", "x": 6, "y": 4, "kind": "void_scholar", "facing": "down", "dialog": ["SCHOLAR TIM: Visit the Study Library for Notes to Knowledge Study Chat and AI Exam practice!"]},
     ],
   },
 };

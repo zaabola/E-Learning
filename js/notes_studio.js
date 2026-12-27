@@ -60,8 +60,8 @@ const NotesStudio = (() => {
         </div>
 
         <div class="n2k-inline-bar" id="n2k-key-bar" style="display:none">
-          <span style="font-family:var(--px-font);font-size:6.5px;color:#88e4ff">NVIDIA NIM KEY (RAM ONLY):</span>
-          <input type="password" id="n2k-key-inp" class="ov-input" style="flex:1" placeholder="Optional NVIDIA API key (uses Local Kaggle GPU if empty)">
+          <span style="font-family:var(--px-font);font-size:6.5px;color:#88e4ff">CLOUD AI KEY (RAM ONLY):</span>
+          <input type="password" id="n2k-key-inp" class="ov-input" style="flex:1" placeholder="Optional cloud API key (uses local AI if empty)">
           <button type="button" class="ai-btn-primary" style="padding:3px 9px;font-size:6.5px" id="n2k-key-save">SAVE</button>
           <button type="button" class="ai-btn-mini off" id="n2k-key-clear">CLEAR</button>
         </div>
@@ -98,10 +98,10 @@ const NotesStudio = (() => {
           <!-- Right: 4-Tab Study Workspace -->
           <div class="n2k-right-col">
             <div class="psa-tabs-row">
-              <button type="button" class="psa-tab-btn" id="n2k-tab-chat">[1] RAG CHAT</button>
+              <button type="button" class="psa-tab-btn" id="n2k-tab-chat">[1] STUDY CHAT</button>
               <button type="button" class="psa-tab-btn" id="n2k-tab-course">[2] COURSE</button>
               <button type="button" class="psa-tab-btn" id="n2k-tab-revision">[3] REVISION SHEET</button>
-              <button type="button" class="psa-tab-btn" id="n2k-tab-judge">[4] JUDGE &amp; ENGINE</button>
+              <button type="button" class="psa-tab-btn" id="n2k-tab-judge">[4] QUALITY CHECK</button>
             </div>
 
             <!-- TAB 1: RAG CHAT -->
@@ -115,7 +115,7 @@ const NotesStudio = (() => {
               <div class="n2k-chat-bar">
                 <input type="text" id="n2k-chat-inp" class="ov-input" style="flex:1" placeholder="Ask in EN or FR (answers cite [file, p. X])...">
                 <button type="button" class="ai-btn-primary" style="padding:5px 10px;font-size:7px" id="n2k-chat-send">ASK</button>
-                <button type="button" class="ov-file-label" id="n2k-judge-last-btn" title="Judge last RAG answer">JUDGE LAST</button>
+                <button type="button" class="ov-file-label" id="n2k-judge-last-btn" title="Check last answer quality">CHECK LAST</button>
               </div>
             </div>
 
@@ -132,7 +132,7 @@ const NotesStudio = (() => {
             <div class="n2k-tab-pane" id="n2k-pane-revision" style="display:none">
               <div class="n2k-gen-bar">
                 <button type="button" class="ai-btn-primary" style="padding:4px 9px;font-size:7px" id="n2k-gen-rev-btn">BUILD REVISION SHEET</button>
-                <button type="button" class="ov-file-label" id="n2k-judge-rev-btn">JUDGE SHEET</button>
+                <button type="button" class="ov-file-label" id="n2k-judge-rev-btn">VERIFY SHEET</button>
                 <span class="psa-status-txt" id="n2k-rev-status">Compares My Notes vs The Course (Noted / Partial / Missing).</span>
               </div>
               <div class="n2k-scroll-box" id="n2k-rev-body"></div>
@@ -226,7 +226,7 @@ const NotesStudio = (() => {
       function renderStatus() {
         if (!statusInfo) return;
         netDot.classList.toggle('offline', !statusInfo.online);
-        engineBadge.textContent = statusInfo.writer_label || (statusInfo.online ? 'Ready' : 'Offline JS');
+        engineBadge.textContent = statusInfo.online ? (statusInfo.has_nvidia_key ? 'Cloud AI Ready' : 'Local AI Ready') : 'Offline Mode';
         if (statusInfo.has_nvidia_key) {
           keyToggle.textContent = `KEY ✓ (${statusInfo.nvidia_key_hint || 'set'})`;
         } else {
@@ -371,11 +371,11 @@ const NotesStudio = (() => {
         const p = art.payload;
         const j = art.judge;
         const chs = Array.isArray(p.chapters) ? p.chapters : [];
-        revStatusEl.textContent = `${chs.length} chapter(s) · Writer: ${p.writer_model || 'local'}`;
+        revStatusEl.textContent = `${chs.length} chapter(s) ready`;
 
         let html = '';
         if (j && !j.error) {
-          html += `<div class="psa-challenge-box"><b>⚖ INDEPENDENT JUDGE (${escHtml(j.judge_model)} vs ${escHtml(j.writer_model)}):</b> ${j.supported}/${j.total_points} points supported (${Math.round((j.support_rate || 0) * 100)}%)</div>`;
+          html += `<div class="psa-challenge-box"><b>⚖ INDEPENDENT REVIEW:</b> ${j.supported}/${j.total_points} points supported (${Math.round((j.support_rate || 0) * 100)}%)</div>`;
         }
         html += chs.map(ch => {
           const noted = new Set(ch.noted || []);
@@ -410,26 +410,25 @@ const NotesStudio = (() => {
 
         judgeBody.innerHTML = `
           <div class="psa-section-box">
-            <div><b>Active Writer Model:</b> ${escHtml(writerTxt)}</div>
-            <div><b>Independent Judge Model:</b> ${escHtml(judgeTxt)} <span class="n2k-meta">(Strictly distinct from writer)</span></div>
-            <div class="psa-muted-note">Hybrid Retrieval: Accent-folded FR/EN BM25 + MiniLM Dense Vectors + RRF Fusion${statusInfo && statusInfo.has_nvidia_key ? ' + NVIDIA NIM Nemotron' : ' + Local Kaggle GPU'}</div>
+            <div><b>Answer Writer:</b> ${escHtml(writerTxt)}</div>
+            <div><b>Independent Reviewer:</b> ${escHtml(judgeTxt)} <span class="n2k-meta">(Separate from writer)</span></div>
+            <div class="psa-muted-note">Smart Search: Bilingual keyword + meaning matching${statusInfo && statusInfo.has_nvidia_key ? ' (Cloud AI)' : ' (Local AI)'}</div>
           </div>
-          <div class="psa-subhead">RECENT CHAT JUDGMENTS (${judgedChats.length})</div>
+          <div class="psa-subhead">RECENT ANSWER CHECKS (${judgedChats.length})</div>
           ${judgedChats.length ? judgedChats.slice(-4).map(m => {
             const mk = m.judge.marks;
             return `<div class="psa-impr-card">
               <div><b>Q:</b> ${escHtml(m.question)}</div>
-              <div class="n2k-meta">Writer: ${escHtml(m.judge.writer_model)} &rarr; Judge: ${escHtml(m.judge.judge_model)}</div>
               <div>Faithfulness: <b>${mk.faithfulness.score}</b> (${escHtml(mk.faithfulness.reason)})</div>
               <div>Citations: <b>${mk.citations.score}</b> (${escHtml(mk.citations.reason)})</div>
               <div>Relevance: <b>${mk.relevance.score}</b> (${escHtml(mk.relevance.reason)})</div>
             </div>`;
-          }).join('') : '<div class="psa-muted-note">Ask a question in [1] RAG CHAT and press JUDGE LAST to evaluate Faithfulness, Citations &amp; Relevance.</div>'}
+          }).join('') : '<div class="psa-muted-note">Ask a question in [1] STUDY CHAT and press CHECK LAST to evaluate Faithfulness, Citations &amp; Relevance.</div>'}
           <div class="psa-subhead">REVISION SHEET VERIFICATION</div>
           ${revJudge ? `<div class="psa-challenge-box">
-            <div><b>${revJudge.supported}/${revJudge.total_points}</b> key points verified supported (${Math.round((revJudge.support_rate || 0) * 100)}%) · Judge: ${escHtml(revJudge.judge_model)}</div>
+            <div><b>${revJudge.supported}/${revJudge.total_points}</b> key points verified supported (${Math.round((revJudge.support_rate || 0) * 100)}%)</div>
             ${(revJudge.verdicts || []).slice(0, 6).map(v => `<div class="n2k-meta">#${v.index} [${escHtml(v.verdict)}]: ${escHtml(v.reason || '')}</div>`).join('')}
-          </div>` : '<div class="psa-muted-note">Build a revision sheet in [3] and press JUDGE SHEET to audit support rates.</div>'}
+          </div>` : '<div class="psa-muted-note">Build a revision sheet in [3] and press VERIFY SHEET to audit support rates.</div>'}
         `;
       }
 

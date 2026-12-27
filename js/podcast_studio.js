@@ -772,7 +772,7 @@ const PodcastStudio = (() => {
         if (ep && Array.isArray(ep.turns) && ep.turns.length) {
           stats.episodes_generated += 1;
           progFill.style.width = '100%';
-          progStep.textContent = `Ready! ${(ep.turns || []).length} turns (${ep.tts_mode === 'edge_tts' ? 'Edge-TTS' : 'Web Speech'})`;
+          progStep.textContent = `Ready! ${(ep.turns || []).length} turns (${ep.tts_mode === 'edge_tts' ? 'Studio Voices' : 'Browser Voice'})`;
           savedEpisodes = [ep, ...savedEpisodes.filter(x => x.episode_id !== ep.episode_id)];
           renderEpisodeData(ep);
           renderEpisodesList();

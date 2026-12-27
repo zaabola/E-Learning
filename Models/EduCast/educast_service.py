@@ -323,7 +323,7 @@ class EduCastPodcastService:
             "active_source_file": meta.get("source_file", ""),
             "active_pdf_path": meta.get("source_pdf_path"),
             "saved_episodes_count": len(eps),
-            "mode_label": f"EduCast Studio ({'Edge-TTS + ' + llm_name if edge_ok else llm_name})",
+            "mode_label": "EduCast Studio (Studio Voices Ready)" if edge_ok else "EduCast Studio Ready",
         }
 
     def get_job(self, job_id: str) -> dict | None:
@@ -902,7 +902,7 @@ class EduCastPodcastService:
                 job_id,
                 stage=5,
                 progress=round(72 + (idx / total) * 20),
-                step=f"Stage 5: Synthesizing audio turn {idx + 1}/{len(turns)} ({language.upper()})...",
+                step=f"Recording audio line {idx + 1}/{len(turns)} ({language.upper()})...",
             )
             mp3_name = f"{t['turn_id']}.mp3"
             mp3_path = os.path.join(ep_audio_dir, mp3_name)
@@ -997,7 +997,7 @@ class EduCastPodcastService:
                 job_id,
                 stage=2,
                 progress=22,
-                step="Stage 2-3: Aligning PDF citations & building Prerequisite Knowledge DAG...",
+                step="Aligning PDF citations & ordering topics...",
             )
             ordered, evidence_by_cid, kg_summary = self._build_course_knowledge_graph(
                 course_id=course_id,
@@ -1011,7 +1011,7 @@ class EduCastPodcastService:
                 job_id,
                 stage=4,
                 progress=46,
-                step=f"Stage 4: Writing {language.upper()} Socratic script & Critic fact-checking...",
+                step=f"Writing {language.upper()} episode script & fact-checking...",
             )
             verified_turns, metrics = self._generate_script_and_verify(
                 course_title=course_title,
@@ -1026,7 +1026,7 @@ class EduCastPodcastService:
                 job_id,
                 stage=5,
                 progress=70,
-                step=f"Stage 5: Generating speech audio for {len(verified_turns)} turns...",
+                step=f"Generating speech audio for {len(verified_turns)} lines...",
             )
             timed_turns, tts_mode = self._synthesize_turns_tts(
                 job_id=job_id,
@@ -1039,7 +1039,7 @@ class EduCastPodcastService:
                 job_id,
                 stage=6,
                 progress=95,
-                step="Stage 6: Compiling synchronized 240x160 GBA broadcast manifest...",
+                step="Finalizing synchronized podcast broadcast...",
             )
             chapters: list[dict] = []
             cur_ch: dict | None = None

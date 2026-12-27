@@ -1174,7 +1174,7 @@ class _ProgressStreamer:
             pct = min(96, 68 + int(self.n_tokens / 18))
             self.on_progress(
                 pct,
-                f"Gemma 4 ({self.prec_label}): {self.n_tokens} tok, {tps:.1f} tok/s (prefill {ttft:.1f}s)...",
+                f"Analyzing ({self.n_tokens} tokens generated, {ttft:.1f}s start)...",
             )
 
     def end(self) -> None:
@@ -1471,15 +1471,15 @@ class OralExplanationVerifierService:
                 rem_prec = str(rem.get("precision") or "")
                 rem_offloaded = int(rem.get("offloaded_modules") or 0)
                 if rem_offloaded > 0:
-                    rem_label = "Gemma 4 E4B (NB2 CPU OFFLOAD — SLOW!)"
+                    rem_label = "Remote Verifier (Slow Mode)"
                 elif "4-bit" in rem_prec.lower():
-                    rem_label = "Gemma 4 E4B (NB2 Remote 4-bit)"
+                    rem_label = "Remote Verifier Ready"
                 elif rem_prec:
-                    rem_label = f"Gemma 4 E4B (NB2 Remote {rem_prec})"
+                    rem_label = "Remote Verifier Ready"
                 elif gemma_rem:
-                    rem_label = "Gemma 4 E4B (NB2 Remote Ready)"
+                    rem_label = "Remote Verifier Ready"
                 else:
-                    rem_label = "NB2 Remote Worker"
+                    rem_label = "Remote Verifier"
                 return {
                     "model_id": rem.get("model_id") or DEFAULT_GEMMA4_MODEL_ID,
                     "gemma4_supported": gemma_rem,
@@ -1511,20 +1511,20 @@ class OralExplanationVerifierService:
                     "remote_worker_url": worker_url,
                     "remote_online": False,
                     "remote_error": str(exc),
-                    "mode_label": "NB2 Worker Unreachable",
+                    "mode_label": "Remote Verifier Unreachable",
                 }
 
         gemma_ok, tf_ver, gpu_free, total_free_gib, has_pdf_lib = self._local_runtime_info()
         if self._cached_model is not None:
             if self._cached_offloaded > 0:
-                mode_label = "Gemma 4 E4B (CPU OFFLOAD — SLOW!)"
+                mode_label = "Oral Verifier (Slow Mode)"
             else:
-                mode_label = f"Gemma 4 E4B ({self._cached_precision or 'bfloat16'} Ready)"
+                mode_label = "Oral Verifier Ready"
         elif gemma_ok and gpu_free:
             rec_prec = _resolve_preload_precision(self.precision_mode, gpu_free)
-            mode_label = f"Gemma 4 E4B ({'4-bit NF4' if rec_prec == '4bit' else 'bfloat16'})"
+            mode_label = "Oral Verifier Ready"
         else:
-            mode_label = "Local Text Verifier Fallback"
+            mode_label = "Basic Text Verifier (Offline)"
 
         return {
             "model_id": DEFAULT_GEMMA4_MODEL_ID,
@@ -1680,7 +1680,7 @@ class OralExplanationVerifierService:
                         self._update_job(
                             job_id,
                             progress=32,
-                            step="Loading resident Gemma 4 E4B...",
+                            step="Preparing Oral Verifier...",
                         )
                         self._preload_gemma4_unlocked()
                     model = self._cached_model
@@ -1711,7 +1711,7 @@ class OralExplanationVerifierService:
                         self._update_job(
                             job_id,
                             progress=36,
-                            step=f"Loading Gemma 4 E4B (bfloat16, {total_free:.1f} GiB free)...",
+                            step="Loading Oral Verifier...",
                         )
                         model, prec_label, offloaded, _ = self._load_gemma4_model(
                             "bf16", gpu_free, allow_bf16_fallback=True
@@ -1720,7 +1720,7 @@ class OralExplanationVerifierService:
                         self._update_job(
                             job_id,
                             progress=36,
-                            step=f"Loading Gemma 4 E4B (4-bit NF4, {total_free:.1f} GiB free)...",
+                            step="Loading Oral Verifier...",
                         )
                         try:
                             model, prec_label, offloaded, _ = self._load_gemma4_model(
@@ -1741,7 +1741,7 @@ class OralExplanationVerifierService:
                             self._update_job(
                                 job_id,
                                 progress=42,
-                                step=f"Reclaimed GPU VRAM ({total_free:.1f} GiB free) — loading Gemma 4 E4B...",
+                                step="Freeing memory and loading Oral Verifier...",
                             )
                             retry_prec = _resolve_preload_precision(self.precision_mode, gpu_free)
                             model, prec_label, offloaded, _ = self._load_gemma4_model(
@@ -1887,7 +1887,7 @@ class OralExplanationVerifierService:
                 self._update_job(
                     job_id,
                     progress=52,
-                    step=f"Gemma 4 E4B ({prec_tag}) listening to {duration_s:.1f}s audio...",
+                    step=f"Listening carefully to your {duration_s:.1f}s explanation...",
                 )
                 listen_content: list[dict] = [{"type": "audio", "audio": seg} for seg in segments]
                 listen_content.append({"type": "text", "text": build_gemma4_listen_prompt(language)})
@@ -2029,7 +2029,7 @@ class OralExplanationVerifierService:
                     self._update_job(
                         job_id,
                         progress=78,
-                        step="Retrying Gemma 4 E4B at 70 visual tokens/page for tight VRAM...",
+                        step="Optimizing slide resolution and retrying...",
                     )
                     pages, n_total = render_pdf_pages(
                         resolved_pdf_path,
@@ -2054,7 +2054,7 @@ class OralExplanationVerifierService:
                             self._update_job(
                                 job_id,
                                 progress=80,
-                                step="Temporarily parking Stage 4 LLMs and retrying Gemma 4 E4B...",
+                                step="Freeing memory and retrying verification...",
                             )
                             model = None
                             _release_cuda_memory()
@@ -2412,21 +2412,21 @@ class OralExplanationVerifierService:
                 except Exception as exc:
                     errs += 1
                     if errs >= 8:
-                        raise RuntimeError(f"Lost connection to Notebook 2 worker: {exc}") from exc
+                        raise RuntimeError(f"Lost connection to remote verifier worker: {exc}") from exc
                     continue
 
                 self._update_job(
                     job_id,
                     progress=max(20, min(98, int(poll.get("progress") or 20))),
-                    step=f"[NB2] {poll.get('step') or 'Analyzing with Gemma 4 E4B...'}",
+                    step=f"{poll.get('step') or 'Analyzing your explanation...'}",
                 )
                 st = poll.get("job_status")
                 if st == "done" and poll.get("result"):
                     return poll["result"]
                 if st == "error":
-                    raise RuntimeError(poll.get("error") or poll.get("step") or "Notebook 2 verification failed")
+                    raise RuntimeError(poll.get("error") or poll.get("step") or "Remote verification failed")
 
-            raise RuntimeError("Notebook 2 Gemma 4 worker timed out after 360s.")
+            raise RuntimeError("Remote verifier worker timed out after 360s.")
 
         if already_cached and pdf_sha256:
             try:
@@ -2540,7 +2540,7 @@ class OralExplanationVerifierService:
                     self._update_job(
                         job_id,
                         progress=55,
-                        step="Running local explanation verification fallback (Gemma 4 E4B requires GPU + transformers 5.24)...",
+                        step="Running local explanation verification fallback...",
                     )
                     result = self._run_fallback_verifier(
                         resolved_pdf_path=resolved_pdf,

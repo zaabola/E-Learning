@@ -202,7 +202,7 @@ def _build_stage4_tip_writer(
                 super().__init__(mode="template", language=lang)
                 self.mode = "stage4_gpu"
                 self.backend = "stage4_gpu"
-                self.status = f"Kaggle GPU: {stylizer.short_name}"
+                self.status = "Live AI Coach"
                 self._llm_orch = orch
             else:
                 super().__init__(mode=fallback_mode, language=lang)
@@ -214,7 +214,7 @@ def _build_stage4_tip_writer(
             stylizer = getattr(self._llm_orch, "stylizer", None)
             gpu_lock = getattr(self._llm_orch, "_gpu_lock", None)
             if stylizer is None or not stylizer.is_live():
-                return self.template(req, note="Stage-4 LLM offline")
+                return self.template(req, note="AI coach offline")
 
             prompt = build_prompt(req)
             acquired = True
@@ -253,7 +253,7 @@ def _build_stage4_tip_writer(
                 if clean:
                     return dict(clean, backend=self.status)
             except Exception as exc:
-                self.warning = f"Stage-4 tip rewrite fell back to card wording ({type(exc).__name__})"
+                self.warning = f"Tip rewrite fell back to card wording ({type(exc).__name__})"
             finally:
                 if gpu_lock is not None and acquired:
                     gpu_lock.release()
@@ -298,7 +298,7 @@ class _GpuVoiceEmotionWorker(threading.Thread):
                     model, processor, torch, device = load_audeering(cfg_cpu)
                     use_fp16 = False
                     self.device_label = "cpu (fp32 fallback)"
-                    sig.push("warning", f"audEERING moved to CPU ({exc})")
+                    sig.push("warning", f"Voice tone analyzer moved to CPU ({exc})")
                 except Exception as exc2:
                     self.device_label = "disabled"
                     sig.push("warning", f"voice emotion not loaded ({exc2}); voice arousal/dominance disabled")
@@ -334,9 +334,9 @@ class _GpuVoiceEmotionWorker(threading.Thread):
                         model = model.float().to("cpu").eval()
                         self.device_label = "cpu (fp32 fallback)"
                         _release_cuda_cache()
-                        sig.push("warning", f"audEERING GPU fallback to CPU: {rt_err}")
+                        sig.push("warning", f"Voice tone analyzer fell back to CPU: {rt_err}")
                     else:
-                        sig.push("warning", f"audEERING inference error: {rt_err}")
+                        sig.push("warning", f"Voice tone analyzer error: {rt_err}")
         finally:
             model = None
             processor = None
@@ -382,7 +382,7 @@ class _GpuWhisperWorker(threading.Thread):
             from faster_whisper import WhisperModel
         except Exception as exc:
             self.device_label = "disabled"
-            sig.push("warning", f"faster-whisper import failed ({exc}); pace and fillers disabled")
+            sig.push("warning", f"Speech recognition unavailable ({exc}); pace and fillers disabled")
             return
 
         try:
@@ -397,11 +397,11 @@ class _GpuWhisperWorker(threading.Thread):
                     print(f"[ORAL COACH] Whisper loaded on CPU int8 fallback ({exc})", flush=True)
                 except Exception as exc2:
                     self.device_label = "disabled"
-                    sig.push("warning", f"whisper not loaded ({exc2}); pace and fillers disabled")
+                    sig.push("warning", f"Speech recognition not loaded ({exc2}); pace and fillers disabled")
                     return
             else:
                 self.device_label = "disabled"
-                sig.push("warning", f"whisper not loaded ({exc}); pace and fillers disabled")
+                sig.push("warning", f"Speech recognition not loaded ({exc}); pace and fillers disabled")
                 return
 
         fillers, soft = set(cfg.fillers), set(cfg.soft_fillers)
@@ -443,10 +443,10 @@ class _GpuWhisperWorker(threading.Thread):
                             )
                             words = [w for s in segments for w in (s.words or [])]
                         except Exception as exc2:
-                            sig.push("warning", f"Whisper transcribe failed: {exc2}")
+                            sig.push("warning", f"Speech transcription failed: {exc2}")
                             continue
                     else:
-                        sig.push("warning", f"Whisper transcribe error: {exc}")
+                        sig.push("warning", f"Speech transcription error: {exc}")
                         continue
 
                 text = []
@@ -843,20 +843,20 @@ class OralCoachSession:
                     has_pitch=self.has_pitch,
                 )
                 if not self.has_pitch:
-                    self._record_warning("praat-parselmouth not installed; pitch/intonation disabled")
+                    self._record_warning("Pitch analyzer not available; pitch/intonation disabled")
                 if not self.has_whisper:
                     self._record_warning(
-                        "faster-whisper not installed; server pace/fillers disabled (using browser captions)"
+                        "Speech recognition not available; server pace/fillers disabled (using browser captions)"
                     )
                 if not self.has_voice_emotion:
-                    self._record_warning("transformers/torch not available; voice emotion disabled")
+                    self._record_warning("Voice tone analyzer not available; voice emotion disabled")
                 vs.start()
                 self.voice_sensor = vs
             except Exception as exc:
                 self._record_warning(f"voice sensor failed to start: {exc}")
         else:
             self._record_warning(
-                "silero-vad not installed; install Models/OralCoach/requirements_kaggle.txt for full speech/prosody scoring"
+                "Voice activity detector not available; full speech/prosody scoring disabled"
             )
 
     def _collect_warnings(self) -> None:

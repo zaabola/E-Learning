@@ -685,7 +685,7 @@ window.VOID_MAP_CATALOG = [
     name: "PROF. HICKORY'S LAB GROUNDS",
     concept: 'C0 · Starter Partner & Model Calibration',
     overworldMapId: 'lab_grounds',
-    summary: 'Solar-array courtyard with a training arena and satellite uplink. Enter the Research Lab to choose Tamatoo, Flaret, or Cubble, inspect Grounding-DINO + Qwen3-VL Vision Consoles, and face Rival RONAN.',
+    summary: 'Solar-array courtyard with a training arena and satellite uplink. Enter the Research Lab to choose Tamatoo, Flaret, or Cubble, inspect the Diagram Lab Consoles, and face Rival RONAN.',
   },
   {
     slug: 'route-1',

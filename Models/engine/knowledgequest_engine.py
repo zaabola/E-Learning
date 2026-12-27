@@ -272,7 +272,7 @@ class KnowledgeQuestAIEngine:
         # Generate the custom humorous RPG Storyline + NPC script strictly from the uploaded PDF!
         if progress_cb:
             try:
-                progress_cb(94, f"Stage 4 LLMs writing a custom RPG story & NPC dialogue for '{pkg['title']}'...")
+                progress_cb(94, f"Writing custom story & character dialogues for '{pkg['title']}'...")
             except Exception:
                 pass
         try:

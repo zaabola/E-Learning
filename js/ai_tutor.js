@@ -340,7 +340,7 @@ const AITutor = (() => {
       online: false,
       course_id: 'vision_yolo_ocr',
       course_title: 'Deep Learning Vision: CNNs, YOLO & OCR',
-      course_subtitle: 'Offline Fallback Mode (Start `python server.py` for Live 3-Model PyTorch AI!)',
+      course_subtitle: 'Offline Mode (Start server for full AI features)',
       course_mentor: 'Prof. Ada (Willowbrook Vision Lab)',
       available_courses: [
         { course_id: 'vision_yolo_ocr', title: 'Deep Learning Vision: CNNs, YOLO & OCR' },
@@ -356,10 +356,10 @@ const AITutor = (() => {
       affect: { ...localAffect },
       concepts,
       models: {
-        dkt: { name: 'Final-DKT-GRU (Offline Fallback)', auc: 0.7996 },
-        rl: { name: 'Double-DQN (Offline Fallback)', reward: 19.23 },
-        grader: { name: 'DeBERTa-v3-Small (Offline Fallback)', acc_3way: 0.7984, device: 'local-js' },
-        dino: { name: 'Grounding-DINO-Tiny (Offline Fallback)', mean_box_iou: 0.894, puzzles: 10, device: 'local-js' },
+        dkt: { name: 'Mastery Tracker (Offline)', auc: 0.7996 },
+        rl: { name: 'Adaptive Coach (Offline)', reward: 19.23 },
+        grader: { name: 'Answer Grader (Offline)', acc_3way: 0.7984, device: 'local-js' },
+        dino: { name: 'Diagram Scanner (Offline)', mean_box_iou: 0.894, puzzles: 10, device: 'local-js' },
       },
       last_turn: statusCache && statusCache.last_turn ? statusCache.last_turn : null,
     };
@@ -508,7 +508,7 @@ const AITutor = (() => {
         } catch (pollErr) {
           consecutiveErrors++;
           if (consecutiveErrors >= 8) {
-            throw new Error(`Lost connection while polling VLM status (${pollErr.message || 'network'}).`);
+            throw new Error(`Lost connection while checking course status (${pollErr.message || 'network'}).`);
           }
           continue;
         }
@@ -523,7 +523,7 @@ const AITutor = (() => {
         }
       }
       if (!data || data.job_status !== 'done') {
-        throw new Error('Ingestion timed out while waiting for VLM.');
+        throw new Error('Course processing timed out.');
       }
     }
 
@@ -1138,8 +1138,8 @@ const AITutor = (() => {
           ? `GLANCING ALIGNMENT! Partially bordered [${p.target_label}]. ${p.explanation}`
           : `MISALIGNED! Target [${p.target_label}] is highlighted in green. ${p.explanation}`),
       graded_by: hasUploadedCache
-        ? 'Cached VLM + DINO Box (Reconnecting...)'
-        : 'Grounding-DINO-Tiny (Offline Fallback)',
+        ? 'Cached Vision Scan (Reconnecting...)'
+        : 'Offline Diagram Scanner',
     };
   }
 
@@ -1287,7 +1287,7 @@ const AITutor = (() => {
       online = true;
       return res;
     } catch (e) {
-      return { offline: true, gemma4_supported: false, mode_label: 'Offline Fallback', error: String((e && e.message) || e) };
+      return { offline: true, gemma4_supported: false, mode_label: 'Offline Mode', error: String((e && e.message) || e) };
     }
   }
 
@@ -1611,7 +1611,7 @@ const AITutor = (() => {
 
     const trToks = trText ? trText.split(/\s+/).filter(Boolean) : [];
     const contentToks = trToks.filter(w => !fillers.has(w.toLowerCase().replace(/[^\w']/g, '')));
-    const warnMsg = 'Offline Browser Mode: Start python server.py (with requirements_kaggle.txt) for full Whisper + MiniLM + DeBERTa NLI verification.';
+    const warnMsg = 'Offline Browser Mode: Connect to the live server for full speech and meaning analysis.';
 
     if (weighted.length < 3) {
       return {
@@ -1628,7 +1628,7 @@ const AITutor = (() => {
       return {
         session_id: sid, engine_mode: 'offline_js', status: 'insufficient',
         warnings: [`Only ${contentToks.length} recognised words available offline (at least 30 needed).`, warnMsg],
-        notes: ['Tip: Connect to python server.py for Whisper transcription, or speak longer in Chrome/Edge with speech recognition enabled.'],
+        notes: ['Tip: Connect to the live server for enhanced speech transcription, or speak longer in Chrome/Edge with speech recognition enabled.'],
         transcript: { language: 'en', text: trText, words: [], model_id: 'browser-speech-offline', corrected_by_user: false },
         script_ideas: ideas, spoken_ideas: [], matches: [], evidence: [], dimensions: [],
         report: null, audio: { duration_s: durS, validation_status: 'warning' },
@@ -1736,8 +1736,8 @@ const AITutor = (() => {
     ];
     const dimensions = [
       { dimension: 'fluency', band: flBand, band_label: ['', 'emerging', 'developing', 'secure', 'strong'][flBand], reliability: 'limited', calibrated: false, evidence_ids: ['E1'], notes: ['Offline estimate only.'] },
-      { dimension: 'grammar_accuracy', band: null, band_label: null, reliability: 'insufficient', calibrated: false, evidence_ids: [], notes: ['Requires live server with LanguageTool.'] },
-      { dimension: 'vocabulary_range', band: null, band_label: null, reliability: 'insufficient', calibrated: false, evidence_ids: [], notes: ['Requires live server for MTLD analysis.'] },
+      { dimension: 'grammar_accuracy', band: null, band_label: null, reliability: 'insufficient', calibrated: false, evidence_ids: [], notes: ['Requires live server for grammar check.'] },
+      { dimension: 'vocabulary_range', band: null, band_label: null, reliability: 'insufficient', calibrated: false, evidence_ids: [], notes: ['Requires live server for vocabulary richness check.'] },
       { dimension: 'coherence_organisation', band: 2, band_label: 'developing', reliability: 'limited', calibrated: false, evidence_ids: ['E1'], notes: ['Offline estimate only.'] },
       { dimension: 'pronunciation_intelligibility', band: null, band_label: null, reliability: 'limited', calibrated: false, evidence_ids: [], notes: ['Pronunciation is not scored automatically; flagged words need teacher review.'] },
     ];
@@ -1769,7 +1769,7 @@ const AITutor = (() => {
       evidence,
       dimensions,
       report: {
-        headline: 'Offline Presentation Check (Start Server for Full Whisper + NLI).',
+        headline: 'Offline Presentation Check (Connect to server for full analysis).',
         script_comparison: { text: `${counts.equivalent} of ${weighted.length} ideas matched lexically (${counts.partial} partial, ${counts.not_detected} not detected).`, evidence_ids: weighted.slice(0, 3).map(u => u.id) },
         strengths: [{ text: `Estimated pace around ${Math.round(wpm)} WPM across ${contentToks.length} words.`, evidence_ids: ['E1'] }],
         improvements: counts.not_detected > 0 ? [{ issue: `${counts.not_detected} script idea(s) were not matched in offline mode.`, example: spokenIdeas[0] ? spokenIdeas[0].text : null, why_it_matters: 'Review omitted key points so listeners hear every core idea.', hint: 'Check your main bullet points aloud before concluding.', evidence_ids: matches.filter(m => m.label === 'not_detected').slice(0, 3).map(m => m.script_id) }] : [],
@@ -1799,14 +1799,14 @@ const AITutor = (() => {
         psa_ready: false,
         voxtral_ready: false,
         grammar_ready: false,
-        report_llm_label: 'Offline JS Fallback',
-        mode_label: 'Offline Browser Fallback (Web Speech + Lexical Check)',
+        report_llm_label: 'Offline Mode',
+        mode_label: 'Offline Browser Mode (Basic Check)',
       };
     }
   }
 
   async function pollPsaJob(startData, onProgress = null) {
-    if (!startData || !startData.job_id) throw new Error('Invalid PSA job response.');
+    if (!startData || !startData.job_id) throw new Error('Invalid speech analysis job response.');
     if (startData.job_status === 'done' && startData.result) return startData.result;
     const tStart = performance.now();
     if (onProgress) onProgress(startData.progress || 8, startData.step || 'Starting speech analysis...');
@@ -1819,7 +1819,7 @@ const AITutor = (() => {
         errs = 0;
       } catch (e) {
         errs += 1;
-        if (errs >= 8) throw new Error(`Lost connection while polling PSA job (${(e && e.message) || 'network'})`);
+        if (errs >= 8) throw new Error(`Lost connection while polling analysis job (${(e && e.message) || 'network'})`);
         continue;
       }
       const elapsedSec = Math.round((performance.now() - tStart) / 1000);
@@ -1950,8 +1950,8 @@ const AITutor = (() => {
       return res;
     } catch (e) {
       return {
-        online: false, has_nvidia_key: false, writer_label: 'Offline JS RAG Fallback',
-        judge_label: 'Offline Citation Judge', mode_label: 'Offline JS Study Studio',
+        online: false, has_nvidia_key: false, writer_label: 'Offline Mode',
+        judge_label: 'Citation Check', mode_label: 'Offline Study Studio',
       };
     }
   }

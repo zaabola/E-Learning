@@ -296,11 +296,11 @@ class PresentationCoachService:
         gguf_ready = self._is_local_gguf_ready()
 
         if stage4_live:
-            report_llm_label = f"Stage-4 GPU ({stylizer.short_name})"
+            report_llm_label = "Live AI Coach"
         elif gguf_ready:
-            report_llm_label = "Local GGUF (Qwen3-4B)"
+            report_llm_label = "Local AI Coach"
         else:
-            report_llm_label = "Deterministic Template (Grounded)"
+            report_llm_label = "Guided Feedback"
 
         missing_pkgs = []
         if not mods["pydantic"]:
@@ -313,9 +313,9 @@ class PresentationCoachService:
             missing_pkgs.append("soundfile")
 
         mode_label = (
-            f"Full PSA ({report_llm_label})"
+            f"Full Analysis ({report_llm_label})"
             if psa_ready
-            else "Fallback PSA (Install requirements_kaggle.txt for NLI + Whisper)"
+            else "Basic Script & Speech Check"
         )
         return {
             "online": True,
@@ -1152,7 +1152,7 @@ class PresentationCoachService:
             })
 
         report = {
-            "headline": "Lightweight Script & Speech Check (Install Full PSA on Kaggle for NLI + Whisper).",
+            "headline": "Basic Script & Speech Check (Full speech analysis unavailable on this server).",
             "script_comparison": {
                 "text": f"{counts['equivalent']} of {len(weighted_ideas)} ideas matched lexically ({counts['partial']} partial, {counts['not_detected']} not detected).",
                 "evidence_ids": [u["id"] for u in weighted_ideas[:3]],

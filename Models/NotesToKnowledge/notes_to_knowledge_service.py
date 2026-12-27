@@ -445,14 +445,14 @@ class NotesToKnowledgeService:
         ocr_ok = has_key or vlm_live or _has_module("rapidocr") or _has_module("rapidocr_onnxruntime")
 
         if has_key:
-            writer_label = f"NVIDIA {NVIDIA_WRITER_MODEL.split('/')[-1]}"
-            judge_label = f"NVIDIA {NVIDIA_VISION_MODEL.split('/')[-1]}"
+            writer_label = "Cloud AI Writer"
+            judge_label = "Cloud AI Reviewer"
         elif stylizer_live:
-            writer_label = f"Local GPU ({stylizer.short_name})"
-            judge_label = f"Local GPU ({reasoner.short_name})" if reasoner_live else "Deterministic Citation Judge"
+            writer_label = "Local AI Writer"
+            judge_label = "Local AI Reviewer" if reasoner_live else "Citation Checker"
         else:
-            writer_label = "Extractive Grounded Writer (Local)"
-            judge_label = "Deterministic Citation Judge"
+            writer_label = "Extractive Writer (Local)"
+            judge_label = "Citation Checker"
 
         return {
             "online": True,
@@ -466,7 +466,7 @@ class NotesToKnowledgeService:
             "vlm_available": vlm_live,
             "writer_label": writer_label,
             "judge_label": judge_label,
-            "mode_label": f"Notes2Knowledge ({writer_label})",
+            "mode_label": f"Notes to Knowledge ({writer_label})",
         }
 
     # ------------------------------------------------------------------ Notebook & Course Sync
@@ -985,7 +985,7 @@ class NotesToKnowledgeService:
                         png_bytes = raw_bytes
                     ocr_txt, ocr_eng = self._ocr_image_bytes(png_bytes, prompt_hint=clean_name)
                     if not ocr_txt:
-                        ocr_txt = f"[Uploaded image '{clean_name}' — attach an NVIDIA_API_KEY or live VLM to transcribe handwritten text.]"
+                        ocr_txt = f"[Uploaded image '{clean_name}' — add a cloud AI key or enable vision AI to transcribe handwritten text.]"
                     segments = [{
                         "page": 1,
                         "section": clean_name.rsplit(".", 1)[0],
@@ -1051,7 +1051,7 @@ class NotesToKnowledgeService:
                 if not segments or not any(s.get("text", "").strip() for s in segments):
                     raise ValueError(f"Could not extract readable text from '{clean_name}'.")
 
-                self._update_job(job_id, progress=78, step="Indexing BM25 + Dense embeddings into SQLite...")
+                self._update_job(job_id, progress=78, step="Indexing your notes for smart search...")
                 stats = self._index_text_segments(
                     notebook_id=notebook_id,
                     source_id=src_id,

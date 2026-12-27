@@ -1376,7 +1376,7 @@ class BattleSession {
   async runKnowledgeChallenge() {
     if (typeof AITutor === 'undefined' || !UI.askEncounterModal) return null;
     if (AITutor.isOnline && AITutor.isOnline()) {
-      await UI.say('Stage 4 LLMs preparing adaptive challenge...', { noWait: true, keep: true });
+      await UI.say('Preparing adaptive challenge...', { noWait: true, keep: true });
     }
     const enc = await AITutor.nextEncounter({
       wild: this.wild,

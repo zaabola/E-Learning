@@ -316,7 +316,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
 
       await UI.sayLines([
         "PECAN: Here we are — Prof. HICKORY's Solar Lab! Step right through that front door whenever you're ready.",
-        "RONAN: Inside are Tamatoo, Flaret, and Cubble — plus the Grounding-DINO + Qwen3-VL Vision Consoles and Gemma 4 Oral Verifier!",
+        "RONAN: Inside are Tamatoo, Flaret, and Cubble — plus the Diagram Lab Consoles and Oral Verifier!",
         "NYA: We'll wait right inside by the starter table. Don't keep the Professor waiting!",
       ]);
       Sfx.door();
@@ -429,7 +429,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
     if (sign) { await UI.say(sign); return; }
     if (ch === '1' || ch === '2' || ch === '3') { await pedestal(tx, ty); return; }
     if (ch === 'H') {
-      await UI.say("HICKORY'S VISION CONSOLE: Booting Grounding-DINO + Qwen3-VL-8B Course Diagram Lab...");
+      await UI.say("HICKORY'S VISION CONSOLE: Booting Course Diagram Lab...");
       await UI.dinoDiagramScreen();
       return;
     }
@@ -446,11 +446,11 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
       return;
     }
     if (Game.player.map === 'bedroom' && ch === 'k') {
-      await openOralStudio('coach', "YOUR CAMERA & STUDIO PC: Booting ORAL STUDIO (Presentation Coach & Gemma 4 Verifier)...");
+      await openOralStudio('coach', "YOUR CAMERA & STUDIO PC: Booting ORAL STUDIO (Presentation Coach & Oral Verifier)...");
       return;
     }
     if (Game.player.map === 'bedroom' && ch === 'b') {
-      await openNotesStudio('chat', "YOUR STUDY DESK: Opening NOTES TO KNOWLEDGE RAG Study Studio...");
+      await openNotesStudio('chat', "YOUR STUDY DESK: Opening NOTES TO KNOWLEDGE Study Studio...");
       return;
     }
     if (Game.player.map === 'house' && ch === 'k') {
@@ -486,7 +486,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
       return;
     }
     if (Game.player.map === 'lab' && ch === 'k') {
-      await openOralStudio('verify', "HICKORY'S WAVE-MONITOR PC: Booting Gemma 4 E4B Multimodal Oral Verifier...");
+      await openOralStudio('verify', "HICKORY'S WAVE-MONITOR PC: Booting Oral Explanation Verifier...");
       return;
     }
     if (Game.player.map === 'lab' && ch === 'b') {
@@ -586,11 +586,11 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
   async function pecanFlow() {
     const greet = getStoryGreeting(
       'pecan',
-      "PECAN: Hey there! I keep Dad's Grounding-DINO + Qwen3-VL Vision Consoles and Study Journal humming smoothly."
+      "PECAN: Hey there! I keep Dad's Diagram Lab Consoles and Study Journal humming smoothly."
     );
     await UI.say(greet);
     const pick = await askNpcChoice('PECAN: Which lab tool would you like to open?', [
-      'VISION LAB (DINO + VLM)', 'STUDY JOURNAL (DKT/DQN)', 'ASK PECAN', 'BYE',
+      'DIAGRAM LAB', 'STUDY JOURNAL', 'ASK PECAN', 'BYE',
     ]);
     if (pick === 0 && UI.dinoDiagramScreen) {
       await UI.dinoDiagramScreen();
@@ -606,16 +606,16 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
   async function oralCoachFlow() {
     const greet = getStoryGreeting(
       'kaia_coach',
-      "KAIA: Welcome to SAUDADE ORAL ARENA! Train crisp delivery with Presentation Coach or verify explanations with Gemma 4 E4B."
+      "KAIA: Welcome to SAUDADE ORAL ARENA! Train crisp delivery with Presentation Coach or verify explanations against your slides."
     );
     await UI.say(greet);
     const pick = await askNpcChoice('KAIA: Which Oral AI Studio mode would you like?', [
-      'LIVE PRESENTATION COACH', 'GEMMA 4 ORAL VERIFIER', 'ASK COACH KAIA', 'BYE',
+      'LIVE PRESENTATION COACH', 'ORAL VERIFIER', 'ASK COACH KAIA', 'BYE',
     ]);
     if (pick === 0) {
       await openOralStudio('coach', "KAIA: Stepping up to the podium — let's analyze your pacing, clarity, and vocal energy!");
     } else if (pick === 1) {
-      await openOralStudio('verify', "KAIA: Launching Gemma 4 E4B Multimodal Verifier — defend any concept against your course slides!");
+      await openOralStudio('verify', "KAIA: Launching Oral Verifier — defend any concept against your course slides!");
     } else if (pick === 2 && UI.npcChatModal) {
       await UI.npcChatModal({ npcKey: 'kaia_coach', speaker: 'COACH KAIA', greeting: greet });
     } else {
@@ -780,7 +780,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
     ]);
     await UI.sayLines([
       `LEO: Yo! Our mixing console is already cued up with "${courseTitle}"!`,
-      "ELLA: Every episode builds a prerequisite Knowledge Graph DAG, writes a Socratic EN/FR/AR script, checks facts with an NLI Critic, and voices both hosts live!",
+      "ELLA: Every episode orders topics from foundations up, writes a conversational EN/FR/AR script, checks every fact, and voices both hosts live!",
       "ELLA: Even cooler — pause the show anytime to ask us questions by text or voice and get grounded page citations back!",
     ]);
 
@@ -790,7 +790,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
 
     const pick = await askNpcChoice(
       'ELLA: The ON-AIR light is warm! Ready to jump into the Broadcast Booth?',
-      ['TUNE IN / GENERATE PODCAST', 'ASK THE PODCAST (RAG)', 'EXPLORE STUDIO']
+      ['TUNE IN / GENERATE PODCAST', 'ASK THE PODCAST', 'EXPLORE STUDIO']
     );
     if (pick === 0) {
       await openPodcastStudio('player');
@@ -831,7 +831,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
     await UI.say(greet);
     const pick = await askNpcChoice(
       'LEO: Jump straight into Ask-the-Podcast Q&A or chat with me?',
-      ['ASK THE PODCAST (RAG)', 'CHAT WITH LEO', 'BYE']
+      ['ASK THE PODCAST', 'CHAT WITH LEO', 'BYE']
     );
     if (pick === 0) {
       await openPodcastStudio('ask');
@@ -856,7 +856,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
     if (chats > 0 || gens > 0 || judged > 0) {
       f.notes_sessions = (f.notes_sessions || 0) + 1;
       const parts = [];
-      if (chats > 0) parts.push(`${chats} cited RAG answer(s)`);
+      if (chats > 0) parts.push(`${chats} cited answer(s)`);
       if (gens > 0) parts.push(`${gens} course/revision sheet(s)`);
       if (judged > 0) parts.push(`${judged} judge eval(s)`);
       await UI.say(`NOTES TO KNOWLEDGE SESSION COMPLETE!\n${parts.join(' | ')}`);
@@ -881,11 +881,11 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
 
     await UI.sayLines([
       "CLARA: Welcome to the LIMERICO STUDY LIBRARY! I'm CLARA, the head archivist (yes — Ranch Leader CLARA's twin sister at the desk!).",
-      `CLARA: I've already linked your "${courseTitle}" materials into our hybrid RAG catalog!`,
+      `CLARA: I've already linked your "${courseTitle}" materials into our smart study catalog!`,
     ]);
     await UI.sayLines([
       "SAM: Hey! Upload handwritten lecture photos or PDFs of your notes — we align them semantically to every chapter of the course!",
-      "CLARA: Ask anything in French or English with verified [file, p. X] citations, build a structured chapter course, or compare your notes vs the course (Noted / Partial / Missing) and check them with an independent LLM Judge!",
+      "CLARA: Ask anything in French or English with verified [file, p. X] citations, build a structured chapter course, or compare your notes vs the course (Noted / Partial / Missing) with an independent quality check!",
     ]);
 
     if (sam) sam.facing = 'left';
@@ -912,7 +912,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
     await UI.say(greet);
     const pick = await askNpcChoice(
       'CLARA: What would you like to open?',
-      ['RAG CHAT & SOURCES', 'STRUCTURED COURSE', 'REVISION SHEET (NOTES VS COURSE)', 'REPLAY INTRO', 'BYE']
+      ['STUDY CHAT & SOURCES', 'STRUCTURED COURSE', 'REVISION SHEET (NOTES VS COURSE)', 'REPLAY INTRO', 'BYE']
     );
     if (pick === 0) await openNotesStudio('chat');
     else if (pick === 1) await openNotesStudio('course');
@@ -960,7 +960,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
             greeting: hickoryGreet,
           });
         } else if (askNow === 2) {
-          await openOralStudio('verify', "HICKORY: Let's verify your spoken explanation against the slides with Gemma 4 E4B!");
+          await openOralStudio('verify', "HICKORY: Let's verify your spoken explanation against the slides!");
         }
       }
     } else {
@@ -978,7 +978,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
         await UI.say(getStoryGreeting('prof_ada', `HICKORY: How is ${partnerName}? Looking sharp! Ask me anything about this course!`));
       }
       if (UI.npcChatModal) {
-        const pick = await askNpcChoice('HICKORY: How can I help with your research?', ['ASK HICKORY', 'VISION LAB (DINO)', 'ORAL VERIFIER', 'BYE']);
+        const pick = await askNpcChoice('HICKORY: How can I help with your research?', ['ASK HICKORY', 'DIAGRAM LAB', 'ORAL VERIFIER', 'BYE']);
         if (pick === 0) {
           await UI.npcChatModal({
             npcKey: 'prof_ada',
@@ -988,7 +988,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
         } else if (pick === 1 && UI.dinoDiagramScreen) {
           await UI.dinoDiagramScreen();
         } else if (pick === 2) {
-          await openOralStudio('verify', "HICKORY: Explain any slides aloud — Gemma 4 E4B will verify your claims page by page!");
+          await openOralStudio('verify', "HICKORY: Explain any slides aloud — we will verify your claims page by page!");
         }
       }
     }
@@ -1047,7 +1047,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
       await UI.say('RONAN, NYA, and SEREN dashed out toward Route 1!');
       await UI.sayLines([
         'HICKORY: Remarkable composure in your first trial! Ronan\'s competitive drive will keep you sharp — while NYA and SEREN are waiting ahead on ROUTE 1 and in LIMERICO TOWN.',
-        'HICKORY: Test our Grounding-DINO Vision Consoles along the north wall, verify your voice on the left Wave Monitor, or head east out of SAUDADE TOWN to ROUTE 1 toward LIMERICO GYM!',
+        'HICKORY: Test our Diagram Lab Consoles along the north wall, verify your voice on the left Wave Monitor, or head east out of SAUDADE TOWN to ROUTE 1 toward LIMERICO GYM!',
       ]);
     } else if (result === 'lose') {
       await blackout();
@@ -1161,7 +1161,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
   async function startMenu() {
     Sfx.menuOpen();
     while (true) {
-      const OPTIONS = ['JOURNAL', 'DINO LAB', 'ORAL STUDIO', 'NEW COURSE', 'PARTY', 'BAG', 'REGION MAP', 'TRAINER CARD', 'SAVE', 'EXIT'];
+      const OPTIONS = ['JOURNAL', 'DIAGRAM LAB', 'ORAL STUDIO', 'NEW COURSE', 'PARTY', 'BAG', 'REGION MAP', 'TRAINER CARD', 'SAVE', 'EXIT'];
       const choice = await UI.choose(OPTIONS, {
         style: { right: '12px', top: '12px' },
       });
@@ -1195,7 +1195,7 @@ const RUN_STEP_TIME = 0.1; // holding B outdoors (Pokemon Void running shoes)
         continue;
       }
       if (label === 'TRAINER CARD' && UI.trainerCardScreen) { await UI.trainerCardScreen(); continue; }
-      const pick = ['JOURNAL', 'DINO LAB', 'NEW COURSE', 'PARTY', 'BAG', 'SAVE'].indexOf(label);
+      const pick = ['JOURNAL', 'DIAGRAM LAB', 'NEW COURSE', 'PARTY', 'BAG', 'SAVE'].indexOf(label);
       if (pick === 0) await UI.questScreen(0);
       if (pick === 1) await UI.dinoDiagramScreen();
       if (pick === 2) await UI.questScreen(2);

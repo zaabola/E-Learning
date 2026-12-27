@@ -449,5 +449,5 @@ class GroundingDINODiagramEvaluator:
             "dino_latency_ms": g["dino_latency_ms"],
             "feedback": feedback,
             "explanation": p["explanation"],
-            "graded_by": f"{getattr(self, 'active_vlm_name', 'Qwen3-VL-8B')} + {getattr(self, 'model_display_name', 'Grounding-DINO-Tiny')} ({self.device.type.upper()})",
+            "graded_by": "Diagram Vision Scanner",
         }

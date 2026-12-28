@@ -1,6 +1,7 @@
 # POKÉLEARN — 12-Model Multimodal Adaptive E-Learning RPG & Study Platform
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Play%20in%20Browser-brightgreen.svg)](https://zaabola.github.io/E-Learning/)
+[![Gameplay Trailer](https://img.shields.io/badge/Gameplay%20Trailer-Watch%20Demo%20(2%3A23)-ff6b6b.svg)](https://zaabola.github.io/E-Learning/docs/demo/pokelearn_gameplay_walkthrough.mp4)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-blue.svg)](https://github.com/zaabola/E-Learning/releases/tag/v1.0.0)
 ![Frontend](https://img.shields.io/badge/Frontend-HTML5%20%2F%20Vanilla%20JS%20(Zero%20Build)-E34F26.svg)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)
@@ -21,6 +22,8 @@ An AI-powered adaptive educational RPG built in **vanilla HTML5 / Canvas / JavaS
 ## Live Demo & Screenshots
 
 > **Play Live in Your Browser:** [**`https://zaabola.github.io/E-Learning/`**](https://zaabola.github.io/E-Learning/) *(Zero-install HTML5 RPG via GitHub Pages with offline curriculum fallbacks; boot [**Option B**](#option-b-kaggle-2-tesla-t4-all-12-models--resilient-https-tunnel) on Kaggle `2× Tesla T4` for the full 12-model VLM/LLM/Oral/RAG backend.)*
+>
+> **Watch the Gameplay Trailer (`02:23`):** [**Stream in Browser**](https://zaabola.github.io/E-Learning/docs/demo/pokelearn_gameplay_walkthrough.mp4) · [**View MP4 in Repo**](docs/demo/pokelearn_gameplay_walkthrough.mp4) *(Full narrated walkthrough covering Character Studio, Live Course Upload, Adaptive Story, Notes to Knowledge, Live Presentation Coach, Oral Verifier, Diagram Lab, EduCast Radio, and Adaptive Battles.)*
 
 | Title Screen & Live Course Uploader | 333-Layer Character Studio |
 | :---: | :---: |

@@ -2,6 +2,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Play%20in%20Browser-brightgreen.svg)](https://zaabola.github.io/E-Learning/)
 [![Gameplay Trailer](https://img.shields.io/badge/Gameplay%20Trailer-Watch%20Demo%20(2%3A23)-ff6b6b.svg)](https://zaabola.github.io/E-Learning/docs/demo/pokelearn_gameplay_walkthrough.mp4)
+[![Red Teaming](https://img.shields.io/badge/Red%20Teaming-7%2F10%20Verified%20Audit-972837.svg)](docs/report/pokelearn_red_teaming.md)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-blue.svg)](https://github.com/zaabola/E-Learning/releases/tag/v1.0.0)
 ![Frontend](https://img.shields.io/badge/Frontend-HTML5%20%2F%20Vanilla%20JS%20(Zero%20Build)-E34F26.svg)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)
@@ -11,11 +12,11 @@
 An AI-powered adaptive educational RPG built in **vanilla HTML5 / Canvas / JavaScript** (zero build tools, double-click `file://` or static deploy) paired with a **12-model PyTorch & Multimodal AI backend** (`server.py` / `kaggle_run_game.py`). The platform transforms arbitrary academic courses—including live uploaded `.pdf`, `.pptx`, `.docx`, handwritten note photos, prepared speech scripts, and audio recordings—into an interactive GBA-style monster-catching adventure featuring grounded diagram puzzles, adaptive quiz battles, **AI-driven town, trail, gym & studio NPCs**, live **Presentation Training** (webcam/voice delivery + prepared script comparison), a **Gemma 4 E4B Oral Explanation Verifier**, an **EduCast AI Podcast Studio**, and a **Notes to Knowledge Study Library**.
 
 * **Core Adaptive Tutoring Loop (`Models #1–#7`)**: Runs privacy-first with **zero webcam or microphone surveillance** (GDPR/FERPA compliant), inferring concept mastery, forgetting decay, and affective states strictly from in-game behavioral telemetry.
-* **v18 Drapalla Region RPG Overhaul**: Preserves the animated Mega Charizard X title screen and launches a course-adapted incoming-call intro into a 25-map world (`SAUDADE TOWN`, `LIMERICO TOWN`, `ROUTE 1 · FERNWAY`, interiors & gyms) featuring 43 placed NPCs, `32` local OGG audio tracks (`17` BGM / `7` ME / `8` SE), `333` layered avatar customizer PNGs (Wardrobe Mirror in `YOUR ROOM`), a 21-zone interactive Region Map with fast travel, overhead depth rendering (`saudade_overhead.png`), and golden-hour atmospheric effects.
+* **v20 Drapalla Region RPG & Student-Centered Polish**: Preserves the animated Mega Charizard X title screen and launches a course-adapted incoming-call intro into a 25-map world (`SAUDADE TOWN`, `LIMERICO TOWN`, `ROUTE 1 · FERNWAY`, interiors & gyms) featuring 43 placed NPCs, `32` local OGG audio tracks (`17` BGM / `7` ME / `8` SE), `333` layered avatar customizer PNGs (Wardrobe Mirror in `YOUR ROOM`), a 21-zone interactive Region Map with fast travel, overhead depth rendering (`saudade_overhead.png`), and golden-hour atmospheric effects. The `v19–v20` polish strips all internal AI model names from student-facing UIs, adds a live overworld corner HUD (`JOURNAL`, `MENU`, persistent `SFX ON/OFF`), clickable bottom proximity prompt pills, golden prop glints, responsive breakpoints, a `pokelearn-v20` service worker, and zero-noise GitHub Pages offline fallback.
 * **Opt-In Presentation Training (`Models #8 & #11` / `YOUR ROOM` PC `[1]` & `SAUDADE ORAL ARENA`)**: Unifies `[A] LIVE DELIVERY (CAM + MIC)` (`Models/OralCoach/`) and `[B] SCRIPT & SPEECH REPORT` (`Models/PresentationCoach/psa/`, Module SO-PSA-01) inside the bedroom Studio PC (also accessible via `Coach KAIA` in `SAUDADE ORAL ARENA` and `ENTER -> ORAL STUDIO`), immediately releasing all media tracks on exit.
-* **Oral Explanation Verifier (`Model #9` / `YOUR ROOM` PC `[2]` & `PROF. HICKORY'S LAB` PC)**: Runs `google/gemma-4-E4B-it` (with 4-bit PLE quantization, audio silence splitting, 2-pass blind ASR + whole-course retrieval, and live `tok/s` progress) directly on student voice audio + course PDF pages—locally or offloaded to a dedicated Kaggle/Colab Notebook 2 worker via `kaggle_run_gemma4_worker.py` over `kaggle_tunnel.py`—to verify claims, detect inverted definitions, and cite exact slides.
+* **Oral Explanation Verifier (`Model #9` / `YOUR ROOM` PC `[2]` & `PROF. HICKORY'S LAB` PC)**: Resamples incoming audio to `16 kHz`, normalizes it, and splits it into `<=30s` chunks. The text of all PDF pages and the audio are sent in a **single request** with no separate transcription model. `google/gemma-4-E4B-it` lists each claim and labels it `CORRECT`, `INCORRECT`, or `NON VÉRIFIABLE` with page citations and corrections, running in `bfloat16` across two T4 GPUs (selected over `Phi-4-multimodal` and `Qwen2.5-Omni` on `18` recordings).
 * **EduCast AI Podcast Studio (`Model #10` / `SAUDADE TOWN` `EDUCAST RADIO`)**: Converts course PDFs and notes into prerequisite-DAG-ordered Socratic dual-host podcasts (`DJ ELLA` & `CO-HOST LEO`) inside Saudade Town's farm-style `EDUCAST RADIO` cottage (`16×12` broadcast interior) with EN/FR/AR neural TTS and Ask-the-Podcast RAG Q&A.
-* **Notes to Knowledge Study Studio (`Model #12` / `LIMERICO TOWN` `STUDY LIBRARY` & `YOUR ROOM` Study Desk)**: A NotebookLM-style workspace (`tile 'b'` in `YOUR ROOM` and `STUDY LIBRARY` with `LIBRARIAN CLARA` & `SCHOLAR SAM`) featuring FR/EN hybrid search (BM25 + `all-MiniLM-L6-v2` + RRF), handwritten note OCR, citation-verified RAG chat, structured chapter courses, deterministic `Mes notes vs le cours` revision sheets, and an independent LLM Judge (`100%` Local Kaggle GPU or optional NVIDIA NIM Cloud).
+* **Notes to Knowledge Study Studio (`Model #12` / `LIMERICO TOWN` `STUDY LIBRARY` & `YOUR ROOM` Study Desk)**: Turns a course PDF and handwritten notes into cited chat, a structured course, and a revision sheet—reading each page as an image with NVIDIA Nemotron Super VL, detecting diagrams locally (`Tesseract` + `SigLIP 2`), retrieving via Nemotron Embed + FR/EN BM25 (`RRF`) in Qdrant + Nemotron Rerank, answering via Nemotron Lightning with code-verified `[filename, p. X]` citations, and scoring via an independent judge (**faithfulness `1.0`**, **`0/42`** false sheet points), plus a lighter local Kaggle port.
 
 ---
 
@@ -82,15 +83,15 @@ flowchart TD
     subgraph STAGE_STUDIOS ["Stage 4: Opt-In Oral, Podcast & Notes Studios (0-Docker Integrations)"]
         Oral["Model #8: Live Oral Coach (Models/OralCoach/)\n• MediaPipe + HSEmotion + Silero VAD + Parselmouth\n• audEERING + faster-whisper (FP16) -> 7 Gauges & XP"]
         PSA["Model #11: Presentation Coach (Models/PresentationCoach/)\n• faster-whisper + MiniLM + DeBERTa NLI + Pitch Mode\n• Fluency/Grammar/MTLD evidence & grounded report"]
-        Verifier["Model #9: Gemma 4 E4B Verifier (Models/OralVerifier/)\n• 2-pass blind audio + whole-course retrieval + visual tokens\n• Local GPU or NB2 Worker (kaggle_tunnel.py HTTPS)"]
+        Verifier["Model #9: Gemma 4 E4B Verifier (Models/OralVerifier/)\n• Single-request audio (<=30s, 16 kHz) + full PDF text (no ASR)\n• bfloat16 on 2x T4 · Selected vs Phi-4-multimodal & Qwen2.5-Omni (18 recs)"]
         EduCast["Model #10: EduCast AI Podcast (Models/EduCast/)\n• PyMuPDF + DAG Prereq Graph + Critic + edge-tts (EN/FR/AR)\n• 16-bit Broadcast & Ask-the-Podcast RAG"]
-        N2K["Model #12: Notes to Knowledge (Models/NotesToKnowledge/)\n• SQLite Hybrid FR/EN BM25 + MiniLM + OCR + Judge\n• 100% Local Kaggle GPU or Optional NVIDIA NIM Cloud"]
+        N2K["Model #12: Notes to Knowledge (Models/NotesToKnowledge/)\n• Super VL + Tesseract/SigLIP 2 + Qdrant (Embed/BM25/RRF) + Rerank + Lightning\n• Independent Judge (1.0 faithfulness) + Lighter Local Kaggle SQLite Port"]
     end
 
     %% STAGE 5: EVALUATION & RPG ENGINE
     subgraph STAGE5 ["Stage 5: Semantic Grading & Browser RPG Engine"]
         Grader["Model #3: DeBERTa-v3-Small\n• Open-text tactical attack & Boss grading (PAWS-hardened)"]
-        Game["HTML5 Canvas RPG Engine (server.py / kaggle_run_game.py)\n• 25 Maps, 32 OGG Tracks: YOUR ROOM, SAUDADE TOWN, LAB, ORAL ARENA, RADIO, LIBRARY"]
+        Game["HTML5 Canvas RPG Engine v20 (server.py / kaggle_run_game.py)\n• Jargon-free HUD, proximity prompts & zero-noise offline fallback\n• 25 Maps, 32 OGG Tracks: YOUR ROOM, SAUDADE TOWN, LAB, ORAL ARENA, RADIO, LIBRARY"]
         Player((Student Player))
     end
 
@@ -239,13 +240,15 @@ Every core component in the pipeline is benchmarked individually and end-to-end 
   * Calibrates for the first `30s` of speech (`Baseline`), computes `7` normalized channels (`stress`, `confidence`, `energy`, `positivity`, `eye_contact`, `expressiveness`, `pace` WPM) plus `fillers_per_min`, retrieves cited advice cards (`knowledge/cards/`) with BM25, rewrites concise tips via **`Stage4TipWriter`**, awards **Oral XP & Levels**, and logs sessions to `Models/OralCoach/logs/session-*.jsonl`.
 
 ### Model #9: Oral Explanation Verifier (`google/gemma-4-E4B-it`, `Models/OralVerifier/`)
-* **Role**: Multimodal slide-and-speech verifier accessible from `YOUR ROOM` PC (`[2] ORAL VERIFIER (GEMMA 4)`), `SAUDADE ORAL ARENA`, and `PROF. HICKORY'S LAB` PC (`tile (1,8)` / `(2,8)`).
+* **Role**: Accessible inside the bedroom PC (`[2] ORAL VERIFIER`) and `PROF. HICKORY'S LAB`, Model `#9` checks whether a student's spoken explanation accurately reflects their course PDF.
 * **Pipeline (`gemma4_verifier_service.py`)**:
-  * Removes DC offset, normalizes student audio (live mic WAV or uploaded `.wav`/`.mp3`) using 99.5th-percentile gain, and splits long takes on silences (`_split_audio_on_silences()`) into `<=30s` `16 kHz` mono chunks matching Gemma 4's audio constraint.
-  * Runs **2-pass blind audio listen → whole-course verification** with live `tok/s` streaming progress: Pass 1 transcribes the raw audio with zero slide text (`audio_tower` and Per-Layer Embedding projections preserved via `GEMMA4_BNB_SKIP_MODULES`); whole-course BM25 + bigram retrieval automatically finds matching pages across the **entire course PDF** (no manual page input required, with NB2 SHA-256 PDF caching); Pass 2 renders those matched pages (`140` visual tokens/page, auto-`280` for scanned slides, `70` OOM backoff) and strictly checks every claim for negation flips, swapped concepts, factual errors, or off-topic claims (`CORRECT`, `INCORRECT`, `NON VÉRIFIABLE`).
+  * Incoming audio is resampled to **`16 kHz`**, normalized, and split into chunks of **at most `30 s`**.
+  * The text of **all PDF pages and the audio are sent in a single request**, with **no separate transcription model**.
+  * Gemma 4 first lists the student's claims, then labels each one **`CORRECT`**, **`INCORRECT`**, or **`NON VÉRIFIABLE`**, with page citations and corrections.
+* **Selection Benchmark**: Runs in **`bfloat16` across two T4 GPUs**. Selected after a comparison with **`Phi-4-multimodal`** and **`Qwen2.5-Omni`** on **`18` recordings**, where it was the most accurate at detecting students' errors.
 * **Execution Topologies**:
-  * **Dedicated Notebook 2 Worker (Recommended)**: `kaggle_run_gemma4_worker.py` defaults to `--precision auto`, running single-GPU `4-bit NF4` with FP16 compute on Tesla T4 / pre-Ampere GPUs (auto-installing `bitsandbytes` if missing) or native `bfloat16` on Ampere+ (`>= 19 GiB` free), exposed via `kaggle_tunnel.py` and connected live with `--verifier-url` or pasted directly into the in-game `GEMMA 4 WORKER (NB2)` bar.
-  * **Single-Notebook Lazy Fallback**: Runs in `4-bit NF4` locally on Notebook 1 (`idle VLM eviction` + Stage-4 parking) or deterministic transcript fallback on CPU-only PCs.
+  * **Dedicated Notebook 2 Worker (Recommended)**: `kaggle_run_gemma4_worker.py` runs `google/gemma-4-E4B-it` (`bfloat16` across `2× T4` or `4-bit NF4` fallback), exposed via `kaggle_tunnel.py` and linked live via `--verifier-url` or pasted inside the in-game worker bar.
+  * **Single-Notebook / Offline Fallback**: Runs locally on Notebook 1 (`4-bit NF4`) or deterministic fallback on CPU-only PCs.
 
 ### Model #10: EduCast AI Podcast Studio (`Models/EduCast/`)
 * **Role**: Generates structured, grounded, two-host educational podcast episodes from any course PDF or active RPG syllabus, hosted inside **`SAUDADE TOWN`'s farm-style `EDUCAST RADIO`** cottage (`door (53, 15)` -> `16×12` broadcast studio with `DJ ELLA` & `CO-HOST LEO`, plus a Research Audio Shelf shortcut in `PROF. HICKORY'S LAB`).
@@ -271,18 +274,14 @@ Every core component in the pipeline is benchmarked individually and end-to-end 
   * **Pitch Mode & Real L2 ASR**: **`0.933`** covered-vs-not-covered (`0.867` status accuracy); **`25%` WER** on `speechocean762` and **`21%` WER** (`72%` filler retention) on `EdAcc`; Spearman $\rho = 0.53$ fluency correlation; **`9/9`** reports passing every grounding check on first attempt.
 
 ### Model #12: Notes to Knowledge Study Studio (`Models/NotesToKnowledge/`)
-* **Role**: Converts scattered lecture PDFs, Word docs, and photos of handwritten student notes into citation-verified study guides inside **`LIMERICO TOWN`'s `STUDY LIBRARY`** (`CLARA` & `SAM`, door `(21, 11)`) and the **`YOUR ROOM` Study Desk (`tile 'b'`)** shortcut.
-* **Architecture (`notes_to_knowledge_service.py`)**:
-  * **Persisted Zero-Docker Storage (`Models/NotesToKnowledge/data/n2k.sqlite`)**: Organizes per-subject notebooks (`Matières`) with committed SQLite persistence and cold-start offline sync, tagging every source as `course` vs `notes` with one-click **`SYNC RPG`** import and individual source toggles.
-  * **FR/EN Hybrid Retrieval & Reranking**: Accent-folded BM25 (`_STOP_WORDS` in FR/EN) + Dense `all-MiniLM-L6-v2` embeddings in SQLite/numpy + Reciprocal Rank Fusion (`RRF`), with optional `nli-deberta-v3-small` reranking.
-  * **4-Mode Study Workspace (`js/notes_studio.js`)**:
-    1. **`[1] RAG CHAT`**: Citation-verified answers (`[filename, p. X]`, clickable source snippets, `⚠️` unverified flags, and honest `"Je ne trouve pas ça dans tes notes."` / `"I can't find this in your notes."` refusals).
-    2. **`[2] COURSE` (`Cours structuré`)**: Organized chapters combining `✍️ Tes notes` / `Notes complémentaires` semantic attachments and verbatim `📌 À retenir` takeaways.
-    3. **`[3] REVISION SHEET` (`Mes notes vs le cours`)**: `🎯 L'essentiel`, deterministic lexical-support comparison scoring (`>=0.70` `✅ Noté`, `0.40–0.69` `🟡 En partie noté`, `<0.40` `❌ Absent de tes notes`), `➕ Ajouté par tes notes`, and `⚠️ À vérifier`.
-    4. **`[4] JUDGE & ENGINE`**: Independent LLM Judge (**strictly `judge_model != writer_model`**) scoring faithfulness, citation support, and relevance.
-  * **Dual Backend (Zero Extra VRAM Locally + Optional NVIDIA NIM)**:
-    * **100% Local Kaggle GPU**: `Qwen3-VL-8B` / `RapidOCR` handwritten OCR + Stage-4 `Llama-3.1-8B` writer + Stage-4 `DeepSeek-R1-7B` independent judge.
-    * **Optional NVIDIA NIM Cloud** (activates automatically when `NVIDIA_API_KEY` is provided at runtime via environment variable, gitignored `.env`, or the in-app **`API KEY`** RAM-only drawer): `nvidia/nemotron-3.5-lightning-30b-a3b` writer + `nvidia/nemotron-3.5-super-vl-120b-a12b` multimodal OCR/judge + `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` alt judge.
+* **Role**: Turns a student's course PDF and handwritten notes into a **cited chat**, a **structured course**, and a **revision sheet** inside **`LIMERICO TOWN`'s `STUDY LIBRARY`** (`CLARA` & `SAM`, door `(21, 11)`) and the **`YOUR ROOM` Study Desk (`tile 'b'`)** shortcut.
+* **Full Pipeline**:
+  * **Page & Diagram Reading**: Each page is read as an image by **NVIDIA Nemotron Super VL**; diagrams are found locally (**Tesseract + SigLIP 2**) and described alongside the page text.
+  * **Hybrid Retrieval & Verified Chat**: Retrieval combines **Nemotron Embed** and **FR/EN BM25** in **Qdrant** (**RRF**), re-ranked by **Nemotron Rerank**; **Nemotron Lightning** answers with code-verified `[filename, p. X]` citations, or explicitly refuses (`"not found"`).
+  * **Single-Call Revision Sheet**: Sends the course, the image of the notes, and the diagrams to **Super VL** in one call to classify **noted / partly noted / missed points**, plus misread words (e.g., `"TimeCraft" → "Minecraft"`).
+  * **Independent Judge Evaluation (`judge_model != writer_model`)**: Faithfulness **`1.0`**, correct page **`7/8`**, off-topic refused **`2/2`**, and **`0` false points out of `42`** on the revision sheet.
+* **Lighter Local Kaggle Port (`notes_to_knowledge_service.py`)**:
+  * Runs directly inside the game on Kaggle with zero extra VRAM using `Models/NotesToKnowledge/data/n2k.sqlite`, accent-folded FR/EN BM25 + `all-MiniLM-L6-v2` + `RRF`, `Qwen3-VL-8B` / `RapidOCR` OCR, Stage-4 `Llama-3.1-8B` writer, and Stage-4 `DeepSeek-R1-7B` independent judge. Optional **NVIDIA NIM Cloud** activates only when `NVIDIA_API_KEY` is provided at runtime (env var, gitignored `.env`, or the in-app **`API KEY`** RAM-only drawer).
 
 ---
 
@@ -295,7 +294,7 @@ When booted on Kaggle (`2 × 16 GB T4`), `server.py` / `kaggle_run_game.py` shar
 | **NB1 `cuda:0` (`~15 GiB`)** | `DeepSeek-R1-Distill-Qwen-7B` (`#6` + `#12` Judge) + `LLMDet-Large` (`#4`) + `Meta-Llama-3.1-8B` Shard 0 (`#7`) | 4-bit NF4 (`LLM`), FP32/FP16 (`DINO`) | Shared (0 extra VRAM) with `#8` Tips, `#10` EduCast, `#11` PSA Report, `#12` N2K Writer/Judge |
 | **NB1 `cuda:1` (`~15 GiB`)** | `Qwen3-VL-8B-Instruct` (`#5` + `#12` OCR) + `Meta-Llama-3.1-8B` Shard 1 + **Oral Coach (`audEERING`, `faster-whisper`)** | 4-bit NF4 VLM/LLM + FP16 Vision & Audio | `_pick_best_cuda_device()` picks highest free VRAM (`>=1.8 GiB`); automatic CPU fallback |
 | **NB1 CPU / SQLite / ONNX** | `#1 DKT`, `#2 DQN`, `#3 DeBERTa-v3-Small`, `#8` (`MediaPipe`, `HSEmotion`, `Silero`, `Parselmouth`), `#10` (`edge-tts` Network + DAG), `#11` (`small.en` `int8` + `MiniLM` + `NLI` + `LanguageTool`), `#12` (`SQLite` + `BM25` + `MiniLM` + `RapidOCR`) | FP32 / `int8` / ONNX / CPU | Interactive Stage-4 requests signal `_interactive_pending`; Live Oral pauses background prefetch (`set_vlm_busy(True)`) |
-| **NB2 Optional (`2× T4` / Colab)** | `kaggle_run_gemma4_worker.py` → **`Model #9` (`google/gemma-4-E4B-it`)** | Single-GPU `4-bit NF4` (T4) or `bfloat16` (Ampere+) | Linked live to NB1 via `kaggle_tunnel.py` HTTPS URL (`--verifier-url` or live UI bar), keeping NB1 VRAM clear |
+| **NB2 Optional (`2× T4` / Colab)** | `kaggle_run_gemma4_worker.py` → **`Model #9` (`google/gemma-4-E4B-it`)** | `bfloat16` (`2× T4`) or `4-bit NF4` | Linked live to NB1 via `kaggle_tunnel.py` HTTPS URL (`--verifier-url` or live UI bar), keeping NB1 VRAM clear |
 | **Optional NVIDIA NIM Cloud** | **`Model #12`** Cloud Accelerator (`nemotron-3.5-lightning-30b-a3b`, `nemotron-3.5-super-vl-120b-a12b`, `nemotron-3-nano-omni-30b-a3b-reasoning`) | Hosted NVIDIA API | Enabled only at runtime via `NVIDIA_API_KEY` (env var, gitignored `.env`, or UI RAM key) |
 
 ---
@@ -310,7 +309,8 @@ DL-Interactive_L/
 ├── kaggle_run_gemma4_worker.py          # Optional Kaggle/Colab Notebook 2 dedicated Gemma 4 E4B worker
 ├── kaggle_tunnel.py                     # Multi-provider HTTPS tunnel (Cloudflare + Pinggy + localhost.run + ngrok)
 ├── validate.js                          # Frontend game, map, warp & sprite integrity check (Node.js)
-├── manifest.json / sw.js / vercel.json  # PWA manifest (`pokelearn-v18`), service worker & static deploy
+├── manifest.json / sw.js / vercel.json  # PWA manifest (`pokelearn-v20`), service worker & static deploy
+├── AUTHORS.md / CONTRIBUTING.md / LICENSE  # Team DeepThinkers credits, guidelines & MIT license
 ├── extract_firered_battle_assets.py     # Battle VFX & UI extraction utility
 ├── download-assets.js / download-overworld.js  # Local sprite & RMXP tileset asset fetchers
 │
@@ -352,6 +352,11 @@ DL-Interactive_L/
 │   ├── PresentationCoach/               # Model #11: Module SO-PSA-01 (`psa/`) + Stage4ReportLLMAdapter
 │   ├── NotesToKnowledge/                # Model #12: SQLite Hybrid RAG + OCR + Course/Revision + Independent Judge
 │   └── test_integrated_pipeline.py      # Full-course closed-loop audit across Models #1, #2, and #3
+│
+├── docs/                                # Published Demo, Screenshots & Validation Deliverables
+│   ├── demo/pokelearn_gameplay_walkthrough.mp4  # Narrated 02:23 commercial gameplay trailer
+│   ├── screenshots/                     # title_screen.png, character_studio.png, adaptive_battle.png
+│   └── report/                          # Red-Teaming deliverables (pokelearn_red_teaming.md & .docx)
 │
 └── course_material/                     # Built-in Syllabi, Structured Notes & Podcast Audio
     ├── generate_podcast_audio.py
@@ -462,7 +467,7 @@ Run on a Google Colab T4 or second Kaggle GPU notebook (auto single-GPU `4-bit N
 !python kaggle_run_gemma4_worker.py
 ```
 
-Copy the printed HTTPS tunnel URL into `NB2_URL` above or paste it live inside `ORAL STUDIO PC -> [2] ORAL VERIFIER (GEMMA 4)`.
+Copy the printed HTTPS tunnel URL into `NB2_URL` above or paste it live inside `ORAL STUDIO PC -> [2] ORAL VERIFIER`.
 
 Useful CLI flags for `kaggle_run_game.py` / `server.py`:
 * `--verifier-url https://...`: Pre-attach a dedicated Notebook 2 Gemma 4 worker.
@@ -540,16 +545,17 @@ node validate.js
 
 ### Core Gameplay Features
 
-#### 0. Drapalla Region RPG World, Incoming Call Intro & Avatar Customizer (`v18`)
+#### 0. Drapalla Region RPG World, Incoming Call Intro & Avatar Customizer (`v20`)
 * **Title Screen → Course-Adapted Incoming Call Intro**: Keeps the animated Mega Charizard X title screen (`NEW GAME` / `CONTINUE` + live course upload), then triggers an incoming-call intro adapted to your active/uploaded course inside `YOUR ROOM` (`UPSTAIRS HALL`, `MOM'S ROOM`, `YOUR HOUSE`).
 * **333-Layer Wardrobe Mirror Customizer**: Interact with the Wardrobe Mirror (`tile 'M'`) in `YOUR ROOM` (`Z`/`Space`) to customize your trainer's appearance across `333` layered PNG parts (`Nya`, `Ronan`, `Seren`, accessories & badges) rendered seamlessly across overworld walk/run sprites and battle backs.
 * **Atmosphere, Depth Layers & Audio**: Explore `25` playable maps anchored by `SAUDADE TOWN` (`79×65`) with overhead depth rendering (`saudade_overhead.png` for 3-tile street lamps & archways), golden-hour lighting/particles, `32` local OGG Vorbis tracks (`17` BGM, `7` fanfare MEs, `8` SFX), an interactive `21`-zone Drapalla **Region Map** (`ENTER -> REGION MAP`) with fast travel, and **Trainer Card**.
+* **`v19–v20` Student-Centered UI/UX Polish**: Removed internal AI model names across all student-facing views (`f08a6f3`), added a live overworld corner HUD (`JOURNAL`, `MENU`, persistent `SFX ON/OFF`), clickable bottom proximity prompt pills, subtle golden prop glints, responsive breakpoints, and zero-noise static offline fallback (`5ec2c18`).
 
 #### 1. `YOUR ROOM` Studio PC, `SAUDADE ORAL ARENA` & `PROF. HICKORY'S LAB` PC (`Models #8, #9 & #11`)
 * **`YOUR ROOM` Camera & Studio PC (`tile 'k'` + `Z`)**, **`ENTER -> ORAL STUDIO`**, and **`SAUDADE ORAL ARENA` (`Coach KAIA`)** open the unified **Oral Studio**:
   * **`[1] PRESENTATION TRAINING`**: Pairs **`[A] LIVE DELIVERY (CAM + MIC)`** (`Model #8` — mirrored webcam, eye-contact brackets, 7 delivery gauges, BM25/Stage-4 tips, Oral XP) with **`[B] SCRIPT & SPEECH REPORT`** (`Model #11` / Module SO-PSA-01 — automatic handoff of your live take or uploaded script+audio to compare delivered meaning against your script, inspect fluency/grammar/MTLD/coherence evidence, and read a grounded coaching report).
-  * **`[2] ORAL VERIFIER (GEMMA 4)`**: Runs `Model #9` (`google/gemma-4-E4B-it`) directly on your `.pdf` slides and spoken audio—locally or connected to a dedicated Notebook 2 worker URL—scoring claims `A1..An` with page citations and inverted-definition fixes.
-* **`PROF. HICKORY'S LAB` Wave-Monitor PC (`tile (1, 8)` / `(2, 8)` + `Z`)** boots `[2] ORAL VERIFIER (GEMMA 4)` directly inside the research lab (while `tile 'b'` opens the Research Audio Shelf / EduCast player).
+  * **`[2] ORAL VERIFIER`**: Runs `Model #9` (`google/gemma-4-E4B-it`) directly on your `.pdf` slides and spoken audio—locally or connected to a dedicated Notebook 2 worker URL—scoring claims `A1..An` with page citations and inverted-definition fixes.
+* **`PROF. HICKORY'S LAB` Wave-Monitor PC (`tile (1, 8)` / `(2, 8)` + `Z`)** boots `[2] ORAL VERIFIER` directly inside the research lab (while `tile 'b'` opens the Research Audio Shelf / EduCast player).
 
 #### 2. `YOUR ROOM` Study Desk & `LIMERICO TOWN` `STUDY LIBRARY` (`Model #12` — Notes to Knowledge)
 * **Instant Access at Spawn**: Walk to the Study Desk (`tile 'b'`) in `YOUR ROOM` and press **`Z`** to open `NotesStudio` immediately.
@@ -591,7 +597,7 @@ Talk to any character across `SAUDADE TOWN`, `ROUTE 1 · FERNWAY`, `LIMERICO TOW
 #### 7. The Field Journal (`ENTER -> JOURNAL`)
 * **Tab `[1]` — AI Mastery & Affect**: Live `Final-DKT-GRU` per-concept mastery bars, Concept Synthesis Stars (`★`), and real-time Focus / Frustration / Boredom gauges.
 * **Tab `[2]` — Study Notes & Audio**: Concept revision bullets and 15-second spoken lecture audio playback.
-* **Tab `[3]` — VLM, DINO Lab & New Course**: Model telemetry status, direct Lab Monitor launcher, and live document ingestion uploader.
+* **Tab `[3]` — Diagram Lab & New Course**: Model telemetry status, direct Lab Monitor launcher, and live document ingestion uploader.
 
 ---
 
@@ -626,6 +632,25 @@ Key REST API endpoints served by `server.py` (`GET` / `POST`):
 * **EduCast AI Podcast Studio (`Model #10`)**: `GET /api/podcast/status`, `/api/podcast/episodes`, `/api/podcast/job` | `POST /api/podcast/generate`, `/api/podcast/ask`
 * **Presentation Speech Coach (`Model #11`)**: `GET /api/psa/status`, `/api/psa/job` | `POST /api/psa/analyze`, `/api/psa/rerun`, `/api/psa/delete`
 * **Notes to Knowledge Study Studio (`Model #12`)**: `GET /api/notes/status`, `/api/notes/notebooks`, `/api/notes/job` | `POST /api/notes/notebooks`, `/api/notes/source/upload`, `/api/notes/source/toggle`, `/api/notes/sync_course`, `/api/notes/chat`, `/api/notes/generate`, `/api/notes/judge`, `/api/notes/set_api_key`
+
+---
+
+## 7. Team DeepThinkers (ESPRIT) & Validation Deliverables
+
+Built by **Team DeepThinkers** at **ESPRIT School of Engineering** (see [`AUTHORS.md`](AUTHORS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md)):
+
+| Team Member | Primary Module Ownership |
+| :--- | :--- |
+| **Ilyess Zaabouti** | RPG Engine (`v20`), Models `#1–#7` (DKT, RL, DeBERTa, DINO/LLMDet, Qwen3-VL, DeepSeek-R1, QLoRA Llama-3.1), Multi-GPU Integration |
+| **Iyed Rabhi** | **Model `#8`** — Live Multimodal Oral Presentation Coach (`Models/OralCoach/`) |
+| **Eya Jallouli** | **Model `#9`** — Oral Explanation Verifier (`google/gemma-4-E4B-it`, `Models/OralVerifier/`) |
+| **Ella Hemdana** | **Model `#10`** — EduCast AI Podcast Studio (`Models/EduCast/`) |
+| **Ahmed Hbaieb** | **Model `#11`** — Presentation Speech Analysis Coach (Module SO-PSA-01, `Models/PresentationCoach/`) |
+| **Khaoula Riahi** | **Model `#12`** — Notes to Knowledge Study Studio (`Models/NotesToKnowledge/`) |
+
+### Published Red-Teaming Deliverables
+* **Markdown Audit:** [`docs/report/pokelearn_red_teaming.md`](docs/report/pokelearn_red_teaming.md) — 5 official templates, Boss Round scorecard (**`7/10`**), verified risk register (incl. `C7` blind spot & code-proven `AI Error`), finish-strong plan, and full verbatim transcript.
+* **Word Document:** [`docs/report/PokeLearn_Red_Teaming_DeepThinkers.docx`](docs/report/PokeLearn_Red_Teaming_DeepThinkers.docx) — Formatted submission deliverable ready for peer review check-in (Template 5).
 
 ---
 
